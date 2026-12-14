@@ -23,21 +23,24 @@ SDD prioritizes **traceability** and **early human approval** over code writing 
 **Who:** The `spec_author` agent (typically a quality-agent).
 
 **What it produces:**
-- `specs/<feature-name>/requirements.md` — requirements in EARS.
-- `specs/<feature-name>/design.md` — technical decisions.
-- `specs/<feature-name>/tasks.md` — executable checklist.
+- `specs/<ID>-<name>/requirements.md` — requirements in EARS.
+- `specs/<ID>-<name>/design.md` — technical decisions.
+- `specs/<ID>-<name>/tasks.md` — executable checklist.
 
 **Rules:**
 - The spec_author does NOT write code. Only specs.
 - The spec_author reads the root `DESIGN.md` to ensure the feature aligns with the global architecture.
 - The spec_author reads `specs/templates/` and `docs/sdd.md` before starting.
-- The folder name in `specs/` must match the `name` in `feature_list.json`.
+- The folder in `specs/` is named `<ID>-<name>` from the feature's `id` and `name` in `feature_list.json`
+  (`specs/FEAT-010-web-foundation/`), so a spec is found by either. A project created before this rule
+  may still hold `specs/<name>/`; the tools read it until `./.agents/bootstrap.sh spec-dirs --migrate`
+  renames it (without `--migrate`, a dry run that lists each directory and the files that cite it).
 - Each file follows the templates in `specs/templates/`.
 - Upon completion, update `feature_list.json`: `status: "spec_ready"`.
 
 ### 2.2 spec_ready → ⏸ Human
 
-**Input:** Feature with `status: "spec_ready"` and files in `specs/<feature-name>/`.
+**Input:** Feature with `status: "spec_ready"` and files in `specs/<ID>-<name>/`.
 
 **Who:** A human (tech lead, SRE, architect).
 
@@ -91,21 +94,38 @@ SDD prioritizes **traceability** and **early human approval** over code writing 
 
 ## 4. Traceability
 
-### 4.1 R<n> → Test Map
+### 4.1 The implementation log and the R<n> → test map
 
-The implementer documents traceability in `progress/impl_<feature>.md`:
+`progress/impl_<feature>.md` holds one section per phase and, at delivery, the traceability table:
 
 ```markdown
-## Traceability R<n> ↔ Test
+## Phase 2 — Worker
 
-| Requirement | Test | Type | File |
-|-----------|------|------|---------|
-| R1 | test_encryption_is_aes256 | unit | tests/test_security.py |
-| R2 | test_save_on_submit | integration | tests/test_api.py |
-| R3 | test_maintenance_mode_returns_503 | unit | tests/test_app.py |
-| R4 | test_gdpr_compliance_in_eu | unit | tests/test_compliance.py |
-| R5 | test_retry_on_failure | integration | tests/test_network.py |
+- R3 → `tests/test_worker.py::test_r3_analyses_stored_files`
+- Deviation: the queue is polled, not pushed, because the broker has no push API.
+- Decision: retries stop at 3; design.md left the number open.
+- Open: Q2 for the owner, keep failed files 7 or 30 days?
+- Next phase: `Worker.run` takes a stop flag; the shutdown hook must set it.
+
+## Traceability R<n> ↔ test
+
+| R | Tests |
+|---|---|
+| R1 | `tests/test_security.py::test_r1_encryption_is_aes256` |
+| R2 | `tests/test_api.py::test_r2_save_on_submit` |
 ```
+
+- Each phase appends one section, headed as its phase brief says (`## Phase <n> — <title>`), of at
+  most `impl_log.phase_section_lines` lines (`.agents/agentic.json`, default 40): `R<n>` → test lines,
+  deviations with their reason, decisions, open items and what the next phase must know. No
+  narrative, command output or code. `next-phase` and the phase checks report a phase section over
+  that budget in one line; it never blocks.
+- At delivery `trace --write` fills the table from the names of the tests the feature changed
+  (`r<n>_…`, `test_r<n>_…`, titles starting `R<n>`) and keeps rows written by hand.
+- Briefs never send an agent to read the log whole. They name the sections a task needs, each with
+  its line range `[L<start>-<end>]`, computed from the headings when the brief is built: the phase
+  brief the previous phase, deviations, open items and the latest review round; the review brief the
+  deviations and the traceability.
 
 ### 4.2 Reviewer Verification
 
@@ -119,7 +139,7 @@ The reviewer checks:
 ## 5. Anti-patterns
 
 ### ❌ Ignoring Global Design
-If a `specs/<feature>/design.md` proposes a solution that contradicts the principles in the root `DESIGN.md` without a justified ADR, it is an anti-pattern.
+If a `specs/<ID>-<name>/design.md` proposes a solution that contradicts the principles in the root `DESIGN.md` without a justified ADR, it is an anti-pattern.
 
 ### ❌ Spec without discarded alternatives
 `design.md` must include **at least one discarded alternative**. If it doesn't, the spec_author hasn't thought through enough options.
@@ -160,7 +180,7 @@ automatically at specific transition points. Hooks are declared in
 
 | Event | When it fires | Triggered by |
 |-------|--------------|-------------|
-| `on_spec_created` | After spec-author creates `specs/<feature>/` and sets `spec_ready` | `/spec` |
+| `on_spec_created` | After spec-author creates `specs/<ID>-<name>/` and sets `spec_ready` | `/spec` |
 | `on_spec_approved` | After human approves and sets `in_progress` | `/approve` |
 | `on_implementation_start` | Before implementer begins executing `tasks.md` | `/implement` |
 | `on_implementation_complete` | After all tasks are marked `[x]` | `/implement` |
@@ -168,6 +188,9 @@ automatically at specific transition points. Hooks are declared in
 | `on_review_complete` | After reviewer checks R↔test and runs `check.sh` | `/done` |
 | `on_feature_done` | After feature is marked `done` in `feature_list.json` | `/done` |
 | `on_check_pass` | After `check.sh` exits successfully | `/check` |
+| `on_code_edit` | After an agent edits a code file (advisory) | `on-edit` (native edit hook where the CLI has one) |
+| `on_phase_complete` | When a phase of `tasks.md` is all `[x]` | `next-phase`, `phase-checks` |
+| `on_run_end` | When an agent or sub-agent run ends; stale context digests are refreshed first ([context-digest.md](context-digest.md)) | `on-run-end` (Claude Code `Stop`/`SubagentStop`); elsewhere `hooks/run-hooks.sh on_run_end` |
 
 ### 7.2 Hook Scripts
 
@@ -214,4 +237,4 @@ canonical file and copy it, never the installed one.
 ./.agents/bootstrap.sh --list-hooks
 ```
 
-See `specs/hooks/` for the full feature spec and implementation details.
+See `specs/FEAT-004-hooks/` for the full feature spec and implementation details.

@@ -19,7 +19,7 @@ START: New Task Received
      │ Check feature_list.json status:        │
      │                                        │
      │ pending → spec_author (quality-agent)  │
-     │          → create specs/<feature>/     │
+     │          → create specs/<ID>-<name>/   │
      │          → mark spec_ready → STOP      │
      │                                        │
      │ spec_ready → WAIT for human approval   │

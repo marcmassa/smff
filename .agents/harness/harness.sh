@@ -55,13 +55,13 @@ route() {
 	if echo "$lower_task" | grep -qE "spec|sdd|requirements|design|tasks?$|ears|feature_list"; then
 		echo "  [Classification] SDD Spec Task"
 		echo "  [Primary Agent]  spec_author (quality-agent)"
-		echo "  [Action]         Create specs/<feature>/{requirements,design,tasks}.md"
+		echo "  [Action]         Create specs/<ID>-<name>/{requirements,design,tasks}.md"
 		echo "  [Gate]           Mark spec_ready → WAIT for human approval"
 	elif echo "$lower_task" | grep -qE "implement|code|build|create|add feature"; then
 		echo "  [Classification] SDD Implementation"
 		echo "  [Primary Agent]  implementer (orquestador / platform-engineer)"
 		echo "  [Secondary]      tester-agent + quality-agent"
-		echo "  [Action]         Follow specs/<feature>/tasks.md → check.sh → done"
+		echo "  [Action]         Follow specs/<ID>-<name>/tasks.md → check.sh → done"
 	elif echo "$lower_task" | grep -qE "terraform|infra|cloud|aws|gcp|azure|vpc|cluster|eks|aks|gke"; then
 		echo "  [Classification] Infrastructure / IaC"
 		echo "  [Primary Agent]  cloud-architect + platform-engineer"

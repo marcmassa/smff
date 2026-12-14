@@ -28,7 +28,7 @@ El steering (archivos que dirigen el comportamiento de los agentes) ya existe de
 | `tests/test_steering.sh` | crear | Test de integridad del steering (R15) |
 | `feature_list.json` | modificar | FEAT-003 → `status: "done"` |
 | `progress/progress.md` | modificar | Entrada fechada |
-| `specs/steering/{requirements,design,tasks}.md` | crear | Spec (este archivo) |
+| `specs/FEAT-003-steering/{requirements,design,tasks}.md` | crear | Spec (este archivo) |
 
 ## Algoritmo
 

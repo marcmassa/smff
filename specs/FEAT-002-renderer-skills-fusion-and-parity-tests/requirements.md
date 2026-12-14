@@ -96,7 +96,7 @@ Además, no existen tests que verifiquen el principio de determinismo del framew
 
 ### R16 — Spec del feature cumple el convenio specs-only-md
 - **Patrón:** Ubicuo
-- El directorio `specs/renderer-skills-fusion-and-parity-tests/` DEBE contener únicamente `requirements.md`, `design.md` y `tasks.md`. NO DEBE contener archivos `.xml`, `.json`, `.sh` u otros artefactos de prueba. La validación del spec se hace con `find specs/renderer-skills-fusion-and-parity-tests -type f` que debe devolver exactamente 3 archivos.
+- El directorio `specs/FEAT-002-renderer-skills-fusion-and-parity-tests/` DEBE contener únicamente `requirements.md`, `design.md` y `tasks.md`. NO DEBE contener archivos `.xml`, `.json`, `.sh` u otros artefactos de prueba. La validación del spec se hace con `find specs/FEAT-002-renderer-skills-fusion-and-parity-tests -type f` que debe devolver exactamente 3 archivos.
 
 ### R17 — Sin breaking changes al manifest
 - **Patrón:** Ubicuo

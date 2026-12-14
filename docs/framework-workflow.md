@@ -7,7 +7,7 @@
 | Pillar | Meaning | Implementation |
 |---|---|---|
 | **1. The Repo IS the System** | All info an agent needs is in the repo, not in the dev's mind | `AGENTS.md`, `feature_list.json`, `specs/`, `progress/`, `docs/` |
-| **2. Spec Driven Development** | No code is written until requirements are specified, designed, and approved by a human | `specs/<feature>/{requirements,design,tasks}.md` with R<n> ↔ test traceability |
+| **2. Spec Driven Development** | No code is written until requirements are specified, designed, and approved by a human | `specs/<ID>-<name>/{requirements,design,tasks}.md` with R<n> ↔ test traceability |
 | **3. Operational Memory on Disk** | Session state, decisions, and backlog live in files, not in the chat | `progress/{current,progress,backlog,decisions,handoff}.md` |
 | **4. Executable Verification** | A script (`check.sh`) validates builds, tests, spec integrity, and harness rules | `check.sh` — the gateway for declaring a task as `done` |
 | **5. Customizable Agent Behavior** | Steering files customize per-role directives; lifecycle hooks automate SDD transition points | `agentic.json#steering[]` and `#hooks[]`, managed via `bootstrap.sh add-steering` / `add-hook` |
@@ -30,7 +30,7 @@ Once the framework is installed, the day-to-day workflow follows the SDD state m
                                │  (no spec yet)   │
                                └────────┬─────────┘
                                         │ architect-qa
-                                        │ creates specs/<feature>/{requirements,design,tasks}.md
+                                        │ creates specs/<ID>-<name>/{requirements,design,tasks}.md
                                         ▼
                                ┌─────────────────┐
                                │   spec_ready     │

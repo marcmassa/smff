@@ -10,6 +10,8 @@
 # missing or non-executable script, and a timeout all count as a hook failure
 # and follow that hook's on_failure policy (error | warn | ignore).
 # Timeout: hook "timeout_seconds", else $HOOK_TIMEOUT_SECONDS, else 300.
+# Built in: on_run_end first refreshes the context digests (.agents/lib/digest.py),
+# which never fails the event; HARNESS_RUN_END_DIGESTED=1 says it already ran.
 set -uo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 EVENT="${1:-}"; shift 2>/dev/null || true
@@ -58,6 +60,13 @@ except (OSError, ValueError, AttributeError) as error:
     stop('cannot read hooks from .agents/agentic.json: {}'.format(error))
 if not isinstance(hooks, list) or not all(isinstance(hook, dict) for hook in hooks):
     stop('.agents/agentic.json hooks must be an array of objects')
+tool = os.path.join(root, '.agents', 'lib', 'digest.py')
+if event == 'on_run_end' and not os.environ.get('HARNESS_RUN_END_DIGESTED') and os.path.isfile(tool):
+    try:  # the built-in step: refresh the digests whose source changed
+        subprocess.run([sys.executable, tool, 'run-end', '--root', root, '--no-hooks'], stdin=subprocess.DEVNULL,
+                       timeout=300)
+    except (OSError, subprocess.SubprocessError):
+        pass
 selected = [hook for hook in hooks if hook.get('event') == event]
 if not selected:
     say('No hooks for: ' + event)

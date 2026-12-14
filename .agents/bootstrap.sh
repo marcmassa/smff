@@ -9,6 +9,7 @@
 #   ./.agents/bootstrap.sh detect                # Detect available CLIs and project stack
 #   ./.agents/bootstrap.sh export <dest>         # Copy the portable template into <dest>
 #   ./.agents/bootstrap.sh spec-digest <dir>     # Deterministic requirements+design digest
+#   ./.agents/bootstrap.sh spec-dirs [--migrate] [--root DIR]  # Legacy specs/<name>/ -> specs/<ID>-<name>/ (dry run without --migrate)
 #   ./.agents/bootstrap.sh workflow-validate ... # Validate a transition without mutation
 #   ./.agents/bootstrap.sh workflow-transition ...# Validated, journaled state transition
 #   ./.agents/bootstrap.sh workflow-init ...     # Create the work record for a feature
@@ -37,9 +38,16 @@
 #   ./.agents/bootstrap.sh on-edit [--file F | --changed | --hook-input]   # Checks for what was just edited (advisory)
 #   ./.agents/bootstrap.sh phase-checks          # Checks declared for the end of a phase
 #   ./.agents/bootstrap.sh suggest-checks        # Staged checks to declare for the stack found here
-#   ./.agents/bootstrap.sh phase-brief [--feature-id ID] [--phase N]   # One phase, self-contained, for a sub-agent
+#   ./.agents/bootstrap.sh phase-brief [--feature-id ID] [--phase N] [--workdir WORKTREE]   # One phase, self-contained, for a sub-agent
+#   ./.agents/bootstrap.sh next-phase [--feature-id ID] [--workdir WORKTREE] [--json] [--no-brief]   # Build loop: validate the phase just finished, then build, fix or done
+#   ./.agents/bootstrap.sh spec-check --feature-id ID   # Order for an independent check of a spec before spec_ready
+#   ./.agents/bootstrap.sh approvals [--feature-id ID ...] [--questions]   # Digest of the specs awaiting approval
+#   ./.agents/bootstrap.sh trace [--feature-id ID] [--workdir DIR] [--base REF] [--write [--force]]   # R<n> ↔ test table from the feature's test names
+#   ./.agents/bootstrap.sh emit <name> [--feature-id ID] [--prop k=v ...]   # Opt-in flow telemetry event (docs/telemetry.md); a no-op when off
+#   ./.agents/bootstrap.sh on-run-end [--hook-input]   # End of an agent run: refresh stale context digests, then on_run_end hooks; exit 0
+#   ./.agents/bootstrap.sh digest --all | --file PATH [--check]   # Digests of progress logs in progress/digest/ (docs/context-digest.md)
 #   ./.agents/bootstrap.sh review-brief [--feature-id ID] [--workdir DIR] [--lens a,b | --lenses]   # Order for an independent review
-#   ./.agents/bootstrap.sh review-copy [--to DIR]   # Copy of the project's own files for the reviewer to break
+#   ./.agents/bootstrap.sh review-copy [--to DIR] [--from WORKTREE] [--feature-id ID]   # Copy of the project's own files for the reviewer to break
 #   ./.agents/bootstrap.sh detect --clis         # Observe CLI evidence (generated adapters, host hints)
 #   ./.agents/bootstrap.sh clean [cli...] | --all # Delete generated adapters of CLIs not in target_clis
 #
@@ -86,7 +94,7 @@ source "$BOOTSTRAP_LIB/bootstrap-render.sh"
 
 # An unknown manifest or inventory format is refused before any command can change files.
 case "${1:-help}" in
-    --help|-h|help|version|brief|phase-brief|review-brief|review-copy|on-edit|phase-checks|suggest-checks) ;;
+    --help|-h|help|version|brief|phase-brief|next-phase|review-brief|review-copy|spec-check|approvals|trace|emit|on-edit|on-run-end|digest|phase-checks|suggest-checks) ;;
     *) python3 "$BOOTSTRAP_LIB/inventory.py" --root "$ROOT_DIR" --check || exit 1 ;;
 esac
 
@@ -145,7 +153,7 @@ case "${1:-help}" in
         fi
         python3 "$RENDERER" --export "$1" --root "$ROOT_DIR" || exit $?
         # Small consumer guides and the shared hook policy accompany the gateway.
-        for rel in docs/compatibility.md docs/maintenance.md docs/team-policy.md docs/workflow-contract.md docs/trusted-review.md docs/team-policy/example.json docs/framework-overview.md docs/framework-workflow.md docs/framework-customization.md docs/quality-checks.md .githooks/pre-commit .githooks/token_limit.py .githooks/README.md; do
+        for rel in docs/compatibility.md docs/maintenance.md docs/team-policy.md docs/workflow-contract.md docs/trusted-review.md docs/team-policy/example.json docs/framework-overview.md docs/framework-workflow.md docs/framework-customization.md docs/quality-checks.md docs/telemetry.md docs/context-digest.md .githooks/pre-commit .githooks/token_limit.py .githooks/README.md; do
             if [ -f "$ROOT_DIR/$rel" ]; then
                 mkdir -p "$1/$(dirname "$rel")" || exit $?
                 cp -p "$ROOT_DIR/$rel" "$1/$rel" || exit $?
@@ -177,6 +185,11 @@ case "${1:-help}" in
         python3 "$BOOTSTRAP_LIB/workflow_cli.py" --root "$ROOT_DIR" digest --spec-dir "$1"
         exit $?
         ;;
+    spec-dirs)
+        shift
+        python3 "$BOOTSTRAP_LIB/spec_migrate.py" --root "$ROOT_DIR" "$@"
+        exit $?
+        ;;
     brief)
         python3 "$BOOTSTRAP_LIB/session_brief.py" --root "$ROOT_DIR"
         exit $?
@@ -187,8 +200,34 @@ case "${1:-help}" in
         python3 "$BOOTSTRAP_LIB/continuous.py" "$action" --root "$ROOT_DIR" "$@"
         exit $?
         ;;
-    phase-brief|review-brief|review-copy)
-        kind="${1%-brief}"; kind="${kind#review-}"; [ "$1" = review-brief ] && kind=review
+    trace)
+        shift
+        python3 "$BOOTSTRAP_LIB/trace.py" --root "$ROOT_DIR" "$@"
+        exit $?
+        ;;
+    emit)
+        shift
+        python3 "$BOOTSTRAP_LIB/telemetry.py" emit "$@" --root "$ROOT_DIR"
+        exit $?
+        ;;
+    on-run-end)
+        shift
+        python3 "$BOOTSTRAP_LIB/digest.py" run-end --root "$ROOT_DIR" "$@"
+        exit 0
+        ;;
+    digest)
+        shift
+        python3 "$BOOTSTRAP_LIB/digest.py" refresh --root "$ROOT_DIR" "$@"
+        exit $?
+        ;;
+    spec-check|approvals)
+        kind=check; [ "$1" = approvals ] && kind=approvals
+        shift
+        python3 "$BOOTSTRAP_LIB/spec_check.py" "$kind" --root "$ROOT_DIR" "$@"
+        exit $?
+        ;;
+    phase-brief|next-phase|review-brief|review-copy)
+        kind="${1%-brief}"; kind="${kind#review-}"; [ "$1" = review-brief ] && kind=review; [ "$1" = next-phase ] && kind=next
         shift
         python3 "$BOOTSTRAP_LIB/work_brief.py" "$kind" --root "$ROOT_DIR" "$@"
         exit $?

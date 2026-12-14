@@ -8,6 +8,7 @@ from evidence import (requirement_ids, validate_checks, validate_closing_review,
                       validate_evidence, validate_tasks)
 import git_state
 import ownership
+from spec_paths import accepted_spec_dirs, gate_spec_dir
 from team_policy import HIGH_RISK, load_active_policy, validate_work
 from workflow_store import load_json, refuse_incomplete
 
@@ -89,9 +90,12 @@ def record_path(root, feature):
 
 
 def spec_directory(root, feature):
-    """Return specs/<feature name>, the only spec a feature may be judged against."""
+    """Return specs/<ID>-<name>, the only spec a feature may be judged against.
+
+    The legacy specs/<name> stands in for it only while specs/<ID>-<name> does not exist.
+    """
     root_path = Path(root).resolve()
-    expected = root_path / 'specs' / feature['name']
+    expected = root_path / gate_spec_dir(root_path, feature)
     if expected.resolve() != expected:
         raise ValueError('spec directory must not be redirected by a symlink')
     for name in ARTIFACTS:
@@ -221,9 +225,9 @@ def _verify_full_approval(record, policy, root, spec_dir, context, candidate):
 
 
 def _validate_full(feature, target, record, evidence, policy, context, root):
-    expected_dir = 'specs/' + feature['name']
-    if record['spec_dir'] != expected_dir:
-        raise ValueError('work record spec_dir must be ' + expected_dir)
+    accepted = accepted_spec_dirs(root, feature)
+    if record['spec_dir'] not in accepted:
+        raise ValueError('work record spec_dir must be ' + ' or '.join(accepted))
     if target not in GATE_STATUSES:
         return {}
     spec_dir = spec_directory(root, feature)

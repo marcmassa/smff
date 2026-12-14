@@ -1,6 +1,6 @@
 # Requirements — {Feature Name}
 
-> Feature {id} from `feature_list.json`. {Brief description of the functionality and its context}
+> Feature {id} from `feature_list.json`; this spec lives in `specs/{id}-{name}/`. {Brief description of the functionality and its context}
 >
 > Each requirement is written in strict EARS and is verifiable by at least one specific test.
 

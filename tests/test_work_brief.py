@@ -2,6 +2,7 @@
 import contextlib
 import io
 import json
+from pathlib import Path
 import sys
 import unittest
 
@@ -9,6 +10,8 @@ from m1_support import ROOT, RepositoryTest
 
 sys.path.insert(0, str(ROOT / '.agents/lib'))
 
+import build_loop  # noqa: E402
+import spec_check  # noqa: E402
 import work_brief  # noqa: E402
 
 REQUIREMENTS = '''# Requirements — sample
@@ -97,6 +100,7 @@ class WorkBriefTest(RepositoryTest):
         self.assertIn('`src/intake.py`', brief)
         self.assertIn('steering/c.md', brief)
         self.assertIn('not `./check.sh`', brief)
+        self.assertIn('to `progress/impl_sample.md`', brief)
 
     def test_a_phase_is_chosen_by_number_or_title_and_ranges_of_requirements_expand(self):
         self.assertIn('phase 1/3', work_brief.phase_brief(self.root, 'F-1', '1'))
@@ -146,6 +150,167 @@ class WorkBriefTest(RepositoryTest):
         self.assertEqual(before, sorted(str(path) for path in self.root.rglob('*')))
         shown = self.command(ROOT / '.agents/bootstrap.sh', 'phase-brief', '--help', cwd=ROOT).stdout
         self.assertIn('--phase', shown)
+
+
+def exits(code, says='', needs=None):
+    body = 'import pathlib, sys; print({!r}); '.format(says)
+    if needs:
+        body += 'sys.exit(0 if pathlib.Path({!r}).exists() else {})'.format(needs, code)
+    else:
+        body += 'pathlib.Path("ran.log").write_text("ran"); sys.exit({})'.format(code)
+    return ['python3', '-c', body]
+
+
+class NextPhaseTest(WorkBriefTest):
+    def declare(self, command):
+        self.write('.agents/agentic.json', json.dumps({
+            'steering': [{'name': 'c', 'file': 'steering/c.md'}],
+            'quality_checks': [{'id': 'unit', 'command': command, 'when': ['phase']}]}))
+
+    def test_before_any_phase_is_complete_it_hands_out_the_first_without_running_checks(self):
+        self.write('specs/sample/tasks.md', TASKS.replace('[x]', '[ ]'))
+        self.declare(exits(1))
+        step = build_loop.next_phase(self.root)
+        self.assertEqual((step['state'], step['phase'], step['phases']), ('build', 1, 3))
+        self.assertEqual(step['open_tasks'], ['T1', 'T2'])
+        self.assertIn('phase 1/3: Phase 1 — Intake', step['brief'])
+        self.assertFalse((self.root / 'ran.log').exists())
+
+    def test_a_failing_phase_check_turns_the_next_step_into_a_fix_of_the_phase_just_finished(self):
+        self.declare(exits(3, 'assertion failed in intake'))
+        step = build_loop.next_phase(self.root, 'F-1')
+        self.assertEqual((step['state'], step['phase'], step['title']), ('fix', 1, 'Phase 1 — Intake'))
+        self.assertTrue(any('assertion failed in intake' in line for line in step['findings']))
+        for expected in ('Fix brief — F-1 sample — after phase 1/3', 'assertion failed in intake',
+                         'do not start the next phase', 'steering/c.md'):
+            self.assertIn(expected, step['brief'])
+
+    def test_green_checks_hand_out_the_next_open_phase_and_at_the_end_say_done(self):
+        self.declare(exits(0))
+        step = build_loop.next_phase(self.root)
+        self.assertEqual((step['state'], step['phase'], step['open_tasks'], step['light']), ('build', 2, ['T4'], False))
+        self.assertIn('phase 2/3: Phase 2 — Worker', step['brief'])
+        self.write('specs/sample/tasks.md', TASKS.replace('[ ]', '[x]'))
+        self.assertEqual(build_loop.next_phase(self.root)['state'], 'done')
+        self.declare(exits(2))
+        self.assertEqual(build_loop.next_phase(self.root)['state'], 'fix', 'done only while the checks pass')
+
+    def test_the_closure_phase_is_left_to_the_delivery_and_not_handed_to_a_worker(self):
+        self.declare(exits(0))
+        built = TASKS.replace('- [ ] **T4**', '- [x] **T4**')
+        self.write('specs/sample/tasks.md', built)
+        step = build_loop.next_phase(self.root)
+        self.assertEqual((step['state'], step['closure']), ('done', ['T5']))
+        self.assertIn('closure tasks for /done: T5', build_loop.say(step))
+        self.write('specs/sample/tasks.md', built.replace('## Closure', '## Phase 3 — Cierre'))
+        self.assertEqual(build_loop.next_phase(self.root)['closure'], ['T5'])
+        words = built.replace('## Closure', '## Phase 3 — Closing words').replace('Document traceability', 'Write the page')
+        self.write('specs/sample/tasks.md', words)
+        self.assertEqual(build_loop.next_phase(self.root)['state'], 'build', 'only a closure heading is skipped')
+
+    def test_delivery_tasks_inside_a_work_phase_are_left_to_the_delivery(self):
+        self.declare(exits(0))
+        mixed = TASKS.replace('## Closure', '## Phase 3 — Decisions and closure').replace(
+            '- [ ] **T5** — Document traceability _(R1–R3)_',
+            '- [ ] **T5** — Write the ADR _(R3)_\n- [ ] **T6** — Run `./check.sh` and verify all tests pass\n'
+            '- [ ] **T7** — Set status to done through `workflow-transition`')
+        self.write('specs/sample/tasks.md', mixed.replace('- [ ] **T4**', '- [x] **T4**'))
+        step = build_loop.next_phase(self.root)
+        self.assertEqual((step['state'], step['phase'], step['open_tasks']), ('build', 3, ['T5']))
+        self.assertIn('T6 — Run `./check.sh` and verify all tests pass (for `/done`: leave it)', step['brief'])
+        self.assertNotIn('T5 — Write the ADR _(R3)_ (for', step['brief'])
+        self.write('specs/sample/tasks.md', mixed.replace('- [ ] **T4**', '- [x] **T4**').replace('- [ ] **T5**', '- [x] **T5**'))
+        step = build_loop.next_phase(self.root)
+        self.assertEqual((step['state'], step['closure']), ('done', ['T6', 'T7']))
+
+    def test_the_checks_run_where_the_code_is_and_the_brief_points_back_to_the_spec(self):
+        import tempfile
+        worktree = tempfile.mkdtemp(prefix='worktree-')
+        self.addCleanup(__import__('shutil').rmtree, worktree, True)
+        (Path(worktree) / 'built-here').write_text('yes')
+        self.declare(exits(5, 'not built', needs='built-here'))
+        self.assertEqual(build_loop.next_phase(self.root)['state'], 'fix')
+        step = build_loop.next_phase(self.root, workdir=worktree)
+        self.assertEqual(step['state'], 'build')
+        self.assertEqual(step['workdir'], str(Path(worktree).resolve()))
+        for expected in ('Work in `{}`'.format(Path(worktree).resolve()), str(self.root.resolve() / 'specs/sample'),
+                         str(self.root.resolve() / 'steering/c.md')):
+            self.assertIn(expected, step['brief'])
+
+    def test_a_light_phase_is_flagged_and_the_command_prints_json_without_the_brief(self):
+        self.write('specs/sample/tasks.md', TASKS.replace('## Phase 2 — Worker', '## Phase 2 — Worker (light)'))
+        self.declare(exits(0))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(work_brief.main(['next', '--root', str(self.root), '--json', '--no-brief']), 0)
+        step = json.loads(out.getvalue())
+        self.assertEqual((step['state'], step['light']), ('build', True))
+        self.assertNotIn('brief', step)
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            work_brief.main(['next', '--root', str(self.root), '--no-checks'])
+        self.assertTrue(out.getvalue().startswith('next: build phase 2/3: Phase 2 — Worker (light) (open: T4)'))
+        shown = self.command(ROOT / '.agents/bootstrap.sh', 'next-phase', '--help', cwd=ROOT).stdout
+        for option in ('--workdir', '--json', '--no-brief', '--no-checks'):
+            self.assertIn(option, shown)
+
+
+class SpecCheckTest(RepositoryTest):
+    write = WorkBriefTest.write
+
+    def setUp(self):
+        super().setUp()
+        self.write('.agents/agentic.json', json.dumps({'steering': [{'name': 'c', 'file': 'steering/c.md'}]}))
+        self.write('specs/sample/tasks.md', TASKS)
+        features = [{'id': 'F-1', 'name': 'sample', 'status': 'spec_ready'},
+                    {'id': 'F-2', 'name': 'other', 'status': 'spec_ready'},
+                    {'id': 'F-20', 'name': 'later', 'status': 'pending'}]
+        self.write('feature_list.json', json.dumps({'features': features}))
+        self.write('specs/sample/requirements.md', REQUIREMENTS + '\n| Id | Question | Default |\n|---|---|---|\n'
+                   '| Q1 | Which size limit? | 10 MB |\n')
+        self.write('specs/sample/design.md', DESIGN + '\nF-1 reads the queue F-2 publishes.\n')
+        self.write('specs/other/requirements.md', '### R1 — One\n- The tool SHALL work.\n')
+        self.write('specs/other/design.md', '# Design\n')
+        self.write('specs/other/tasks.md', '## Phase 1 — All (light)\n\n' +
+                   ''.join('- [ ] **T{0}** — Step {0} _(R1)_\n'.format(n) for n in range(1, 8)) +
+                   '- [ ] **T8** — Stray _(R9)_\n')
+
+    def test_the_approval_digest_counts_each_spec_awaiting_a_human(self):
+        digest = spec_check.approvals(self.root)
+        self.assertIn('# Specs awaiting approval (2)', digest)
+        self.assertIn('| F-1 | sample | 4 | 5 | 3 (0, 2) | 1 | 0 | F-2 |', digest)
+        self.assertIn('| F-2 | other | 1 | 8 | 1 (1, 8) | 0 | 0 | — |', digest)
+        self.assertIn('- F-1: R4 has no task', digest)
+        self.assertIn('- F-2: R9 is cited by a task but not defined', digest)
+        self.assertIn('- F-2: phase "Phase 1 — All (light)" holds 8 tasks (more than 6)', digest)
+        self.assertNotIn('F-20', digest)
+        self.assertNotIn('Q1', digest)
+
+    def test_the_digest_lists_open_questions_with_their_defaults_on_request(self):
+        digest = spec_check.approvals(self.root, ['F-1'], questions=True)
+        self.assertIn('approval (1)', digest)
+        self.assertIn('- Q1 Which size limit? → default: 10 MB', digest)
+        self.assertNotIn('| F-2 | other', digest)
+
+    def test_the_spec_check_brief_points_at_the_specs_it_shares_contracts_with(self):
+        brief = spec_check.spec_check_brief(self.root, 'F-1')
+        self.assertIn('# Spec check — F-1 sample', brief)
+        self.assertIn('  - F-2 `specs/other/`', brief)
+        self.assertIn('- R4 has no task', brief)
+        self.assertIn('Verdict: READY or FIX FIRST', brief)
+        self.assertIn('steering/c.md', brief)
+
+    def test_the_command_fails_plainly_for_an_unknown_feature(self):
+        err = io.StringIO()
+        with contextlib.redirect_stderr(err):
+            code = spec_check.main(['check', '--root', str(self.root), '--feature-id', 'F-404'])
+        self.assertEqual(code, 1)
+        self.assertIn('[FAIL] spec-check: no feature F-404', err.getvalue())
+        self.write('feature_list.json', json.dumps({'features': []}))
+        out = io.StringIO()
+        with contextlib.redirect_stdout(out):
+            self.assertEqual(spec_check.main(['approvals', '--root', str(self.root)]), 0)
+        self.assertEqual(out.getvalue().strip(), 'No spec awaits approval.')
 
 
 class SteeringScaffoldTest(RepositoryTest):

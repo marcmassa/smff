@@ -313,6 +313,7 @@ class ExportedConsumerTests(WorkflowTest):
         self.assertFalse((dest / 'progress/approval_FEAT-010.json').exists())
         self.assertFalse((dest / 'progress/work').exists())
         self.assertFalse((dest / 'specs/hybrid-team-stable-release').exists())
+        self.assertFalse((dest / 'specs/FEAT-010-hybrid-team-stable-release').exists())
 
     def test_exported_consumer_skips_strict_workflow(self):
         dest = self.exported()

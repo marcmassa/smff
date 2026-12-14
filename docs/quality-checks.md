@@ -48,12 +48,19 @@ Three optional members keep the cost tied to what changed:
 A check without `paths` always runs, and the run says so. `./check.sh --fresh` ignores what
 passed before. Results are kept in `.harness/`, which is not committed. Heavy suites (browser,
 end to end) belong in `delivery` with narrow `paths`, or in CI.
+Checks run in the directory where the code is; when it holds a `.venv`, its `bin/` comes first
+on `PATH` (and the auto-discovered `pytest` uses its `python`), so `python3` means the project's.
 
 Any agent CLI runs the earlier stages the same way: `./.agents/bootstrap.sh on-edit --changed`
 after a batch of edits (it also runs the `phase` checks when a phase's tasks are all checked),
 and `./.agents/bootstrap.sh phase-checks` directly. Both are silent when all is well and
 advisory when not. Claude Code calls `on-edit` by itself through a hook in
-`.claude/settings.json`. `./.agents/bootstrap.sh suggest-checks` prints staged checks for the
+`.claude/settings.json`. A file edited in another git worktree of the same repository (features
+are built in worktrees) is checked in that worktree, with paths relative to it; files of other
+repositories are ignored. A finished phase is checked in the worktree it was built in: the one
+whose `tasks.md` was edited or, for the main tree's `tasks.md` (where the spec stays), the only
+other worktree edited in the same call, or else the one its work record names or that has the
+branch `<feature>` or `…/<feature>` checked out. `./.agents/bootstrap.sh suggest-checks` prints staged checks for the
 stack it finds, as a starting point to adapt.
 
 Commands are argument arrays, executed without a shell from the project root.
@@ -96,6 +103,15 @@ The brief also warns when a file exceeds its budget:
 Override or add budgets (bytes) with an optional `context_budget` object in
 `.agents/agentic.json`, for example `{"DESIGN.md": 12000}`.
 
+Implementation logs (`progress/impl_<feature>.md`) have no size budget, since they
+grow with each phase and review round; each phase has a write budget instead. A
+phase appends one section of at most `impl_log.phase_section_lines` lines
+(default 40, [sdd.md §4.1](sdd.md)); the phase checks and `next-phase` report a
+phase section over it, one line each, without changing their result. Briefs name
+the sections a task needs with their line ranges, computed from the log's
+headings when the brief is built, so an agent reads those lines and searches the
+rest. Digests of the logs are opt-in: [context-digest.md](context-digest.md).
+
 `./.agents/bootstrap.sh archive-log progress/<file>.md` moves an oversized log
 to `progress/archive/<name>-<date>.md` and leaves a stub that points to it.
 Nothing is deleted. The staged-file size hook skips Markdown under
@@ -114,3 +130,5 @@ Generated commands and Claude Code agent files embed their canonical body
 invoking a command or a role costs no extra read. The canonical files stay the
 source: edit them and re-render; `./check.sh` fails on drift. `/implement` and
 `/done` call `./check.sh --quiet`.
+
+A real `./check.sh` run can report its result as an opt-in flow event (`harness checks finished`); it is off unless configured and never changes the result. See `docs/telemetry.md`.

@@ -12,9 +12,9 @@ pending → [spec_author] → spec_ready → ⏸ HUMAN → in_progress → [impl
 
 | Phase | Who | What it produces |
 |------|-------|-------------|
-| **Requirements** | `spec_author` | `specs/<name>/requirements.md` — in EARS notation |
-| **Design** | `spec_author` | `specs/<name>/design.md` — technical decisions, discarded alternatives |
-| **Tasks** | `spec_author` | `specs/<name>/tasks.md` — executable checklist with R<n> traceability |
+| **Requirements** | `spec_author` | `specs/<ID>-<name>/requirements.md` — in EARS notation |
+| **Design** | `spec_author` | `specs/<ID>-<name>/design.md` — technical decisions, discarded alternatives |
+| **Tasks** | `spec_author` | `specs/<ID>-<name>/tasks.md` — executable checklist with R<n> traceability |
 | **Gate** | **Human** | Reads the 3 files → approves or requests changes |
 | **Implementation** | `implementer` | Code, configurations, and any project artifacts |
 | **Tests** | `tester-agent` | Unit, integration, and end-to-end tests |
@@ -29,13 +29,16 @@ specs/
 │   ├── requirements.md          # EARS notation template
 │   ├── design.md                # Technical decisions template
 │   └── tasks.md                 # Task checklist template
-└── <feature-name>/              # One directory per feature
+└── <ID>-<name>/                 # One directory per feature, e.g. FEAT-010-web-foundation/
     ├── requirements.md          # R1, R2, ... (strict EARS)
     ├── design.md                # Technical decisions
     └── tasks.md                 # T1, T2, ... with R<n> references
 ```
 
-The `<feature-name>` must match the `name` field in `feature_list.json`.
+The directory is named `<ID>-<name>` from the feature's `id` and `name` fields in `feature_list.json`
+(`FEAT-010` + `web-foundation` → `specs/FEAT-010-web-foundation/`), so a spec is found by its ID or its
+name. A project created before this rule may still hold `specs/<name>/`: the tools read it until
+`./.agents/bootstrap.sh spec-dirs --migrate` renames it (without `--migrate`, a dry run).
 
 ## Traceability rules
 

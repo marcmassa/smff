@@ -6,9 +6,12 @@ from __future__ import annotations
 
 from pathlib import Path
 from typing import Any
+import re
 import json
 
 from render_core import prune_generated, render_template_str, write_file
+
+ANTIGRAVITY_MARK = "on-edit"
 
 
 def render_opencode(
@@ -75,7 +78,8 @@ def render_gemini(
 
     cmds_tmpl_dir = adapter_dir / "gemini-commands"
     if cmds_tmpl_dir.exists():
-        tmpl_files = list(cmds_tmpl_dir.glob("_template.*.tmpl"))
+        tmpl_files = [tf for tf in cmds_tmpl_dir.glob("_template.*.tmpl")
+                      if re.fullmatch(r"_template\.[a-z0-9]+\.tmpl", tf.name)]
         if not tmpl_files:
             print(f"  WARN: no _template.*.tmpl in {cmds_tmpl_dir}")
         for tf in tmpl_files:
@@ -140,10 +144,21 @@ def render_claude(
             ok &= prune_generated(root / ".claude" / "commands",
                                   {f"{cmd['name']}.md" for cmd in ctx["commands"]}, check)
 
+    # Evidence gate (verified 2026-12-14 against code.claude.com/docs/en/hooks): Stop and
+    # SubagentStop fire when the agent or a sub-agent finishes its turn; they take no matcher,
+    # exit 0 lets it stop, and only exit 2 or a JSON "decision" would keep it working, which
+    # on-run-end never returns. So the end of a run maps to on_run_end (docs/context-digest.md).
     settings_tmpl = adapter_dir / "claude-settings.json.tmpl"
     if settings_tmpl.exists():
         body = render_template_str(settings_tmpl.read_text(), ctx)
         ok &= write_file(root / ".claude" / "settings.json", body, check, None)
+
+    # Saved workflows (run as /<meta.name>) are copied verbatim: they are scripts, not templates,
+    # and `meta` must open the file, so they carry no generated-file marker and are never pruned.
+    workflows_dir = adapter_dir / "claude-workflows"
+    if workflows_dir.exists():
+        for script in sorted(workflows_dir.glob("*.js")):
+            ok &= write_file(root / ".claude" / "workflows" / script.name, script.read_text(), check, None)
 
     return ok
 
@@ -208,8 +223,13 @@ def render_antigravity(
     if not template.exists():
         print(f"  WARN: {template} not found, skipping antigravity hooks")
         return True
+    target = root / ".agents" / "hooks.json"
+    if target.is_file() and ANTIGRAVITY_MARK not in target.read_text(encoding="utf-8", errors="replace"):
+        print(f"  WARN: {target} is the project's own file; left as it is. Add the edit checks to it by hand:")
+        print(f"        PostToolUse → ./.agents/bootstrap.sh {ANTIGRAVITY_MARK} --hook-input --reply-json")
+        return True
     print("  antigravity: AGENTS.md and .agents/skills are read natively; rendering .agents/hooks.json")
-    return write_file(root / ".agents" / "hooks.json", render_template_str(template.read_text(), ctx), check, None)
+    return write_file(target, render_template_str(template.read_text(), ctx), check, None)
 
 
 RENDERERS = {

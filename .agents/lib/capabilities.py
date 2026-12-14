@@ -16,7 +16,7 @@ SOURCE = LIB.parent / 'schemas/capabilities.json'
 DOCUMENT = 'docs/compatibility.md'
 TITLES = {'instructions': 'Instructions', 'roles': 'Roles', 'commands': 'Commands',
           'edit_permissions': 'Edit permissions', 'lifecycle_hooks': 'Lifecycle hooks',
-          'skills': 'Skills'}
+          'skills': 'Skills', 'run_end': 'Run-end digest'}
 
 
 def load():

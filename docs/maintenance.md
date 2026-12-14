@@ -96,6 +96,12 @@ release version of the named conflicts, after backing up yours, and
 `update-restore` can undo it. Use it for framework internals of a legacy
 install that you never customized.
 
+After an update that brings `spec-dirs` (spec directories named `specs/<ID>-<name>/`), run it in the
+project: `./.agents/bootstrap.sh spec-dirs` lists each legacy `specs/<name>/` with its new name and the
+files that cite it, and `./.agents/bootstrap.sh spec-dirs --migrate` renames them (`git mv` when tracked)
+and rewrites those references. It refuses a rename whose target exists and is idempotent; until it runs,
+the tools still read the legacy directories.
+
 For a project installed before inventories existed, run
 `./.agents/bootstrap.sh update-adopt ../my-project` first. It only writes the
 inventory, as described above.

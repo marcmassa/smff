@@ -119,11 +119,11 @@ class Verifier(object):
             self.pulls[number] = (pull, self.client.reviews(number))
         return self.pulls[number]
 
-    def _digest_matches(self, commit, name, expected):
+    def _digest_matches(self, commit, feature, expected):
         """A reviewed commit counts if its own spec blobs hash to the approved digest."""
         try:
             git_state.require_commit(self.root, commit, 'reviewed commit')
-            return trusted_candidate.spec_at(self.root, commit, name)['spec_digest'] == expected
+            return trusted_candidate.spec_at(self.root, commit, feature)['spec_digest'] == expected
         except ValueError:
             return False
 
@@ -137,7 +137,7 @@ class Verifier(object):
             pull, reviews = self._pull(number, number == self.context['number'])
             approvers = qualifying_approvals(
                 reviews, pull['author'], self.allowed,
-                lambda commit: self._digest_matches(commit, feature['name'], digest))
+                lambda commit: self._digest_matches(commit, feature, digest))
             reviewer = str(approval.get('reviewer') or '').casefold()
             matches = [login for login in approvers if login.casefold() == reviewer]
             if not matches:

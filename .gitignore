@@ -62,6 +62,8 @@ charts/**/charts/*.tgz
 # --- Local progress ---
 progress/archive/*.bak
 progress/work/.workflow.lock
+# Context digests: regenerated from the logs by on_run_end (docs/context-digest.md)
+progress/digest/
 .harness/backups/
 
 # Ignorar skills descargadas del registry

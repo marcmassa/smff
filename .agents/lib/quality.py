@@ -104,6 +104,16 @@ def source_files(root):
                 yield path
 
 
+def environment(root):
+    """The environment checks run in: the project's `.venv`, when it has one, comes first on PATH."""
+    env = dict(os.environ)
+    scripts = Path(root) / '.venv' / 'bin'
+    if scripts.is_dir():
+        env['PATH'] = str(scripts) + os.pathsep + env.get('PATH', '')
+        env['VIRTUAL_ENV'] = str(scripts.parent)
+    return env
+
+
 def run_check(check, root, cache=None, digest=None, quiet_pass=False, shown=6000):
     identifier = check['id']
     required = check.get('required', True)
@@ -113,7 +123,8 @@ def run_check(check, root, cache=None, digest=None, quiet_pass=False, shown=6000
         raise ValueError('{}: command must be a nonempty string array'.format(identifier))
     if not isinstance(required, bool):
         raise ValueError('{}: required must be boolean'.format(identifier))
-    if not shutil.which(command[0]):
+    env = environment(root)
+    if not shutil.which(command[0], path=env['PATH']):
         if required or not quiet_pass:
             print('[{}] {} ({}): missing executable {}'.format('FAIL' if required else 'SKIP', identifier, label, command[0]), flush=True)
         return not required
@@ -124,7 +135,7 @@ def run_check(check, root, cache=None, digest=None, quiet_pass=False, shown=6000
     timeout = check.get('timeout_seconds')
     try:
         result = subprocess.run(command, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                universal_newlines=True, timeout=timeout)
+                                universal_newlines=True, timeout=timeout, env=env)
         code, output = result.returncode, result.stdout
     except subprocess.TimeoutExpired as expired:
         code, output = 124, '{}\ntimed out after {} seconds\n'.format(expired.stdout or '', timeout)
@@ -173,7 +184,9 @@ def discover_checks(root, paths, mode):
             if path.is_file() and any(marker in path.read_text() for marker in ('[tool.pytest.ini_options]', '[pytest]', '[tool:pytest]')):
                 pytest_configured = True
         if pytest_configured:
-            checks.append({'id': 'pytest', 'command': [sys.executable, '-m', 'pytest', '-q']})
+            venv = root / '.venv' / 'bin' / 'python'
+            python = str(venv) if venv.is_file() else sys.executable
+            checks.append({'id': 'pytest', 'command': [python, '-m', 'pytest', '-q']})
         else:
             print('[SKIP] pytest (optional): no pytest configuration; framework suites run separately')
     if mode == 'all':

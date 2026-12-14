@@ -164,7 +164,7 @@ if ./.agents/bootstrap.sh export "$export_dest"; then
         missing=1
     fi
     if [ "$missing" -eq 0 ]; then pass "export payload present"; else fail "export payload incomplete"; fi
-    if [ -e "$export_dest/.git" ] || [ -e "$export_dest/.env" ] || [ -e "$export_dest/AUTHORITY" ] || [ -d "$export_dest/tests" ] || [ -e "$export_dest/opencode.json" ] || [ -e "$export_dest/GEMINI.md" ] || [ -d "$export_dest/.claude" ] || [ -d "$export_dest/.agents/subagents/templates" ] || [ -d "$export_dest/specs/portable-template" ]; then
+    if [ -e "$export_dest/.git" ] || [ -e "$export_dest/.env" ] || [ -e "$export_dest/AUTHORITY" ] || [ -d "$export_dest/tests" ] || [ -e "$export_dest/opencode.json" ] || [ -e "$export_dest/GEMINI.md" ] || [ -d "$export_dest/.claude" ] || [ -d "$export_dest/.agents/subagents/templates" ] || [ -d "$export_dest/specs/portable-template" ] || [ -d "$export_dest/specs/FEAT-006-portable-template" ]; then
         fail "export copied framework history"
     else
         pass "export omitted framework history"

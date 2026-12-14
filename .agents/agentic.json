@@ -57,7 +57,7 @@
       "_intent": "Optional. Splits spec writing out of architect-qa, for teams where different people write and review specs. Add it with init --apply --add spec-author.",
       "name": "spec-author",
       "mode": "subagent",
-      "description": "Creates specs/<feature>/{requirements,design,tasks}.md in strict EARS. Never writes production code. Stops at status=spec_ready and waits for human approval.",
+      "description": "Creates specs/<ID>-<name>/{requirements,design,tasks}.md in strict EARS. Never writes production code. Stops at status=spec_ready and waits for human approval.",
       "role_file": ".agents/subagents/spec-author/SUBAGENT.md",
       "category": "optional",
       "permission": {
@@ -212,7 +212,7 @@
       "_intent": "Valida la estructura de spec tras crearla. Promover con add-hook.",
       "event": "on_spec_created",
       "script": "hooks/on-spec-created_validate.sh",
-      "description": "Checks that specs/<feature>/ contains three markdown files with EARS requirements",
+      "description": "Checks that specs/<ID>-<name>/ contains three markdown files with EARS requirements",
       "on_failure": "warn"
     },
     {
@@ -269,6 +269,16 @@
       "body_file": ".agents/commands/check.md"
     }
   ],
+  "impl_log": {
+    "phase_section_lines": 40
+  },
+  "context_digest": {
+    "enabled": false,
+    "files": ["progress/impl_*.md"],
+    "budget": {"ratio": 0.3, "bytes": 12000},
+    "min_source_bytes": 40000,
+    "summariser": {"kind": "deterministic"}
+  },
   "project_detect": [
     {
       "label": "terraform",

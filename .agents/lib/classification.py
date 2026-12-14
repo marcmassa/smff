@@ -7,6 +7,7 @@ It is refused for anything that was ever on the full route, so editing the
 import json
 
 import git_state
+from spec_paths import spec_dir_forms
 from team_policy import authorize
 
 
@@ -43,10 +44,10 @@ def _was_full_route(root, feature):
 
 def require_lightweight_history(root, feature):
     """Refuse the lightweight route for work that has (or had) full-route artifacts."""
-    spec = 'specs/' + feature['name']
-    if (root / spec).exists() or (root / spec).is_symlink() or git_state.path_history(root, spec):
-        raise ValueError('{} has SDD spec artifacts; the lightweight route does not apply'
-                         .format(feature['id']))
+    for spec in spec_dir_forms(feature):
+        if (root / spec).exists() or (root / spec).is_symlink() or git_state.path_history(root, spec):
+            raise ValueError('{} has SDD spec artifacts; the lightweight route does not apply'
+                             .format(feature['id']))
     if _was_full_route(root, feature):
         raise ValueError('{} was committed as sdd work; a downgrade to lightweight is refused, '
                          'a reviewer may only escalate classification'.format(feature['id']))

@@ -11,6 +11,7 @@ from approval import spec_digest, task_structure_digest, verify_approval
 from evidence import requirement_ids, validate_checks, validate_evidence, validate_tasks
 import git_state
 from provider_review import full_sha
+from spec_paths import accepted_spec_dirs, gate_spec_dir, spec_dir_forms
 from workflow import ARTIFACTS, feature_identity, validate_feature_list, validate_record
 
 GATED = ('in_progress', 'done')
@@ -27,9 +28,17 @@ def json_blob(root, revision, relative):
         raise ValueError('{} at {} is not valid JSON'.format(relative, revision[:12]))
 
 
-def spec_at(root, revision, name):
-    """Approval digests computed from the regular-file blobs at revision."""
-    blobs = {artifact: git_state.regular_blob_at(root, revision, 'specs/{}/{}'.format(name, artifact),
+def _exists_at(root, revision):
+    return lambda relative: git_state.tree_entry(root, revision, relative) is not None
+
+
+def spec_at(root, revision, feature):
+    """Approval digests computed from the regular-file blobs at revision.
+
+    The spec is specs/<ID>-<name> at that revision, or the legacy specs/<name> while the new one is absent.
+    """
+    spec_dir = gate_spec_dir(root, feature, exists=_exists_at(root, revision))
+    blobs = {artifact: git_state.regular_blob_at(root, revision, '{}/{}'.format(spec_dir, artifact),
                                                  'spec artifact') for artifact in ARTIFACTS}
     return {'spec_digest': spec_digest(blobs['requirements.md'], blobs['design.md']),
             'task_digest': task_structure_digest(blobs['tasks.md']), 'blobs': blobs}
@@ -47,10 +56,10 @@ def features_in_scope(root, base, candidate):
     scope = []
     for feature in validate_feature_list(after)['features']:
         feature_identity(feature)
-        prefix = 'specs/{}/'.format(feature['name'])
+        prefixes = tuple(spec + '/' for spec in spec_dir_forms(feature))
         record = 'progress/work/{}.json'.format(feature['name'])
         if previous.get(feature['id']) != feature or any(
-                path.startswith(prefix) or path == record for path in paths):
+                path.startswith(prefixes) or path == record for path in paths):
             scope.append(feature)
     return merge, paths, scope
 
@@ -65,8 +74,10 @@ def _record_at(root, candidate, feature):
             feature['id']))
     if (record['risk'] == 'full') != (feature.get('sdd') is not False):
         raise ValueError('{}: record risk does not match the sdd classification'.format(feature['id']))
-    if record['risk'] == 'full' and record.get('spec_dir') != 'specs/' + feature['name']:
-        raise ValueError('{}: spec_dir must be specs/{}'.format(feature['id'], feature['name']))
+    if record['risk'] == 'full':
+        accepted = accepted_spec_dirs(root, feature, exists=_exists_at(root, candidate))
+        if record.get('spec_dir') not in accepted:
+            raise ValueError('{}: spec_dir must be {}'.format(feature['id'], ' or '.join(accepted)))
     if record.get('pending_hook'):
         raise ValueError('{}: unrecovered lifecycle hook in candidate'.format(feature['id']))
     return record
@@ -103,7 +114,7 @@ def verify_feature(root, candidate, feature, policy, authenticate):
     if record['risk'] != 'full' or status not in GATED:
         return {'feature': feature['id'], 'status': status,
                 'gate': 'code-review-only' if record['risk'] != 'full' else 'not-gated-at-status'}
-    spec = spec_at(root, candidate, feature['name'])
+    spec = spec_at(root, candidate, feature)
     approval = record.get('approval')
     if not isinstance(approval, dict) or approval.get('review_mode') != 'repository':
         raise ValueError('{}: repository mode requires a repository approval record'.format(

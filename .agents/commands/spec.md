@@ -8,15 +8,24 @@ Create the spec for the first pending feature with `sdd: true`.
 2. If none exists, report and stop.
 3. Read `DESIGN.md`, `specs/templates/`, and `docs/sdd.md` (EARS section).
 4. Load any skill in `.agents/skills/` whose frontmatter description matches the feature.
-5. Create `specs/<feature-name>/requirements.md` (strict EARS, R1, R2, ...).
-6. Create `specs/<feature-name>/design.md` (architecture, alternatives, signatures, risks, **at least one discarded alternative**).
-7. Create `specs/<feature-name>/tasks.md` (T1, T2, ... each referencing R<n>).
-8. If `.agents/agentic.json` declares `team_policy`, create the work record first:
+5. Create `specs/<ID>-<name>/requirements.md` (strict EARS, R1, R2, ...): the directory is named from the
+   feature's `id` and `name` in `feature_list.json`, e.g. `specs/FEAT-010-web-foundation/`.
+6. Create `specs/<ID>-<name>/design.md` (architecture, alternatives, signatures, risks, **at least one discarded alternative**).
+7. Create `specs/<ID>-<name>/tasks.md` (T1, T2, ... each referencing R<n>), in phases sized for one
+   fresh worker (`specs/templates/tasks.md`). Put every choice the human must make in the open
+   questions, with a proposed default: a question found mid-implementation stops the build.
+8. Check the spec before a human reads it: give the output of
+   `./.agents/bootstrap.sh spec-check --feature-id "<feature_id>"` to a fresh sub-agent (a cheaper model
+   will do) as its whole brief, or do the pass yourself without sub-agents. Fix what it reports, in the
+   spec and in the specs it shares contracts with, if those are not yet approved.
+9. If `.agents/agentic.json` declares `team_policy`, create the work record first:
    `./.agents/bootstrap.sh workflow-init --feature-id "<feature_id>" --owner "<owner>" --branch "<branch>"`.
-9. Run `./.agents/bootstrap.sh workflow-transition --feature-id "<feature_id>" --target spec_ready`.
-   It validates the artifacts, updates `feature_list.json`, and runs the `on_spec_created` hooks.
-   If it exits nonzero, report the failure to the user and do NOT proceed.
-10. **Stop.** Notify the human to review the spec.
+10. Run `./.agents/bootstrap.sh workflow-transition --feature-id "<feature_id>" --target spec_ready`.
+    It validates the artifacts, updates `feature_list.json`, and runs the `on_spec_created` hooks.
+    If it exits nonzero, report the failure to the user and do NOT proceed.
+11. **Stop.** Notify the human to review the spec. When several specs await approval, show them
+    `./.agents/bootstrap.sh approvals --questions` (counts, gaps and open questions, read from the
+    files) instead of reading every spec to write a summary.
 
 ## Guardrails
 

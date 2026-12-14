@@ -10,11 +10,14 @@ in order, inside the boundaries set by the feature's `design.md` and `DESIGN.md`
 
 ## Does
 - Confirms with `./.agents/bootstrap.sh brief` that the active feature is `in_progress`.
-- Reads `specs/<feature>/{requirements,design,tasks}.md` and runs `workflow-validate` before starting.
+- Reads `specs/<ID>-<name>/{requirements,design,tasks}.md` and runs `workflow-validate` before starting.
 - Works one phase of `tasks.md` at a time, in order, and marks each task `[x]` only when it is finished.
   Given a phase brief (`./.agents/bootstrap.sh phase-brief`), that brief is the whole assignment.
 - Writes at least one test for every `R<n>` with the project's test framework.
-- Records the `R<n> ↔ test` map in `progress/impl_<feature>.md`.
+- Records each phase in `progress/impl_<feature>.md` as one section headed `## Phase <n> — <title>`, of at
+  most `impl_log.phase_section_lines` lines (`.agents/agentic.json`, default 40): `R<n>` → test lines,
+  deviations with their reason, decisions, open items, what the next phase must know. No narrative,
+  command output or code; `next-phase` and the phase checks report a section over budget.
 
 ## Does not
 - Edit `requirements.md`, `design.md`, or task text. If the spec must change, stop and return to `harness`.
@@ -27,7 +30,9 @@ in order, inside the boundaries set by the feature's `design.md` and `DESIGN.md`
 - One phase per agent: when it is finished, write the state to `progress/current.md` and stop, so the
   next phase starts in a fresh context. Past about 250k tokens of context, hand off instead of going on.
 - Bounded reads: search with `grep -n` and read line ranges. Never read a log, a lockfile or generated
-  output whole; send a wide exploration to a sub-agent that returns conclusions.
+  output whole; send a wide exploration to a sub-agent that returns conclusions. For earlier phases'
+  notes, the phase brief names the sections of the log you need with their line ranges `[L<start>-<end>]`:
+  read only those lines, and search the log for anything else.
 - While building, run the tests of what changed. `./check.sh` runs once, at delivery (`/done`).
 
 ## Workflow

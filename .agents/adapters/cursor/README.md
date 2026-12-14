@@ -51,6 +51,10 @@ If a future Cursor event maps cleanly to an SDD transition (e.g. a
 command-invocation hook), emit `.cursor/hooks.json` here and keep the
 invocation as `hooks/run-hooks.sh <event>`.
 
+The end of a run (`on_run_end`, which refreshes context digests) is not mapped either:
+Cursor lists `stop`, but its input and output were not verified, and no `hooks.json` is
+emitted. `next-phase` refreshes the digests; `./.agents/bootstrap.sh on-run-end` does it by hand.
+
 ## Caveats and limitations
 
 - Cursor reads `AGENTS.md` natively; the rule file adds the SDD-specific

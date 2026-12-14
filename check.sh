@@ -4,7 +4,7 @@
 # Runs builds, lints, tests, and SDD integrity validations. Acts as the gateway
 # for declaring a task as done — if it fails, the task is not finished.
 #
-# Usage: ./check.sh [--quiet] [--verbose] [--py-only] [--ts-only] [--go-only] [--spec-only] [--no-color]
+# Usage: ./check.sh [--quiet] [--verbose] [--py-only] [--ts-only] [--go-only] [--spec-only] [--fresh] [--no-color]
 #
 # Flags:
 #   --quiet      Print only warnings, failures, and the result (only the failing sections on failure);
@@ -14,6 +14,7 @@
 #   --ts-only    Skip non-TypeScript sections
 #   --go-only    Skip non-Go sections
 #   --spec-only  Run only spec/infrastructure validations (fast CI gate for spec PRs)
+#   --fresh      Run every project check, ignoring what passed before with unchanged inputs
 #   --no-color   Disable ANSI colors
 #
 # Note: this script intentionally uses `set -uo pipefail` (NOT `-e`) so that
@@ -48,6 +49,7 @@ for arg in "$@"; do
 		--fresh) FRESH=--fresh ;;
 		--no-color)  USE_COLOR=false ;;
 		--quiet)     QUIET=true ;;
+		*) echo "check.sh: unknown option: $arg (see the usage at the top of check.sh)" >&2; exit 2 ;;
 	esac
 done
 
@@ -57,8 +59,12 @@ if $QUIET; then
 	for arg in "$@"; do
 		[ "$arg" = "--quiet" ] || passthrough+=("$arg")
 	done
-	output=$("$0" --no-color ${passthrough[@]+"${passthrough[@]}"} 2>&1)
+	# The real run logs to a file to count its result lines (telemetry).
+	check_log=$(mktemp "${TMPDIR:-/tmp}/check-log.XXXXXX")
+	HARNESS_CHECK_LOG="$check_log" "$0" --no-color ${passthrough[@]+"${passthrough[@]}"} >"$check_log" 2>&1
 	code=$?
+	output=$(cat "$check_log")
+	rm -f "$check_log"
 	if [ "$code" -eq 0 ]; then
 		printf '%s\n' "$output" | grep -E '\[(WARN|FAIL|ERROR)\]' || true
 		echo "check.sh: PASS ($(printf '%s\n' "$output" | grep -c '\[PASS\]') checks passed)"
@@ -185,12 +191,13 @@ if [ -f "feature_list.json" ]; then
 
 	python3 /dev/stdin <<'PYEOF'
 import json, os, sys
+sys.path.insert(0, '.agents/lib')
+from spec_paths import gate_spec_dir  # specs/<ID>-<name>, or a legacy specs/<name>
 with open('feature_list.json') as f:
     data = json.load(f)
 
 valid_status = {"pending", "spec_ready", "in_progress", "done", "blocked"}
 errors = []
-warnings = []
 
 for feat in data['features']:
     if feat['status'] not in valid_status:
@@ -200,7 +207,7 @@ for feat in data['features']:
 requires_spec = {"spec_ready", "in_progress", "done"}
 for feat in data['features']:
     if feat.get('sdd') and feat['status'] in requires_spec:
-        spec_dir = os.path.join('specs', feat['name'])
+        spec_dir = gate_spec_dir('.', feat)
         for fname in ('requirements.md', 'design.md', 'tasks.md'):
             if not os.path.isfile(os.path.join(spec_dir, fname)):
                 errors.append(f"{feat['id']}: sdd=true, status={feat['status']}, missing {spec_dir}/{fname}")
@@ -209,10 +216,6 @@ if errors:
     for e in errors:
         print(f"[ERROR] {e}")
     sys.exit(1)
-elif warnings:
-    for w in warnings:
-        print(f"[WARN]  {w}")
-    print(f"[OK]    feature_list.json valid ({len(data['features'])} features)")
 else:
     print(f"[OK]    feature_list.json valid ({len(data['features'])} features)")
     in_prog = [f for f in data['features'] if f['status'] == 'in_progress']
@@ -417,7 +420,7 @@ known_events = {
     "on_implementation_start", "on_implementation_complete",
     "on_review_start", "on_review_complete",
     "on_feature_done", "on_check_pass",
-    "on_code_edit", "on_phase_complete"
+    "on_code_edit", "on_phase_complete", "on_run_end"
 }
 errors = []
 warnings = []
@@ -536,4 +539,11 @@ else
 	echo "  ${C_RED}❌ Some checks failed — resolve before continuing${C_RESET}"
 fi
 echo ""
+
+# Opt-in flow telemetry (docs/telemetry.md); never changes the result.
+if command -v python3 >/dev/null 2>&1 && [ -f "$ROOT_DIR/.agents/lib/telemetry.py" ]; then
+	python3 "$ROOT_DIR/.agents/lib/telemetry.py" emit "checks finished" --root "$ROOT_DIR" --check-exit "$EXIT_CODE" \
+		--check-secs "$SECONDS" --prop "mode=${quality_mode/all/full}" --prop "fresh=${FRESH:+true}" \
+		--count-log "${HARNESS_CHECK_LOG:-}" >/dev/null 2>&1 || true
+fi
 exit "$EXIT_CODE"

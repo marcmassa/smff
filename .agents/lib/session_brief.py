@@ -13,11 +13,12 @@ from pathlib import Path
 import re
 import sys
 
+from spec_paths import SPEC_BASES, find_spec_dir, spec_dir_relative  # noqa: F401 - SPEC_BASES re-exported
+
 ORDER = ('in_progress', 'spec_ready', 'blocked', 'pending', 'done')
 TASK = re.compile(r'^\s*(?:>\s?)*(?:[-*+]|\d+[.)])?\s*\[(.?)\]\s*(?:\*\*|__)?(T\d+(?:\.\d+)*)(?:\*\*|__)?'
                   r'\s*(?:[:—–-]\s*)?(.*)$')
 CURRENT = 'progress/current.md'
-SPEC_BASES = ('specs', '.kiro/specs')
 CURRENT_SHOWN = 2000
 # Bytes. Files an agent loads every session stay small; logs are read by tail only.
 BUDGETS = {'AGENTS.md': 8000, CURRENT: 3000, 'progress/handoff.md': 8000,
@@ -94,11 +95,12 @@ def _active_lines(root, feature):
     lines = ['active: {} [{}{}] — {}'.format(
         _label(feature), feature.get('status'), '' if feature.get('sdd') is False else ', sdd',
         _short(feature.get('title') or feature.get('description'), 90))]
-    spec = 'specs/{}'.format(feature.get('name'))
-    for base in SPEC_BASES:  # first layout that holds this feature's tasks
-        if (root / base / str(feature.get('name')) / 'tasks.md').is_file():
-            spec = '{}/{}'.format(base, feature.get('name'))
-            break
+    # The first spec directory that holds this feature's tasks; a new spec goes to specs/<ID>-<name>.
+    found = find_spec_dir(root, feature, marker='tasks.md')
+    try:
+        spec = found.relative_to(root).as_posix() if found else spec_dir_relative(feature)
+    except ValueError:
+        spec = 'specs/{}'.format(feature.get('name'))
     tasks = _read(root / spec / 'tasks.md')
     if tasks is None:
         if feature.get('sdd') is not False:
@@ -107,6 +109,9 @@ def _active_lines(root, feature):
     done, total, upcoming = task_progress(tasks)
     detail = '  spec: {}/ · tasks {}/{}'.format(spec, done, total)
     lines.append(detail + (' · next: ' + upcoming if upcoming else ' · all tasks checked'))
+    log = _log_line(root, 'progress/impl_{}.md'.format(feature.get('name')))
+    if log:
+        lines.append(log)
     if feature.get('pending_hook'):
         lines.append('  failed lifecycle hook pending: run workflow-recover before continuing')
     try:
@@ -118,6 +123,23 @@ def _active_lines(root, feature):
         lines.append('  owner: {} · handoff: {}'.format(_short(record['owner'], 40), handoff.get(
             'path') if isinstance(handoff, dict) else 'none'))
     return lines
+
+
+def _log_line(root, log):
+    """The feature's progress log once it is worth a digest: read the digest, or refresh it."""
+    try:
+        import digest
+        cfg, size = digest.config(root), (root / log).stat().st_size
+        found, relative = digest.state(root, log)
+    except Exception:  # noqa: BLE001 - no log, or a digest problem: the brief goes on without the line
+        return None
+    if found == 'fresh':
+        return '  log: {} ({:.0f} KB) · read its digest first, then only the sections it points to: {}'.format(
+            log, size / 1000.0, relative)
+    if cfg['enabled'] and size >= cfg['min_source_bytes']:
+        return '  log: {} ({:.0f} KB) · digest {}: ./.agents/bootstrap.sh digest --file {}'.format(
+            log, size / 1000.0, found, log)
+    return None
 
 
 def _steering_line(root):

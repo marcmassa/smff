@@ -7,7 +7,7 @@
     "manual-setup": "Works after a one-time step the adapter does not perform.",
     "none": "The CLI has no equivalent and the adapter generates nothing."
   },
-  "aspects": ["instructions", "roles", "commands", "edit_permissions", "lifecycle_hooks", "skills"],
+  "aspects": ["instructions", "roles", "commands", "edit_permissions", "lifecycle_hooks", "skills", "run_end"],
   "adapters": {
     "opencode": {
       "generates": ["opencode.json"],
@@ -17,19 +17,21 @@
       "edit_permissions": {"level": "native-config", "detail": "`permission.edit` is copied per agent into `opencode.json`."},
       "lifecycle_hooks": {"level": "instruction-only", "detail": "Command bodies call `workflow-transition` and `workflow-run-hook`; no native hook is registered."},
       "skills": {"level": "native-config", "detail": "`skills.paths` copied; the CLI discovers `SKILL.md` files there."},
+      "run_end": {"level": "instruction-only", "detail": "No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). OpenCode plugin events are not rendered."},
       "unsupported": ["Per-agent permissions other than `edit`", "Stack-aware permission overrides for roles other than `implementer`"],
       "evidence": ["tests/test_capability_matrix.py::AdapterClaimTests::test_opencode_writes_permissions_into_native_config", "tests/test_cli_adapter_parity.sh"]
     },
     "claude-code": {
-      "generates": [".claude/agents/<name>.md", ".claude/commands/<name>.md", ".claude/settings.json"],
+      "generates": [".claude/agents/<name>.md", ".claude/commands/<name>.md", ".claude/settings.json", ".claude/workflows/implement-phases.js"],
       "instructions": {"level": "native-config", "detail": "`AGENTS.md` is loaded by the CLI itself (v2.1.277 or later, and only when no `CLAUDE.md` exists); the adapter generates no `CLAUDE.md` and removes the one older versions generated."},
       "roles": {"level": "native-config", "detail": "One `.claude/agents/<name>.md` per sub-agent, with the role card embedded."},
       "commands": {"level": "native-config", "detail": "One `.claude/commands/<name>.md` per command, with the workflow embedded."},
       "edit_permissions": {"level": "instruction-only", "detail": "The permission map is printed in each agent file. `.claude/settings.json` only pre-allows reading framework files; its `deny` list is empty."},
-      "lifecycle_hooks": {"level": "instruction-only", "detail": "Command bodies call `workflow-transition` and `workflow-run-hook`. One native `PostToolUse` hook in `.claude/settings.json` runs `on-edit` after edits and shell commands; it reports and never blocks. SDD transitions have no native hook."},
+      "lifecycle_hooks": {"level": "instruction-only", "detail": "Command bodies call `workflow-transition` and `workflow-run-hook`. One native `PostToolUse` hook in `.claude/settings.json` runs `on-edit` after edits and shell commands; it reports and never blocks. `Stop` and `SubagentStop` run `on-run-end` (Run-end digest). SDD transitions have no native hook."},
       "skills": {"level": "manual-setup", "detail": "The CLI discovers skills under `.claude/skills/`; link `.agents/skills` there once."},
+      "run_end": {"level": "native-config", "detail": "`Stop` and `SubagentStop` hooks in `.claude/settings.json` run `on-run-end`: it refreshes stale context digests, then the project's `on_run_end` hooks, exits 0, writes nothing on standard output and never keeps the agent working (verified 2026-12-14, code.claude.com/docs/en/hooks)."},
       "unsupported": ["Blocking edits to `specs/**` or generated adapters", "Per-sub-agent file permissions"],
-      "evidence": ["tests/test_capability_matrix.py::AdapterClaimTests::test_claude_code_permissions_are_instruction_only", "tests/test_cli_adapter_parity.sh"]
+      "evidence": ["tests/test_capability_matrix.py::AdapterClaimTests::test_claude_code_permissions_are_instruction_only", "tests/test_cli_adapter_parity.sh", "tests/test_digest_flow.py::RunEndHookTests::test_claude_settings_map_stop_and_subagent_stop_to_on_run_end"]
     },
     "gemini-cli": {
       "generates": ["GEMINI.md", ".gemini/commands/<name>.toml"],
@@ -39,6 +41,7 @@
       "edit_permissions": {"level": "instruction-only", "detail": "Printed in `GEMINI.md` as a soft permission contract."},
       "lifecycle_hooks": {"level": "instruction-only", "detail": "Command bodies call `workflow-transition` and `workflow-run-hook`."},
       "skills": {"level": "instruction-only", "detail": "`GEMINI.md` tells the model to read `SKILL.md` files under `.agents/skills/`."},
+      "run_end": {"level": "instruction-only", "detail": "No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). No hooks file is rendered for Gemini CLI."},
       "unsupported": ["Hard file permissions", "Role isolation within a session"],
       "evidence": ["tests/test_capability_matrix.py::AdapterClaimTests::test_gemini_declares_its_permissions_soft", "tests/test_cli_adapter_parity.sh"]
     },
@@ -50,6 +53,7 @@
       "edit_permissions": {"level": "not-rendered", "detail": "The manifest's permission map does not appear in the rule; only the general rule not to edit approved specs does."},
       "lifecycle_hooks": {"level": "instruction-only", "detail": "No `.cursor/hooks.json`: no Cursor event corresponds to an SDD transition. Command bodies call the workflow commands."},
       "skills": {"level": "instruction-only", "detail": "The rule tells the model to read skills under `.agents/skills/`."},
+      "run_end": {"level": "instruction-only", "detail": "No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). Cursor lists a `stop` event, but no `.cursor/hooks.json` is rendered (see Lifecycle hooks)."},
       "unsupported": ["File permissions", "Native lifecycle hooks for SDD transitions"],
       "evidence": ["tests/test_capability_matrix.py::AdapterClaimTests::test_cursor_does_not_render_the_permission_map", "tests/test_plugin_adapters.sh"]
     },
@@ -61,6 +65,7 @@
       "edit_permissions": {"level": "none", "detail": "The CLI has no project file-permission concept."},
       "lifecycle_hooks": {"level": "instruction-only", "detail": "Workflow bodies call the workflow commands."},
       "skills": {"level": "native-config", "detail": "The CLI scans `.agents/skills` from the working directory up to the repository root."},
+      "run_end": {"level": "instruction-only", "detail": "No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`)."},
       "unsupported": ["Slash commands", "File permissions", "Any generated file"],
       "evidence": ["tests/test_capability_matrix.py::AdapterClaimTests::test_codex_generates_nothing", "tests/test_plugin_adapters.sh"]
     },
@@ -72,6 +77,7 @@
       "edit_permissions": {"level": "none", "detail": "No project file-permission map."},
       "lifecycle_hooks": {"level": "instruction-only", "detail": "Workflow bodies call the workflow commands. One `PostToolUse` hook in `.agents/hooks.json` runs `on-edit` after edits and shell commands; it reports and never blocks."},
       "skills": {"level": "native-config", "detail": "The IDE discovers `.agents/skills/<name>/SKILL.md`."},
+      "run_end": {"level": "instruction-only", "detail": "No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). Only the `PostToolUse` event of `.agents/hooks.json` is verified (2026-12-08)."},
       "unsupported": ["Slash commands", "File permissions", "Verification against a running IDE"],
       "evidence": ["tests/test_capability_matrix.py::AdapterClaimTests::test_antigravity_renders_only_the_edit_hook"]
     }
@@ -84,5 +90,5 @@
     {"control": "Trusted repository review", "enforced_by": "`trusted-review.yml` as a required check on the protected default branch", "evidence": "tests/test_trusted_verify.py"}
   ],
   "native_validation": "The generated files are not validated with the vendors' own CLIs. The suites check that each adapter renders the declared files deterministically; whether a given version of a CLI loads and applies them is not exercised, and a skipped native check is recorded as skipped, never as passed.",
-  "native_plugin_packaging": "Optional and not shipped. Distributing the framework as a Claude Code marketplace plugin and an OpenCode plugin, which would add real blocking of edits to approved specs and generated adapters in OpenCode, is specified in FEAT-009 (`specs/plugin-packaging/`) and awaits human approval."
+  "native_plugin_packaging": "Optional and not shipped. Distributing the framework as a Claude Code marketplace plugin and an OpenCode plugin, which would add real blocking of edits to approved specs and generated adapters in OpenCode, is specified in FEAT-009 (`specs/FEAT-009-plugin-packaging/`) and awaits human approval."
 }

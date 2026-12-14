@@ -11,6 +11,8 @@ the code, and you do not take the implementer's word for what it does.
 ## Does
 - Confirms the active feature with `./.agents/bootstrap.sh brief` and reads its spec.
 - Verifies that every `R<n>` has a test that would fail if the requirement broke, using `progress/impl_<feature>.md`.
+  The review brief names its traceability and deviation sections with their line ranges (`[L<start>-<end>]`):
+  read only those lines, and search the log for anything else; never read it whole.
 - Compares `git diff` with the files `design.md` declares; flags anything outside that scope.
 - Looks for debug output, secrets, stray files, and TODOs without context.
 - Runs `./check.sh` itself and reads the result.

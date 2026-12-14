@@ -49,6 +49,14 @@ class StagedChecksTest(RepositoryTest):
             code = quality.main(['--root', str(self.root)] + list(extra))
         return code, out.getvalue()
 
+    def test_checks_run_with_the_project_virtual_environment_first_on_path(self):
+        fake = self.root / '.venv/bin/python3'
+        self.write('.venv/bin/python3', '#!/bin/sh\necho "venv:$VIRTUAL_ENV" >> runs.log\n')
+        fake.chmod(0o755)
+        self.declare({'id': 'py', 'command': ['python3', '-c', 'pass']})
+        self.assertEqual(self.delivery()[0], 0)
+        self.assertEqual(self.runs(), ['venv:' + str((self.root / '.venv').resolve())])
+
     def test_a_check_with_paths_is_not_run_again_until_its_inputs_change(self):
         self.declare({'id': 'tests', 'command': counting('tests'), 'paths': ['src/**']},
                      {'id': 'always', 'command': counting('always')})
@@ -233,6 +241,39 @@ class ReviewToolsTest(RepositoryTest):
             work_brief.review_copy(project, str(self.root / 'copy'))
         with self.assertRaisesRegex(ValueError, 'outside the repository'):
             work_brief.review_copy(project, str(project / 'inside'))
+
+    def test_a_review_copy_of_a_worktree_carries_the_untracked_spec_notes_and_steering(self):
+        harness, worktree = self.root / 'harness', self.root / 'worktree'
+        for folder in (harness, worktree):
+            folder.mkdir()
+            subprocess.run(['git', 'init', '-q'], cwd=str(folder), check=True)
+        for relative, content in (
+                ('.gitignore', 'specs/\nprogress/\nsteering/\n'),
+                ('feature_list.json', json.dumps({'features': [{'id': 'F-1', 'name': 'sample', 'status': 'in_progress'}]})),
+                ('.agents/agentic.json', json.dumps({'steering': [{'file': 'steering/rules.md'}]})),
+                ('specs/sample/requirements.md', '### R1 — Accept\n'),
+                ('specs/sample/design.md', 'design\n'),
+                ('specs/sample/tasks.md', '- [x] **T1** — a _(R1)_\n'),
+                ('progress/impl_sample.md', 'notes\n'),
+                ('steering/rules.md', 'rules\n'),
+                ('src/old.py', 'stale\n')):
+            path = harness / relative
+            path.parent.mkdir(parents=True, exist_ok=True)
+            path.write_text(content)
+        (worktree / 'src').mkdir()
+        (worktree / 'src/new.py').write_text('built on the branch\n')
+        work_brief.review_copy(harness, str(self.root / 'copy'), str(worktree), 'F-1')
+        copy = self.root / 'copy'
+        for relative in ('src/new.py', 'specs/sample/design.md', 'progress/impl_sample.md', 'steering/rules.md'):
+            self.assertTrue((copy / relative).is_file(), relative)
+        self.assertFalse((copy / 'src/old.py').exists(), 'the code comes from the worktree only')
+        brief = work_brief.review_brief(harness, 'F-1', str(copy))
+        self.assertIn('`progress/impl_sample.md`', brief)
+        self.assertIn('`steering/rules.md`', brief)
+        with self.assertRaisesRegex(ValueError, 'no feature F-9'):
+            work_brief.review_copy(harness, str(self.root / 'other'), str(worktree), 'F-9')
+        with self.assertRaisesRegex(ValueError, 'outside the repository'):
+            work_brief.review_copy(harness, str(worktree / 'inside'), str(worktree), 'F-1')
 
 
 if __name__ == '__main__':

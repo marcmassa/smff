@@ -14,7 +14,7 @@ the new unittest suite runs independently through test_token_limit.sh.
 No files were staged or committed on the user's behalf.
 
 ## 2026-11-09 — FEAT-010 specification ready
-Created specs/hybrid-team-stable-release/{requirements,design,tasks}.md:
+Created specs/FEAT-010-hybrid-team-stable-release/{requirements,design,tasks}.md:
 32 EARS requirements, 32 sequential tasks, six milestones from base reliability
 to evidence-backed stable 1.0. Every requirement maps to planned verification.
 Registered FEAT-010 as spec_ready. Implementation has not started.

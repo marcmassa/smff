@@ -24,9 +24,31 @@ file groups. No LLM is involved.
 - `./.claude/agents/<name>.md` for each sub-agent (gitignored)
 - `./.claude/commands/<name>.md` for each command (gitignored)
 - `./.claude/settings.json` (gitignored)
+- `./.claude/workflows/<name>.js` for each script in `claude-workflows/`, copied verbatim (gitignored).
+  `/implement-phases` runs the build loop of `/implement`: a small step agent runs
+  `next-phase --json --no-brief`, a fresh worker builds or fixes one phase, and the loop repeats
+  until `done` or until a step repeats twice without progress. Pass the features as args, e.g.
+  "run /implement-phases on FEAT-007 with workdir ../wt/feat-007". `(light)` phases and the first attempt at a fix go to `sonnet`
+  (`light_model`); a repeated fix goes to the full model. `max_parallel` (default 2) caps the
+  features built at once; the rest wait their turn.
+  A step whose phase checks outlast the shell's time limit (a cold build in a fresh worktree) is run
+  again, up to `step_attempts` (default 4); what it compiled is kept. Warming a new worktree's build
+  cache from the main checkout (an APFS or reflink clone of it) avoids the wait.
+  Allow it without a prompt with the permission rule `Workflow(implement-phases)`.
 
 To verify all generated files are in sync with the manifest, run
 `./.agents/bootstrap.sh claude-code --check` or `./.agents/bootstrap.sh --check`.
+
+## Native hooks (`.claude/settings.json`)
+
+| Event | Runs | Purpose |
+|---|---|---|
+| `PostToolUse` (`Edit\|Write\|MultiEdit\|Bash`) | `on-edit --hook-input` | Advisory checks of what was just edited |
+| `Stop`, `SubagentStop` | `on-run-end --hook-input` | End of a run: refresh stale context digests (`docs/context-digest.md`), then the project's `on_run_end` hooks |
+
+Verified 2026-12-14 against code.claude.com/docs/en/hooks: `Stop` and `SubagentStop` take no
+matcher, and exit 0 lets Claude stop. Only exit 2 or a JSON `decision: "block"` would keep it
+working; `on-run-end` always exits 0 and writes nothing on standard output.
 
 ## Field mapping (`.agents/agentic.json` → Claude Code)
 

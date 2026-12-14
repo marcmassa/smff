@@ -12,7 +12,7 @@ This project runs under the Harness SDD framework. These rules apply to every ta
 - One feature in `in_progress` at a time.
 - `./check.sh` must pass before declaring a feature `done`.
 - For `sdd: true` features: spec → human approval → implement → review → done.
-- Never edit the approved spec (`specs/<feature>/{requirements,design,tasks}.md` are read-only after approval).
+- Never edit the approved spec (`specs/<ID>-<name>/{requirements,design,tasks}.md` are read-only after approval).
 - Every R<n> must end up with at least one test.
 - The canonical manifest is `.agents/agentic.json`; never edit generated files by hand.
 

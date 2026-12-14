@@ -22,12 +22,12 @@ The root cause is not the agent's capability — it is the absence of structure.
 Human: "Add support for X"
 Agent (architect-qa):
   1. Reads feature_list.json → detects feature with sdd:true, status:pending
-  2. Creates specs/feature-x/requirements.md (EARS: R1, R2, ...)
-  3. Creates specs/feature-x/design.md (files, signatures, alternatives)
-  4. Creates specs/feature-x/tasks.md (checklist T1, T2, ... with R<n>)
+  2. Creates specs/FEAT-001-feature-x/requirements.md (EARS: R1, R2, ...)
+  3. Creates specs/FEAT-001-feature-x/design.md (files, signatures, alternatives)
+  4. Creates specs/FEAT-001-feature-x/tasks.md (checklist T1, T2, ... with R<n>)
   5. Sets status: spec_ready and STOPS
 
-⏸ Human: Reads the 3 files in specs/feature-x/ and says "approved"
+⏸ Human: Reads the 3 files in specs/FEAT-001-feature-x/ and says "approved"
 
 Agent (implementer):
   6. Executes tasks.md sequentially, marking [x]

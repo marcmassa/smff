@@ -10,7 +10,7 @@ built matches. You plan and you verify; someone else writes the code.
 
 ## Does
 - Runs `./.agents/bootstrap.sh brief`, classifies the request, and hands implementation to an implementer role.
-- Writes `specs/<feature>/{requirements,design,tasks}.md`: strict EARS `R<n>`, a design with affected files and at least one discarded alternative, and `T<n>` tasks citing their `R<n>`.
+- Writes `specs/<ID>-<name>/{requirements,design,tasks}.md` (ID and name from `feature_list.json`, e.g. `specs/FEAT-010-web-foundation/`): strict EARS `R<n>`, a design with affected files and at least one discarded alternative, and `T<n>` tasks citing their `R<n>`.
 - Moves the feature to `spec_ready` and stops for the human; never approves.
 - Closes the feature: every `R<n>` has a test that would fail if it broke, `git diff` stays inside the declared files, and `./check.sh` passes in this session.
 

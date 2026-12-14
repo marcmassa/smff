@@ -15,15 +15,18 @@ import sys
 import capabilities
 import git_state
 import inventory
+import spec_paths
 
 LIB = Path(__file__).resolve().parent
 SCHEMA = LIB.parent / 'schemas/release-evidence.json'
 PILOTS = 'docs/pilots'
 VERSION = re.compile(r'^\d+\.\d+\.\d+$')
 TASK = re.compile(r'^\s*-\s*\[(.?)\]\s*\*\*(T(\d+))\*\*')
-SPEC_TASKS = 'specs/hybrid-team-stable-release/tasks.md'
+MILESTONE = {'id': 'FEAT-010', 'name': 'hybrid-team-stable-release'}
+SPEC_TASKS = spec_paths.spec_dir_relative(MILESTONE) + '/tasks.md'
 # Evidence is recorded after the code it describes, so these paths may differ from the candidate.
-EVIDENCE_PATHS = ('releases/', 'progress/', 'docs/pilots/', 'feature_list.json', SPEC_TASKS)
+EVIDENCE_PATHS = ('releases/', 'progress/', 'docs/pilots/', 'feature_list.json') + tuple(
+    spec + '/tasks.md' for spec in spec_paths.spec_dir_forms(MILESTONE))
 PUBLICATION = ('Publication is not part of readiness. Tagging, packaging, marketplace publication, '
                'and announcements need the maintainer\'s explicit authorization for these artifacts.')
 
@@ -156,9 +159,10 @@ def _pilot_gaps(root):
 
 
 def _task_gaps(root):
-    path = Path(root) / SPEC_TASKS
-    if not path.is_file():
+    spec = spec_paths.find_spec_dir(root, MILESTONE, bases=(spec_paths.PRIMARY_BASE,), marker='tasks.md')
+    if spec is None:
         return ['{} not found'.format(SPEC_TASKS)]
+    path = spec / 'tasks.md'
     seen, unchecked = set(), []
     for line in path.read_text(encoding='utf-8').splitlines():
         match = TASK.match(line)

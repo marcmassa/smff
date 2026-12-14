@@ -6,8 +6,14 @@ Run the reviewer on the feature currently in `in_progress` and mark it `done` if
 
 1. Run `./.agents/bootstrap.sh brief` and take the feature it lists as `active` (status `in_progress`). Do not read `feature_list.json` in full.
 2. Run `./.agents/bootstrap.sh workflow-run-hook --feature-id "<feature_id>" --event on_review_start`. A failed required hook is recorded and blocks closure until `workflow-recover`.
-3. Verify the `R<n> ↔ test` table in `progress/impl_<feature>.md` is complete.
-4. Inspect `git status` and `git diff` — only files declared in `specs/<feature>/design.md` "Affected Files" should be touched.
+3. Run `./.agents/bootstrap.sh trace --feature-id "<feature_id>" --write` (plus `--workdir <worktree>`), before
+   merging: it writes the `R<n> ↔ test` table into `progress/impl_<feature>.md` from the names of the tests the
+   feature's commits touched (`r<n>_…`, `test_r<n>_…`, titles starting `R<n>`). For each requirement it lists
+   without a test, find the test that defends it (the phase notes name it) and write it in that row by hand;
+   `trace` keeps hand-written rows. After the merge, pass `--base <main before the merge>`: the merge brings the
+   feature's files. It refuses (exit 2) to replace a table with one that names far fewer tests; check `--base`
+   before reaching for `--force`.
+4. Inspect `git status` and `git diff` — only files declared in `specs/<ID>-<name>/design.md` "Affected Files" should be touched.
 5. Look for: debug `print()`s, TODO comments without context, hardcoded secrets, stray files.
 6. If `.agents/agentic.json` declares `team_policy`, commit the candidate, then record closure evidence for that commit:
    - Each requirement: `./.agents/bootstrap.sh workflow-evidence --feature-id "<feature_id>" --requirement R<n> --kind automated --source "tests/test_<file>.py::<test>" --result passed --check-command "<command>"`, or `--kind manual --result reviewed --reviewer "<human>" --reviewer-role "<role>"`. Automated sources must be `test_*.py`/`*_test.py` test functions or methods, or `test*` functions in `test_*.sh`.
@@ -16,12 +22,15 @@ Run the reviewer on the feature currently in `in_progress` and mark it `done` if
    - Independent review, using only what the reviewer stated: `./.agents/bootstrap.sh workflow-review --feature-id "<feature_id>" --reviewer "<human>" --role "<role>" --decision approved --evidence-ref "<reference>"`.
    - Without a team policy, the review is still not the implementer's: give
      `./.agents/bootstrap.sh review-brief --feature-id "<feature_id>" --workdir "<copy>"` to a
-     sub-agent that did not build the feature, working in a copy (`./.agents/bootstrap.sh review-copy`),
+     sub-agent that did not build the feature, working in a copy (`./.agents/bootstrap.sh review-copy --feature-id <id>`, plus
+     `--from <worktree>` when the feature was built in a git worktree),
      and resolve what it finds. Add the lenses the change calls for with `--lens`
      (`review-brief --lenses` lists them and when each applies; a project adds its own in `.agents/reviews/`).
+   Once the review's findings are known, run `./.agents/bootstrap.sh emit "review recorded" --feature-id "<feature_id>" --prop round=<n> --prop majors=<n> --prop minors=<n>` (a no-op when telemetry is off; counts only, never the findings).
 7. Run `./check.sh --quiet`. It must pass with no errors; on failure it prints only the failing sections.
 8. Run `./.agents/bootstrap.sh workflow-run-hook --feature-id "<feature_id>" --event on_review_complete`.
-9. On success, run `./.agents/bootstrap.sh workflow-transition --feature-id "<feature_id>" --target done`. It enforces the closing gate, updates `feature_list.json`, and runs the `on_feature_done` hooks. Then append a summary entry to `progress/progress.md` (format: `{date} | {type} | {title} | {files} | {next}`).
+9. On success, mark each task of the `Closure` phase `[x]` as you complete it (the build loop leaves them to
+   you, and the transition refuses unfinished tasks), then run `./.agents/bootstrap.sh workflow-transition --feature-id "<feature_id>" --target done`. It enforces the closing gate, updates `feature_list.json`, and runs the `on_feature_done` hooks. Then append a summary entry to `progress/progress.md` (format: `{date} | {type} | {title} | {files} | {next}`).
 10. On failure: report the defects and leave the feature in `in_progress`.
 
 ## Guardrails

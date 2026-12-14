@@ -11,6 +11,8 @@ Google Antigravity reads most of the framework natively; the adapter renders one
 | Commands | Workflows are being replaced by skills and their workspace path could not be confirmed | Not emitted; ask the agent to follow `.agents/commands/<name>.md` |
 | Checks on edit | `.agents/hooks.json`, event `PostToolUse` | **Rendered**: runs `on-edit` after `write_file`, `edit_file` and `run_command` |
 | Permissions | No project file-permission map | Documentation only |
+| Run end | Only `PostToolUse` was verified in `.agents/hooks.json` | Not rendered: `next-phase` refreshes context digests; run `./.agents/bootstrap.sh on-run-end` at the end of a run |
+| Build loop | No scripted orchestration file confirmed | The agent runs `./.agents/bootstrap.sh next-phase` and hands each printed brief to a new agent, as `/implement` says |
 
 ## Limits to know
 

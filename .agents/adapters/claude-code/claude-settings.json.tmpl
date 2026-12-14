@@ -24,6 +24,28 @@
           }
         ]
       }
+    ],
+    "Stop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/bootstrap.sh on-run-end --hook-input",
+            "timeout": 120
+          }
+        ]
+      }
+    ],
+    "SubagentStop": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "\"$CLAUDE_PROJECT_DIR\"/.agents/bootstrap.sh on-run-end --hook-input",
+            "timeout": 120
+          }
+        ]
+      }
     ]
   },
   "enableAllProjectMcpServers": false

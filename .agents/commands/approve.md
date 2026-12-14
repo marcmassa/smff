@@ -5,7 +5,7 @@ Record a human's approval of a `spec_ready` feature and flip it to `in_progress`
 ## Steps
 
 1. Run `./.agents/bootstrap.sh brief` and take the feature it lists as `awaiting human approval` (status `spec_ready`). Do not read `feature_list.json` in full.
-2. Verify that `specs/<feature-name>/{requirements.md, design.md, tasks.md}` all exist. If any is missing, refuse and explain.
+2. Verify that `specs/<ID>-<name>/{requirements.md, design.md, tasks.md}` all exist (the brief prints the path). If any is missing, refuse and explain.
 3. Confirm the human has explicitly approved this spec in this conversation or in a review you can cite. Without that, stop.
 4. If `.agents/agentic.json` declares `team_policy`, record the decision, bound to the current spec bytes:
    `./.agents/bootstrap.sh workflow-approve --feature-id "<feature_id>" --reviewer "<human>" --role "<policy role>" --evidence-ref "<where the decision is recorded>"`.

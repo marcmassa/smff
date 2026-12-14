@@ -131,13 +131,62 @@ class AdapterClaimTests(RenderedProject):
         self.assertEqual(entry['matcher'], 'write_file|edit_file|run_command')
         self.assertIn('on-edit --hook-input --reply-json', entry['hooks'][0]['command'])
 
+    def test_claude_code_gets_the_build_loop_as_a_saved_workflow(self):
+        script = self.text('.claude/workflows/implement-phases.js')
+        self.assertEqual(script, (ROOT / '.agents/adapters/claude-code/claude-workflows/implement-phases.js').read_text())
+        self.assertTrue(script.startswith("export const meta = {\n  name: 'implement-phases',"))
+        for needed in ("next-phase --feature-id", "--json --no-brief", "model: 'haiku'", "repeats >= 2"):
+            self.assertIn(needed, script)
+        for banned in ('Date.now()', 'Math.random()', 'new Date()', 'import '):
+            self.assertNotIn(banned, script, 'saved workflows must replay deterministically and load no module')
+
     def test_no_adapter_registers_a_native_lifecycle_hook(self):
         for name, adapter in self.data['adapters'].items():
             self.assertEqual(adapter['lifecycle_hooks']['level'], 'instruction-only', name)
         hooks = json.loads(self.text('.claude/settings.json'))['hooks']
-        self.assertEqual(list(hooks), ['PostToolUse'], 'only the advisory edit checks are native')
+        self.assertEqual(list(hooks), ['PostToolUse', 'Stop', 'SubagentStop'],
+                         'only the advisory edit checks and the run-end digest refresh are native')
         self.assertIn('on-edit --hook-input', hooks['PostToolUse'][0]['hooks'][0]['command'])
+        for event in ('Stop', 'SubagentStop'):
+            self.assertIn('on-run-end --hook-input', hooks[event][0]['hooks'][0]['command'])
         self.assertIn('workflow-transition', (ROOT / '.agents/commands/done.md').read_text())
+
+
+class OwnHooksFileTests(RenderedProject):
+    """A project's own .agents/hooks.json is neither overwritten nor reported as drift."""
+
+    def test_a_hand_written_antigravity_hooks_file_is_left_alone(self):
+        own = '{"lint": {"PostToolUse": [{"matcher": "write_to_file", "hooks": []}]}}\n'
+        path = self.root / '.agents/hooks.json'
+        generated = path.read_text()
+        self.addCleanup(path.write_text, generated)
+        path.write_text(own)
+        bootstrap = self.root / '.agents/bootstrap.sh'
+        run = lambda *args: subprocess.run([str(bootstrap)] + list(args), cwd=str(self.root), env=clean_env(),
+                                           text=True, capture_output=True)
+        rendered = run('antigravity')
+        self.assertEqual((rendered.returncode, path.read_text()), (0, own), rendered.stderr)
+        self.assertIn("is the project's own file", rendered.stdout)
+        checked = run('--check')
+        self.assertNotIn('hooks.json', checked.stdout + checked.stderr)
+
+
+class DuplicateTemplateTests(RenderedProject):
+    """A copy such as "_template.toml 2.tmpl" (left by a file sync) renders nothing and is not drift."""
+
+    def test_a_duplicated_gemini_command_template_is_ignored(self):
+        source = self.root / '.agents/adapters/gemini-cli/gemini-commands/_template.toml.tmpl'
+        copy = source.with_name('_template.toml 2.tmpl')
+        copy.write_text(source.read_text())
+        self.addCleanup(copy.unlink)
+        bootstrap = self.root / '.agents/bootstrap.sh'
+        run = lambda *args: subprocess.run([str(bootstrap)] + list(args), cwd=str(self.root), env=clean_env(),
+                                           text=True, capture_output=True)
+        rendered = run('gemini-cli')
+        self.assertEqual(rendered.returncode, 0, rendered.stderr)
+        self.assertEqual(list((self.root / '.gemini/commands').glob('*.toml 2')), [])
+        checked = run('--check')
+        self.assertNotIn('.gemini/commands', checked.stdout + checked.stderr)
 
 
 class MatrixDocumentTests(unittest.TestCase):

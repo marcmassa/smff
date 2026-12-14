@@ -29,7 +29,7 @@ Este feature:
 | `check.sh` | modificar | Invocar los 2 tests nuevos (R12) |
 | `feature_list.json` | modificar | FEAT-002 → `status: "done"` (R14) |
 | `progress/progress.md` | modificar | Entrada fechada (R15) |
-| `specs/renderer-skills-fusion-and-parity-tests/{requirements,design,tasks}.md` | crear | Spec (R16) |
+| `specs/FEAT-002-renderer-skills-fusion-and-parity-tests/{requirements,design,tasks}.md` | crear | Spec (R16) |
 
 ## Algoritmo
 

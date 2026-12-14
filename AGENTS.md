@@ -42,15 +42,15 @@ what the task requires (§2).
 
 | Path | Read it when |
 |---|---|
-| `specs/<feature>/{requirements,design,tasks}.md` | Working on that feature |
+| `specs/<ID>-<name>/{requirements,design,tasks}.md` | Working on that feature (ID, name from `feature_list.json`) |
 | `DESIGN.md` | Writing or reviewing a design, or changing architecture |
 | `docs/sdd.md`, `specs/README.md`, `specs/templates/` | Writing a spec (`/spec`) |
-| `.agents/commands/<name>.md` | The user invokes that slash command (`/implement` and `/done` hand phases and reviews to sub-agents with `phase-brief` and `review-brief`) |
+| `.agents/commands/<name>.md` | The user invokes that slash command (`/spec` ends with `spec-check`; `/implement` builds phase by phase with `next-phase`; `/done` builds the R↔test table with `trace` and hands the review to a sub-agent with `review-brief`) |
 | `.agents/subagents/<role>/SUBAGENT.md`, `SOUL.md` | Acting in that role |
 | `.agents/skills/<name>/SKILL.md` | The task matches the skill's frontmatter description |
 | `steering/`, `hooks/` | Changing agent directives or lifecycle automation |
 | `docs/workflow-contract.md`, `docs/team-policy.md` | The project declares `team_policy`, or a gate fails |
-| `docs/framework-customization.md`, `docs/quality-checks.md` | Adapting `check.sh` or the manifest |
+| `docs/framework-customization.md`, `docs/quality-checks.md`, `docs/telemetry.md`, `docs/context-digest.md` | Adapting `check.sh` or the manifest; opt-in flow telemetry; digests of progress logs |
 | `.agents/agentic.json`, `.agents/adapters/<cli>/` | Changing agents, skills, commands, or adapters |
 | `docs/compatibility.md`, `docs/maintenance.md` | What your CLI enforces; versions and framework updates |
 | `progress/history.md`, `progress/decisions.md` | A past decision is needed: search them, do not read them whole |

@@ -52,6 +52,9 @@ interactively — pass `--yes` to skip prompts.
 - **The agent `prompt` field is a stub**: opencode invokes the agent, the agent
   reads `.agents/subagents/<name>/SUBAGENT.md` as its first action. This is
   by design — it keeps `.agents/` as the single source of truth.
+- **No run-end hook**: no plugin event is rendered when a run ends, so context digests
+  (`docs/context-digest.md`) are refreshed by `next-phase`, or by running
+  `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`) at the end of a run.
 
 ## Activation
 

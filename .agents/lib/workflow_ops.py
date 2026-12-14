@@ -13,6 +13,7 @@ from classification import (require_lightweight_history, require_new_record,
                             validate_classification)
 import git_state
 import ownership
+from spec_paths import gate_spec_dir
 from team_policy import HIGH_RISK, load_active_policy, repository_path
 from workflow import (find_feature, spec_directory, spec_state, validate_record,
                       validate_transition)
@@ -226,7 +227,7 @@ def create_record(root, feature_id, owner, branch, worktree, dependencies=(), li
                   'branch': branch, 'worktree': worktree,
                   'dependencies': list(dependencies), 'revision': revision,
                   'risk': 'full' if full else 'lightweight',
-                  'spec_dir': 'specs/' + feature['name'] if full else None,
+                  'spec_dir': gate_spec_dir(root_path, feature) if full else None,
                   'approval': None, 'handoff': None, 'evidence': []}
         if not full:
             record['lightweight'] = _lightweight_intake(root_path, policy, feature, status,

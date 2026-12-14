@@ -5,20 +5,28 @@ A long session pays for its whole context on every turn. `phase-brief` gives one
 phase of a feature to a sub-agent in a few kilobytes: its tasks, the text of the
 requirements they cite, the files the design names and the rules of the house.
 `review-brief` is the standing order for an independent review. Both are read-only.
+`next-phase` (build_loop.py) is one step of the loop that hands out those phases.
 """
 import argparse
+import json
 from pathlib import Path
 import re
 import sys
 
-from session_brief import SPEC_BASES, TASK, _features, _json, _read, _short
+import impl_log
+from session_brief import TASK, _features, _json, _read, _short
+from spec_paths import SPEC_BASES, find_spec_dir
 
 HEADING = re.compile(r'^(#{1,6})\s+(.*\S)\s*$')
 CITED = re.compile(r'\bR(\d+)\b')
+CLOSURE = re.compile(r'^(?:phase\s*\d+\s*[—–:.-]\s*)?(?:closure|cierre|delivery|entrega)\b', re.I)
+CLOSING = re.compile(r'\./check\.sh|workflow-transition|review-brief|progress/progress\.md|traceability|trazabilidad', re.I)
 RANGE = re.compile(r'\bR(\d+)\s*[–-]\s*R(\d+)\b')
 REQUIREMENT = re.compile(r'^(?:#{1,6}\s+|[-*]\s+)?(?:\*\*|__)?R(\d+)(?:\*\*|__)?(?=\s*(?:[—–:.-]|\*\*|$))')
 GROUP = re.compile(r'^(\*\*|__).+(\*\*|__)$')
 SECTION_LIMIT = 3000
+MAP_FIRST = ('Answer from it first; for more, read only the line range `[L<start>-<end>]` of the matching section '
+             'of the log; the whole log only if no section matches.')
 REQUIREMENT_LIMIT = 900
 
 
@@ -38,11 +46,11 @@ def _feature(root, feature_id):
 
 
 def _spec_dir(root, feature):
-    for base in SPEC_BASES:
-        folder = root / base / str(feature.get('name'))
-        if (folder / 'tasks.md').is_file():
-            return folder
-    raise ValueError('{} has no tasks.md under {}'.format(feature.get('name'), ' or '.join(SPEC_BASES)))
+    """The feature's spec directory that holds tasks.md: `<base>/<ID>-<name>`, else the legacy `<base>/<name>`."""
+    folder = find_spec_dir(root, feature, marker='tasks.md')
+    if folder is None:
+        raise ValueError('{} has no tasks.md under {}'.format(feature.get('name'), ' or '.join(SPEC_BASES)))
+    return folder
 
 
 def phases(tasks_text):
@@ -67,6 +75,11 @@ def cited(text):
         numbers.update(range(int(first), int(last) + 1))
     numbers.update(int(number) for number in CITED.findall(text))
     return sorted(numbers)
+
+
+def closing(title, text):
+    """A task for the delivery (`/done`), not for a phase worker: by its phase's title or by what it asks."""
+    return bool(CLOSURE.match(title.strip()) or CLOSING.search(text))
 
 
 def requirements(text):
@@ -123,22 +136,56 @@ def _pick(found, wanted):
     return matches[0]
 
 
-def phase_brief(root, feature_id=None, wanted=None):
+def _shown(root, workdir):
+    """How the brief names a file of `root`: relative, or absolute when the work happens elsewhere."""
+    elsewhere = workdir is not None and Path(workdir).resolve() != root
+    return lambda relative: str(root / relative) if elsewhere else relative
+
+
+def _workplace(root, workdir):
+    if workdir is None or Path(workdir).resolve() == root:
+        return []
+    return ['Work in `{}`: the code of this feature is there. The spec and the steering stay in'.format(
+        Path(workdir).resolve()), '`{}`; edit nothing there except the `[x]` marks of tasks.md.'.format(root), '']
+
+
+def _log(root, feature):
+    """(log, digest or None): the feature's progress log, and its digest when that matches the log byte for byte."""
+    log = impl_log.path(feature)
+    try:
+        from digest import fresh
+        return log, fresh(root, log)
+    except Exception:  # noqa: BLE001 - a brief never fails over its digest
+        return log, None
+
+
+def _budget(root):
+    try:
+        return impl_log.budget(root)
+    except ValueError:
+        return impl_log.BUDGET
+
+
+def phase_brief(root, feature_id=None, wanted=None, workdir=None):
     root = Path(root).resolve()
     feature = _feature(root, feature_id)
     spec = _spec_dir(root, feature)
-    relative = spec.relative_to(root).as_posix()
+    shown = _shown(root, workdir)
+    relative = shown(spec.relative_to(root).as_posix())
     found = phases(_read(spec / 'tasks.md') or '')
     if not found:
         raise ValueError(relative + '/tasks.md has no tasks')
     index = _pick(found, wanted)
     title, tasks = found[index]
-    open_tasks = [task for task in tasks if not task[0]]
+    open_tasks = [task for task in tasks if not task[0] and not closing(title, task[2])]
     lines = ['# Phase brief — {} {} — phase {}/{}: {}'.format(
         feature.get('id', '?'), feature.get('name', '?'), index + 1, len(found), title), '',
         'You implement this phase and nothing else. This brief replaces reading the spec in full;',
-        'open `{}/design.md` only for the part a task needs.'.format(relative), '', '## Tasks', '']
-    lines += ['- [{}] {} — {}'.format('x' if done else ' ', number, text) for done, number, text in tasks]
+        'open `{}/design.md` only for the part a task needs.'.format(relative), '']
+    lines += _workplace(root, workdir) + ['## Tasks', '']
+    lines += ['- [{}] {} — {}{}'.format('x' if done else ' ', number, text,
+                                       ' (for `/done`: leave it)' if not done and closing(title, text) else '')
+              for done, number, text in tasks]
     blocks = requirements(_read(spec / 'requirements.md') or '')
     numbers = cited(' '.join(text for _, _, text in (open_tasks or tasks)))
     lines += ['', '## Requirements cited by the open tasks', '']
@@ -155,14 +202,24 @@ def phase_brief(root, feature_id=None, wanted=None):
     files = section(_read(spec / 'design.md') or '', 'Affected Files')
     if files:
         lines += ['## Files the design names', '', files, '']
-    steering = _steering(root)
-    lines += ['## Rules', '']
+    log, digest = _log(root, feature)
+    previous = impl_log.phase_number(index - 1, found[index - 1][0]) if index else None
+    lines += ['## What earlier work recorded', '']
+    if digest:
+        lines.append('- `{}` is a map of `{}`. {}'.format(shown(digest), shown(log), MAP_FIRST))
+    lines += impl_log.pointers(root, log, lambda entries: impl_log.for_phase(entries, previous), shown, 'this phase')
+    steering = [shown(name) for name in _steering(root)]
+    lines += ['', '## Rules', '']
     if steering:
         lines.append('- Read before changing code: ' + ', '.join(steering) + '.')
     lines += [
         '- Each requirement above ends with at least one test that fails if the behaviour breaks.',
         '- Mark a task `[x]` in `{}/tasks.md` when it is done. Change nothing else in the spec.'.format(relative),
         '- Run the tests of what you touched, not `./check.sh`: that is the delivery gate.',
+        '- Append one section for this phase to `{}`, headed `{}`, of at most {} lines:'.format(
+            shown(log), impl_log.phase_heading(index, title), _budget(root)),
+        '  `R<n>` → test lines, deviations with their reason, decisions, open items and what the next phase',
+        '  must know. No narrative, command output or code: the review and the next phase read it there.',
         '- Do not change feature status, approve anything, or commit unless told to.',
         '- A task that cannot be done as specified: stop and say why. Do not redesign.', '',
         '## Report when done (short)', '',
@@ -193,7 +250,7 @@ def review_brief(root, feature_id=None, workdir=None, wanted=()):
     spec = _spec_dir(root, feature)
     relative = spec.relative_to(root).as_posix()
     blocks = requirements(_read(spec / 'requirements.md') or '')
-    notes = 'progress/impl_{}.md'.format(feature.get('name'))
+    notes = impl_log.path(feature)
     lines = ['# Review brief — {} {}'.format(feature.get('id', '?'), feature.get('name', '?')), '',
              'You are the independent reviewer. You did not write this and you do not fix it:',
              'you look for real defects and report them.', '']
@@ -202,8 +259,12 @@ def review_brief(root, feature_id=None, workdir=None, wanted=()):
                   'things there freely. Do not touch the original repository, the network or git history.', '']
     lines += ['## Read first', '',
               '- `{0}/requirements.md`, `{0}/design.md`, `{0}/tasks.md`'.format(relative)]
-    if (root / notes).is_file():
-        lines.append('- `{}`: the implementer\'s requirement-to-test map and declared deviations'.format(notes))
+    digest = _log(root, feature)[1]
+    if digest:
+        lines.append('- `{}`: a map of `{}`, with the requirement-to-test names, declared deviations and'
+                     .format(digest, notes))
+        lines.append('  review rounds. ' + MAP_FIRST)
+    lines += impl_log.pointers(root, notes, impl_log.for_review, str, 'a review')
     steering = _steering(root)
     if steering:
         lines.append('- ' + ', '.join('`{}`'.format(name) for name in steering))
@@ -233,52 +294,86 @@ def review_brief(root, feature_id=None, workdir=None, wanted=()):
     return '\n'.join(lines)
 
 
-def review_copy(root, target):
-    """Copy the project's own files (what git would track) for a reviewer to break freely."""
+def _reading(root, feature):
+    """What the review brief sends the reviewer to read, relative to root, as far as it exists."""
+    spec = _spec_dir(root, feature).relative_to(root).as_posix()
+    paths = [spec + '/' + name for name in ('requirements.md', 'design.md', 'tasks.md')]
+    paths += [path for path in _log(root, feature) if path]
+    paths += _steering(root)
+    return [spec] + [path for path in paths if (root / path).is_file()]
+
+
+def review_copy(root, target, source=None, feature_id=None):
+    """Copy the project's own files (what git would track) for a reviewer to break freely.
+
+    `source` is where the code is when it is not `root`, such as a git worktree of the feature's
+    branch. The spec, the implementation notes and the steering the brief names are copied from
+    `root` as well, because a project may keep them out of version control.
+    """
     import shutil
     import tempfile
     from quality import project_files
     root = Path(root).resolve()
+    source = Path(source).resolve() if source else root
     target = Path(target).resolve() if target else Path(tempfile.mkdtemp(prefix='review-'))
-    if target == root or root in target.parents:
-        raise ValueError('the copy must be outside the repository')
+    for origin in {root, source}:
+        if target == origin or origin in target.parents:
+            raise ValueError('the copy must be outside the repository')
     if target.exists() and any(target.iterdir()):
         raise ValueError('{} is not empty'.format(target))
-    count = 0
-    for relative in project_files(root):
-        source = root / relative
-        if source.is_symlink() or not source.is_file():
+    plan = [(source / relative, relative) for relative in project_files(source)]
+    if feature_id:
+        plan += [(root / relative, relative) for relative in _reading(root, _feature(root, feature_id))[1:]]
+    elif _features(root):
+        try:
+            plan += [(root / relative, relative) for relative in _reading(root, _feature(root, None))[1:]]
+        except ValueError:
+            pass
+    count, seen = 0, set()
+    for origin, relative in plan:
+        if relative in seen or origin.is_symlink() or not origin.is_file():
             continue
+        seen.add(relative)
         destination = target / relative
         destination.parent.mkdir(parents=True, exist_ok=True)
-        shutil.copy2(str(source), str(destination))
+        shutil.copy2(str(origin), str(destination))
         count += 1
     return '{} ({} files)'.format(target, count)
 
 
 def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('kind', choices=('phase', 'review', 'copy'))
+    parser.add_argument('kind', choices=('phase', 'review', 'copy', 'next'))
     parser.add_argument('--root', default='.')
     parser.add_argument('--feature-id')
     parser.add_argument('--phase', help='number or part of the title; default: first phase with open tasks')
-    parser.add_argument('--workdir', help='review: the copy the reviewer works in')
+    parser.add_argument('--workdir', help='review: the copy the reviewer works in; phase, next: where the code is '
+                        '(a git worktree), when not --root')
+    parser.add_argument('--json', action='store_true', help='next: print the step as JSON')
+    parser.add_argument('--no-brief', action='store_true', help='next: leave the brief out (state only)')
+    parser.add_argument('--no-checks', action='store_true', help='next: do not run the phase checks')
     parser.add_argument('--lens', default='', help='review: comma-separated lenses from .agents/reviews/')
     parser.add_argument('--lenses', action='store_true', help='review: list the lenses and when to use each')
     parser.add_argument('--to', help='copy: an empty or new directory outside the repository')
+    parser.add_argument('--from', dest='source', help='copy: where the code is, if not --root (a git worktree)')
     args = parser.parse_args(argv)
     try:
         if args.kind == 'phase':
-            print(phase_brief(args.root, args.feature_id, args.phase))
+            print(phase_brief(args.root, args.feature_id, args.phase, args.workdir))
+        elif args.kind == 'next':
+            import build_loop
+            step = build_loop.next_phase(args.root, args.feature_id, args.workdir, not args.no_checks, not args.no_brief)
+            print(json.dumps(step, indent=2, ensure_ascii=False) if args.json else build_loop.say(step))
         elif args.kind == 'copy':
-            print(review_copy(args.root, args.to))
+            print(review_copy(args.root, args.to, args.source, args.feature_id))
         elif args.lenses:
             print(lens_list(args.root))
         else:
             wanted = [name.strip() for name in args.lens.split(',') if name.strip()]
             print(review_brief(args.root, args.feature_id, args.workdir, wanted))
     except (ValueError, OSError) as error:
-        print('[FAIL] {}-brief: {}'.format(args.kind, error), file=sys.stderr)
+        name = 'next-phase' if args.kind == 'next' else '{}-brief'.format(args.kind)
+        print('[FAIL] {}: {}'.format(name, error), file=sys.stderr)
         return 1
     return 0
 

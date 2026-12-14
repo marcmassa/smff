@@ -43,7 +43,8 @@ never becomes a consumer's default.
 
 One record per active feature at `progress/work/<feature-name>.json`, in the
 format of `.agents/schemas/work-record.json`. Its `spec_dir` must be
-`specs/<feature-name>`, so approval cannot target another feature's spec.
+`specs/<ID>-<name>` (the legacy `specs/<name>` only while the former does not exist), so
+approval cannot target another feature's spec.
 Unknown `format_version` values are refused with a migration diagnostic.
 
 | Step | Command (each prefixed `./.agents/bootstrap.sh`) |

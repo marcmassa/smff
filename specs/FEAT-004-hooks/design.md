@@ -30,7 +30,7 @@ El sistema de hooks se compone de 4 piezas:
 | `tests/test_hooks.sh` | crear | Test de integridad y comportamiento de hooks (R13) |
 | `feature_list.json` | modificar | FEAT-004 → `status: "done"` |
 | `progress/progress.md` | modificar | Entrada fechada |
-| `specs/hooks/{requirements,design,tasks}.md` | crear | Spec (este archivo) |
+| `specs/FEAT-004-hooks/{requirements,design,tasks}.md` | crear | Spec (este archivo) |
 
 ## Algoritmo
 

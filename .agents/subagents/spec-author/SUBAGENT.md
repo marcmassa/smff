@@ -12,7 +12,7 @@ which steps.
 ## Does
 - Takes the first feature under `next pending` in `./.agents/bootstrap.sh brief` that has `"sdd": true`.
 - Reads `DESIGN.md`, `docs/sdd.md`, and `specs/templates/` before writing.
-- Writes `specs/<feature>/requirements.md` in strict EARS: numbered `R<n>`, `SHALL` / `SHALL NOT` only.
+- Writes `specs/<ID>-<name>/requirements.md` (ID and name from `feature_list.json`) in strict EARS: numbered `R<n>`, `SHALL` / `SHALL NOT` only.
 - Writes `design.md`: approach, affected files, signatures, risks, and at least one discarded alternative.
 - Writes `tasks.md`: `T<n>` checkboxes, each citing its `R<n>`, plus the requirement-to-task map.
 - Moves the feature to `spec_ready` with `workflow-transition`, then stops for human review.

@@ -34,7 +34,7 @@
 
 - [ ] **T11** — Ejecutar `./check.sh` y verificar que pasa con exit 0, incluyendo los 2 nuevos tests. Si algún test falla, arreglar el código (NO relajar el test). _(R13)_
 
-- [ ] **T12** — Verificar que `find specs/renderer-skills-fusion-and-parity-tests -type f` solo contiene los 3 archivos `.md` (convenio specs-only-md, también aplicable a este spec). _(R16)_
+- [ ] **T12** — Verificar que `find specs/FEAT-002-renderer-skills-fusion-and-parity-tests -type f` solo contiene los 3 archivos `.md` (convenio specs-only-md, también aplicable a este spec). _(R16)_
 
 - [ ] **T13** — Actualizar `feature_list.json`: cambiar FEAT-002 `status` a `"done"`. _(R14)_
 
@@ -65,7 +65,7 @@
 | R13 | T11 | ./check.sh exit 0 |
 | R14 | T13 | grep FEAT-002 en feature_list.json |
 | R15 | T14 | grep entrada fechada en progress/progress.md |
-| R16 | T12 | find specs/renderer-skills-fusion-and-parity-tests/ |
+| R16 | T12 | find specs/FEAT-002-renderer-skills-fusion-and-parity-tests/ |
 | R17 | T2 | agentic.json sin cambios de schema |
 
 **Cobertura**: 17/17 R<n>s cubiertos.

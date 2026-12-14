@@ -19,6 +19,7 @@ integration summary. No LLM is involved.
 | Commands | Custom prompts are **deprecated** and live in `~/.codex/prompts` (user-level, "not shared through your repository"); the official recommendation is skills | **Not emitted** |
 | Lifecycle hooks | Codex has no project-level tool-transition hook file equivalent to the SDD transition points | Bridge via `AGENTS.md` workflow steps + `hooks/run-hooks.sh` invocations already documented in the workflow bodies |
 | Permissions | Codex has no project file-ACL concept | `permission.edit` from the manifest is documentation, not enforcement |
+| Run end | No project-level "turn finished" hook verified | Not rendered: `next-phase` refreshes context digests; run `./.agents/bootstrap.sh on-run-end` at the end of a run |
 
 ## Why nothing is generated
 

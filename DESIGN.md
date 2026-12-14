@@ -83,7 +83,7 @@ drives all adapters; adapters are generated, never primary.
 [subagents/]     ─── SUBAGENT.md (instructions) + SOUL.md (identity)
 [steering/]      ─── per-role behavior directives
 [hooks/]         ─── lifecycle automation (on_spec_created, on_feature_done, …)
-[specs/<feat>/]  ─── requirements.md + design.md + tasks.md (SDD artifacts)
+[specs/<ID>-<name>/] ─ requirements.md + design.md + tasks.md (SDD artifacts)
 [progress/]      ─── session state, decisions, handoffs
 ```
 
@@ -104,7 +104,7 @@ and which technology or tool implements it.
 | `subagents/<name>/SOUL.md` | Identity, decision principles, and boundaries per agent | Markdown |
 | `steering/<name>.md` | Per-role behavior directives (project-level context) | Markdown |
 | `hooks/run-hooks.sh` | Executes lifecycle scripts at SDD transition points | Bash |
-| `specs/<feat>/` | SDD artifacts: requirements (EARS), design, tasks | Markdown |
+| `specs/<ID>-<name>/` | SDD artifacts: requirements (EARS), design, tasks; ID and name from `feature_list.json` | Markdown |
 | `progress/` | Session state, decisions, progress log, handoffs | Markdown |
 
 ---
@@ -129,7 +129,7 @@ Edit agentic.json → bootstrap.sh <cli> → render.py reads manifest
 ```
 Agent starts → reads AGENTS.md (navigation) → reads GEMINI.md where the CLI needs one (instructions)
 → reads feature_list.json (active feature) → reads progress/current.md (session state)
-→ reads specs/<feat>/tasks.md (what to do) → executes → check.sh validates
+→ reads specs/<ID>-<name>/tasks.md (what to do) → executes → check.sh validates
 ```
 
 **Lifecycle hooks (SDD transitions):**
@@ -161,7 +161,7 @@ developer must respect. Things that cannot be negotiated at the feature level.
 ---
 
 > **Note to AI agents:** Before proposing a feature-specific design in
-> `specs/<feature>/design.md`, read this document to ensure the proposal
+> `specs/<ID>-<name>/design.md`, read this document to ensure the proposal
 > aligns with the principles and constraints defined here. If a feature
 > requires violating a constraint, document the justified exception in
 > the feature's `design.md` as a discarded alternative section.

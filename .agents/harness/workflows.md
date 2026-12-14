@@ -12,14 +12,14 @@ Predefined workflows for the most common tasks in a project using Harness Engine
 1. Read `feature_list.json` → detect first `pending` feature with `"sdd": true`.
 2. Read `specs/README.md` and `specs/templates/`.
 3. Read `docs/sdd.md` if EARS context is needed.
-4. Create `specs/<feature>/requirements.md` (strict EARS, R1, R2, ...).
-5. Create `specs/<feature>/design.md` (architecture, alternatives, signatures).
-6. Create `specs/<feature>/tasks.md` (checklist T1, T2, ... with R<n> references).
+4. Create `specs/<ID>-<name>/requirements.md` (strict EARS, R1, R2, ...).
+5. Create `specs/<ID>-<name>/design.md` (architecture, alternatives, signatures).
+6. Create `specs/<ID>-<name>/tasks.md` (checklist T1, T2, ... with R<n> references).
 7. Update `feature_list.json`: `status: "spec_ready"`.
-8. **Stop** — notify the human to review the specs in `specs/<feature>/`.
+8. **Stop** — notify the human to review the specs in `specs/<ID>-<name>/`.
 
 ### Phase 1: Human Gate
-1. Human reads `specs/<feature>/{requirements,design,tasks}.md`.
+1. Human reads `specs/<ID>-<name>/{requirements,design,tasks}.md`.
 2. If approved → continue. If changes requested → fix and re-submit.
 3. Update `feature_list.json`: `status: "in_progress"`.
 

@@ -11,6 +11,7 @@ import os
 import sys
 
 import handoffs
+import telemetry
 import workflow_ops as ops
 from team_policy import load_active_policy
 from workflow import find_feature, validate_transition
@@ -36,9 +37,19 @@ def _validate(args):
         {'root': root_path, 'feature_data': data, 'reason': args.reason, 'revision': args.revision}))
 
 
+def _status_of(args):
+    try:
+        return find_feature(ops.load_state(args.root)[1], args.feature_id).get('status')
+    except Exception:  # noqa: BLE001 - telemetry never changes the command
+        return None
+
+
 def _transition(args):
+    before = _status_of(args)
     result = ops.mutate_transition(args.root, args.feature_id, args.target,
                                    {'reason': args.reason, 'revision': args.revision})
+    telemetry.emit(args.root, 'harness feature transitioned',
+                   {'feature_id': args.feature_id, 'from_status': before, 'to_status': args.target})
     _emit(result)
     return 1 if result.get('hook_failed') else 0
 

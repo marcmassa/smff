@@ -23,7 +23,7 @@ uses the harness consistently.
 1. ./check.sh --quiet                    # Verify the environment is ready
 2. ./.agents/bootstrap.sh brief           # Active feature, next task, session state
 3. Load only what the task needs         # See AGENTS.md §2
-4. Read specs/<feature>/ (if applicable)  # Approved spec
+4. Read specs/<ID>-<name>/ (if applicable)  # Approved spec
 5. Execute tasks.md                       # Sequential implementation
 6. ./check.sh                              # Final verification
 7. workflow-transition --target done     # Validated status change

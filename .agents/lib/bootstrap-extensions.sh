@@ -196,7 +196,7 @@ add_hook_run() {
     if [ -z "$event" ] || [ -z "$script" ]; then
         echo "Usage: ./.agents/bootstrap.sh add-hook --event <event> --script <path> [--description '...'] [--on-failure warn|error|ignore]" >&2
         echo ""
-        echo "Known events: on_spec_created, on_spec_approved, on_implementation_start, on_implementation_complete, on_review_start, on_review_complete, on_feature_done, on_check_pass"
+        echo "Known events: on_spec_created, on_spec_approved, on_implementation_start, on_implementation_complete, on_review_start, on_review_complete, on_feature_done, on_check_pass, on_code_edit, on_phase_complete, on_run_end"
         echo ""
         echo "Current hooks:"
         list_hooks | sed 's/^/  /'

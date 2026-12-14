@@ -12,6 +12,10 @@ Any agent CLI can call it; nothing here knows which one is running.
 
 Silent when everything passes. Findings are advisory: a few lines and exit 2, never a
 blocked edit. Finishing a phase of tasks.md, seen as an edit, runs the phase checks.
+
+An edited file in another git worktree of the same repository (features are built in
+worktrees) is checked there, with paths relative to that worktree; a file of another
+repository is ignored. The checks are the ones `--root` declares.
 """
 import argparse
 import json
@@ -21,14 +25,16 @@ import re
 import subprocess
 import sys
 
+import impl_log
 import quality
+import spec_paths
 
 STAMP = '.harness/edit-stamp'
 PHASES = '.harness/phase-state.json'
 PENDING = '.harness/pending-edits.json'
 LINES_SHOWN = 15
 FILES_AT_ONCE = 25
-TASKS = re.compile(r'^(?:specs|\.kiro/specs)/([^/]+)/tasks\.md$')
+TASKS = re.compile(r'^(?:{})/([^/]+)/tasks\.md$'.format('|'.join(map(re.escape, spec_paths.SPEC_BASES))))
 TASK = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s*\[( |x|X)\]\s')
 HEADING = re.compile(r'^#{1,6}\s+(.*\S)')
 SUGGESTIONS = (
@@ -96,12 +102,18 @@ def changed_since_last_call(root):
     return changed
 
 
-def finished_phases(root, relative):
-    """Phases of a tasks.md that are complete now and were not at the previous look."""
-    feature = TASKS.match(relative).group(1)
+def finished_phases(root, relative, tree=None):
+    """Phases of a tasks.md that are complete now and were not at the previous look.
+
+    The tasks.md is read in `tree`, the worktree where it was edited (default `root`); what was
+    complete at the previous look is kept in `root`, one record per feature.
+    """
+    folder = TASKS.match(relative).group(1)  # <ID>-<name>, or the legacy <name>
+    entry = spec_paths.feature_for_dir(spec_paths.load_features(root), folder)
+    feature = entry['name'] if entry and isinstance(entry.get('name'), str) else folder
     phases, title = {}, None
     try:
-        text = (root / relative).read_text(encoding='utf-8', errors='replace')
+        text = (Path(tree or root) / relative).read_text(encoding='utf-8', errors='replace')
     except OSError:
         return feature, []
     for line in text.splitlines():
@@ -121,7 +133,10 @@ def finished_phases(root, relative):
     return feature, new
 
 
-def _run(root, checks, files_for, report):
+MISSING_TOOL = 127
+
+
+def _run(root, checks, files_for, report, failed=None):
     """Run each check once, or once per matching file when its command names {file}."""
     cache = quality.load_cache(root)
     project = quality.project_files(root) if checks else []
@@ -136,6 +151,8 @@ def _run(root, checks, files_for, report):
             digest = quality.input_digest(root, scope, project)
             ok = _quiet(lambda: quality.run_check(dict(one, required=True), root, cache, digest, True, 4000), report)
             passed = passed and ok
+            if not ok and failed is not None:
+                failed.append(check['id'])
     quality.save_cache(root, cache)
     return passed
 
@@ -148,7 +165,11 @@ def _quiet(call, report):
     with contextlib.redirect_stdout(buffer):
         ok = call()
     lines = buffer.getvalue().strip().splitlines()
-    if not ok and lines:
+    if not ok and lines and lines[0].rstrip().endswith('exit {}'.format(MISSING_TOOL)):
+        name = lines[0].split(']', 1)[-1].split('(', 1)[0].strip()
+        report.append('{} not run: a tool it needs is not installed in this tree (exit {}); install the '
+                      'project dependencies there'.format(name, MISSING_TOOL))
+    elif not ok and lines:
         report.append(lines[0])
         report.extend(lines[1:][-LINES_SHOWN:])
     return ok
@@ -167,49 +188,152 @@ def _fire(root, event, environment):
     return result.returncode == 0, '\n'.join(result.stdout.strip().splitlines()[-LINES_SHOWN:])
 
 
-def on_edit(root, files):
+def _git(directory, *args):
+    try:
+        result = subprocess.run(['git'] + list(args), cwd=str(directory), stdout=subprocess.PIPE,
+                                stderr=subprocess.DEVNULL, universal_newlines=True)
+    except OSError:
+        return None
+    return result.stdout.strip() if result.returncode == 0 else None
+
+
+def _repository(directory):
+    """(top of the git worktree that holds `directory`, the repository's common git dir), or None."""
+    while not directory.is_dir():  # a file just created in a new folder, or one just deleted
+        directory = directory.parent
+    found = (_git(directory, 'rev-parse', '--show-toplevel', '--git-common-dir') or '').splitlines()
+    if len(found) != 2:
+        return None
+    return Path(found[0]).resolve(), (directory / found[1]).resolve()
+
+
+def _plain(root, path):
+    """True for a file under `root` with no repository or worktree of its own (a `.git`) in between."""
+    try:
+        parts = path.relative_to(root).parts
+    except ValueError:
+        return False
+    folder = root
+    for part in parts[:-1]:
+        folder = folder / part
+        if (folder / '.git').exists():
+            return False
+    return True
+
+
+def locate(root, files):
+    """{tree: [relative path]}: each edited file in `root`, or in another worktree of root's repository.
+
+    A tree is `root` or the same folder in another worktree (root may be a folder of its repository).
+    A file of another repository, or outside git, is left out. Only files outside `root`, or under a
+    `.git` of their own, cost a call to git.
+    """
     root = Path(root).resolve()
-    relatives = []
+    home, trees = False, {}
     for name in files:
         path = Path(name)
-        path = path if path.is_absolute() else root / path
+        path = (path if path.is_absolute() else root / path).resolve()
+        tree = root
+        if not _plain(root, path):
+            if home is False:
+                home = _repository(root)
+            found = _repository(path.parent) if home else None
+            if found is None or found[1] != home[1]:
+                continue  # outside git, or another repository
+            tree = found[0] / root.relative_to(home[0])
         try:
-            relatives.append(path.resolve().relative_to(root).as_posix())
+            trees.setdefault(tree, set()).add(path.relative_to(tree).as_posix())
         except ValueError:
             continue
-    relatives = sorted(set(relatives))[:FILES_AT_ONCE]
+    return {tree: sorted(names) for tree, names in trees.items()}
+
+
+def _branch_worktree(root, feature):
+    """The worktree the feature is built in: the one its work record names, or the only one that has
+    a branch `<feature>` or `<anything>/<feature>` checked out; None if there is no such one."""
+    record = _state(root, 'progress/work/{}.json'.format(feature)).get('worktree')
+    listed = _git(root, 'worktree', 'list', '--porcelain') or ''
+    trees, current = {}, None
+    for line in listed.splitlines():
+        if line.startswith('worktree '):
+            current = Path(line[len('worktree '):]).resolve()
+            trees[current] = ''
+        elif line.startswith('branch ') and current is not None:
+            trees[current] = line[len('branch refs/heads/'):] if line.startswith('branch refs/heads/') else ''
+    if isinstance(record, str) and record:
+        place = Path(record) if Path(record).is_absolute() else root / record
+        if place.resolve() in trees:
+            return place.resolve()
+    matches = [tree for tree, branch in trees.items() if branch == feature or branch.endswith('/' + feature)]
+    return matches[0] if len(matches) == 1 else None
+
+
+def _phase_workdir(root, tree, feature, trees):
+    """Where a phase completed in `tree` was built: that worktree, or, for the tasks.md of `root`
+    (where the spec stays), the only other worktree edited in the same call or the feature's own."""
+    if tree != root:
+        return tree
+    others = [other for other in trees if other != root]
+    if len(others) == 1:
+        return others[0]
+    return _branch_worktree(root, feature) or root
+
+
+def on_edit(root, files):
+    root = Path(root).resolve()
+    trees, left = {}, FILES_AT_ONCE
+    for tree, names in sorted(locate(root, files).items(), key=lambda item: item[0] != root):
+        if left > 0:
+            trees[tree], left = names[:left], left - len(names[:left])
     report, passed = [], True
     declared = quality.declared_checks(root)
     edit = [check for check in declared if 'edit' in quality.stages_of(check)]
-    code = [name for name in relatives if not TASKS.match(name)]
-    wanted = [check for check in edit
-              if any(quality.matches(name, quality.paths_of(check) or ['*']) for name in code)]
-    if wanted:
-        passed = _run(root, wanted, lambda check: [name for name in code if quality.matches(
-            name, quality.paths_of(check) or ['*'])], report)
-    for name in code:
-        ok, said = _fire(root, 'on_code_edit', {'HOOK_FILE': str(root / name)})
-        if not ok:
+    for tree, relatives in trees.items():
+        code = [name for name in relatives if not TASKS.match(name)]
+        wanted = [check for check in edit
+                  if any(quality.matches(name, quality.paths_of(check) or ['*']) for name in code)]
+        said = []
+        if wanted and not _run(tree, wanted, lambda check: [name for name in code if quality.matches(
+                name, quality.paths_of(check) or ['*'])], said):
             passed = False
-            report.append(said)
-    for name in relatives:
-        if TASKS.match(name):
-            feature, new = finished_phases(root, name)
+        for name in code:
+            ok, out = _fire(root, 'on_code_edit', {'HOOK_FILE': str(tree / name)})
+            if not ok:
+                passed = False
+                said.append(out)
+        if said and tree != root:
+            said.insert(0, 'in {}:'.format(tree))
+        report += said
+    for tree, relatives in trees.items():
+        for name in relatives:
+            if not TASKS.match(name):
+                continue
+            feature, new = finished_phases(root, name, tree)
             if new:
-                report.append('phase complete in {}: {}'.format(feature, '; '.join(new)))
-                passed = phase(root, feature, report) and passed
+                workdir = _phase_workdir(root, tree, feature, trees)
+                report.append('phase complete in {}: {}{}'.format(
+                    feature, '; '.join(new), '' if workdir == root else ' (checks run in {})'.format(workdir)))
+                passed = phase(root, feature, report, None if workdir == root else workdir) and passed
     return passed, report
 
 
-def phase(root, feature=None, report=None):
+def phase(root, feature=None, report=None, workdir=None, failed=None, advise=True):
+    """The phase checks declared in `root`, run where the code is: `workdir` (a worktree) or `root`.
+
+    With `advise`, phase sections of the implementation log over their budget are added to the
+    report, one line each; they never change the result.
+    """
     root = Path(root).resolve()
     report = report if report is not None else []
     checks = [check for check in quality.declared_checks(root) if 'phase' in quality.stages_of(check)]
-    passed = _run(root, checks, lambda check: [], report) if checks else True
+    where = Path(workdir).resolve() if workdir else root
+    passed = _run(where, checks, lambda check: [], report, failed) if checks else True
     ok, said = _fire(root, 'on_phase_complete', {'FEATURE_NAME': feature or ''})
     if not ok:
         passed = False
         report.append(said)
+    if advise:
+        report.extend(impl_log.over_budget(root, [feature] if feature else None))
     return passed
 
 
@@ -255,9 +379,9 @@ def main(argv=None):
             files.extend(str(root / name) for name in changed_since_last_call(root))
         files.extend(str(root / name) for name in _state(root, PENDING).get('files', []) if (root / name).is_file())
         passed, report = on_edit(root, files)
-        inside = [(Path(name) if Path(name).is_absolute() else root / name).resolve() for name in files]
-        unsettled = [] if passed else sorted({path.relative_to(root).as_posix() for path in inside
-                                               if root in path.parents})
+        unsettled = [] if passed else sorted(
+            name if tree == root else (tree / name).as_posix()
+            for tree, names in locate(root, files).items() for name in names)
         if unsettled or _state(root, PENDING):
             _keep(root, PENDING, {'files': unsettled})
     if report:

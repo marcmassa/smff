@@ -213,7 +213,7 @@ comandos slash, comandos bootstrap `add-hook`/`remove-hook`, y validación en
 - **Validación**: sección «Hooks Validation» en `check.sh` (verifica runner, scripts,
   eventos no estándar). Test `test_hooks.sh` con 4 aserciones.
 
-**Cobertura R↔T↔test**: 16/16 R<n>s cubiertos (ver `specs/hooks/tasks.md`).
+**Cobertura R↔T↔test**: 16/16 R<n>s cubiertos (ver `specs/FEAT-004-hooks/tasks.md`).
 
 **Validación**: `./check.sh` — Hooks Validation ✅, test_hooks ✅, 3 hooks activos,
 runner funcional. Init validation en PARTIAL (scaffolds pendientes de
@@ -246,7 +246,7 @@ mapear steering files al `instructions[]` de cada CLI, y validación en `check.s
 - **Test**: `tests/test_steering.sh` con 3 aserciones (global en instructions,
   existencia en disco, YAML frontmatter válido).
 
-**Cobertura R↔T↔test**: 16/16 R<n>s cubiertos (ver `specs/steering/tasks.md`).
+**Cobertura R↔T↔test**: 16/16 R<n>s cubiertos (ver `specs/FEAT-003-steering/tasks.md`).
 
 **Validación**: `./check.sh` — Steering Validation ✅, test_steering ✅,
 adapter consistency ✅. Init validation en PARTIAL (scaffolds pendientes de
@@ -283,7 +283,7 @@ de `agentic.json`.
   placeholders huérfanos en `agent-template/SUBAGENT.md` fuera de bloques de
   código. Skip con exit 0 si el template no existe.
 
-**Cobertura R↔T↔test**: 17/17 R<n>s cubiertos (ver `specs/renderer-skills-fusion-and-parity-tests/tasks.md`).
+**Cobertura R↔T↔test**: 17/17 R<n>s cubiertos (ver `specs/FEAT-002-renderer-skills-fusion-and-parity-tests/tasks.md`).
 
 **Validación**: `./check.sh` exit 0, ambos tests pasan. FEAT-002 → `done`.
 

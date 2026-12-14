@@ -38,7 +38,7 @@ the lock file is ignored in consumers. The new test asserts it.
   criterion holds for opted-in projects. FEAT-010's own approval file is not
   machine-validated.
 - This repository's `.gitignore` still ignores `/specs/*` except FEAT-010's
-  spec, so `specs/plugin-packaging/` (FEAT-009, `spec_ready`) is untracked.
+  spec, so `specs/FEAT-009-plugin-packaging/` (FEAT-009, `spec_ready`) is untracked.
 - `AGENTS.md` (22,079 bytes) is over the 20,000-byte limit and still describes
   manual status edits (T23).
 - `steering/global-conventions.md` and `steering/implementer-patterns.md`
