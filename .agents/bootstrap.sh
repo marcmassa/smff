@@ -9,7 +9,7 @@
 #   ./.agents/bootstrap.sh detect                # Detect available CLIs and project stack
 #   ./.agents/bootstrap.sh export <dest>         # Copy the portable template into <dest>
 #   ./.agents/bootstrap.sh spec-digest <dir>     # Deterministic requirements+design digest
-#   ./.agents/bootstrap.sh spec-dirs [--migrate] [--root DIR]  # Legacy specs/<name>/ -> specs/<ID>-<name>/ (dry run without --migrate)
+#   ./.agents/bootstrap.sh spec-dirs [--migrate [--everywhere]] [--root DIR]  # Legacy specs/<name>/ -> specs/<ID>-<name>/ (dry run without --migrate)
 #   ./.agents/bootstrap.sh workflow-validate ... # Validate a transition without mutation
 #   ./.agents/bootstrap.sh workflow-transition ...# Validated, journaled state transition
 #   ./.agents/bootstrap.sh workflow-init ...     # Create the work record for a feature

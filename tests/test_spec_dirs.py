@@ -256,9 +256,9 @@ class MigrationTest(Fixture):
         for expected in ('    progress/progress.md (2)', '    docs/notes.md (1)', '    feature_list.json (1)',
                          '    specs/alpha/design.md [approved spec] (1)', '    README.md (1)'):
             self.assertIn(expected, text)
-        for absent in ('GEMINI.md', 'generated.md', 'node_modules', 'blob.bin', 'tests/', 'templates',
-                       'steering/rules.md'):
+        for absent in ('GEMINI.md', 'generated.md', 'node_modules', 'blob.bin', 'templates', 'steering/rules.md'):
             self.assertNotIn(absent, text)
+        self.assertIn('outside the default scope (only --everywhere rewrites these):\n    tests/test_paths.py (1)', text)
         self.assertIn('summary: 2 to rename, 1 already new, 0 refused', text)
 
     def test_the_migration_renames_rewrites_and_is_idempotent(self):

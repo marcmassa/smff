@@ -102,6 +102,19 @@ files that cite it, and `./.agents/bootstrap.sh spec-dirs --migrate` renames the
 and rewrites those references. It refuses a rename whose target exists and is idempotent; until it runs,
 the tools still read the legacy directories.
 
+- **Links.** A spec entry that is a symbolic link (`.kiro/specs/<name> -> ../../specs/<name>`) is renamed
+  too, and every link in the project (`.git` and `node_modules` aside) that points into a renamed
+  directory is pointed at the new one, relative links kept relative. A link into a spec base whose target
+  is not a spec directory (dangling, or a directory no feature names) is listed and left alone.
+- **References in code.** The default scope is the project's state and documentation: spec bases,
+  `progress/`, `docs/`, `steering/`, `.agents/`, `feature_list.json` and root Markdown. The dry run lists
+  the references in every other tracked text file (source, tests, scripts) apart, «outside the default
+  scope»; `--migrate --everywhere` rewrites them too. Generated adapters, vendored and build folders,
+  lockfiles, binary files and files over 1 MB are never touched.
+- **Paths built in code.** Lines that build a spec path themselves (`os.path.join('specs', name)`,
+  `f"specs/{name}"`) are listed with file and line as «builds spec paths itself — needs a manual
+  change»: no rewrite can follow them.
+
 For a project installed before inventories existed, run
 `./.agents/bootstrap.sh update-adopt ../my-project` first. It only writes the
 inventory, as described above.
