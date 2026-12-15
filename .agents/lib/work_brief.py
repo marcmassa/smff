@@ -215,7 +215,8 @@ def phase_brief(root, feature_id=None, wanted=None, workdir=None):
     lines += [
         '- Each requirement above ends with at least one test that fails if the behaviour breaks.',
         '- Mark a task `[x]` in `{}/tasks.md` when it is done. Change nothing else in the spec.'.format(relative),
-        '- Run the tests of what you touched, not `./check.sh`: that is the delivery gate.',
+        '- Run the tests of what you touched, not `./check.sh`: that is the delivery gate. One test',
+        '  process at a time: never parallel copies of the suite.',
         '- Append one section for this phase to `{}`, headed `{}`, of at most {} lines:'.format(
             shown(log), impl_log.phase_heading(index, title), _budget(root)),
         '  `R<n>` → test lines, deviations with their reason, decisions, open items and what the next phase',
@@ -275,7 +276,9 @@ def review_brief(root, feature_id=None, workdir=None, wanted=()):
     lines += ['', '## What to do', '',
               '1. Run the project checks and the tests. Report failures verbatim.',
               '2. For each requirement: does the code do what the text says, and would a test fail if it',
-              '   stopped? Prove a doubt by mutation: break the behaviour, run the tests, report survivors.',
+              '   stopped? Prove a doubt by mutation: break the behaviour, run only the tests that cover it,',
+              '   revert, report survivors. One test process at a time: never several copies of the suite',
+              '   or the workspace at once, each can take hundreds of megabytes.',
               '3. Look for what the tests do not exercise: input that panics or exhausts memory, missing',
               '   authorisation or tenant checks, races, partial writes, secrets in output, swallowed errors.',
               '4. Check the declared deviations are honest and nothing undeclared departs from the spec.']
