@@ -133,7 +133,7 @@ class MalformedStateTests(WorkflowTest):
         self.assertIn('[SKIP]', ops.check_repository(self.root))
 
     def test_check_script_runs_workflow_check_even_without_feature_list(self):
-        text = (ROOT / 'check.sh').read_text()
+        text = (ROOT / '.agents/lib/checks/workflow.sh').read_text()
         workflow_call = text.index('workflow_cli.py" --root "$ROOT_DIR" check')
         feature_block_end = text.index('fi', text.index('if [ -f "feature_list.json" ]; then'))
         self.assertGreater(workflow_call, text.index('feature_list.json not found'))

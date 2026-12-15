@@ -156,8 +156,8 @@ def run_checks(root, feature_id):
     if dirty:
         raise ValueError('commit the candidate before checks: ' + ', '.join(sorted(dirty)[:10]))
     revision = git_state.head(root_path)
-    result = subprocess.run(['./check.sh'], cwd=str(root_path), stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, universal_newlines=True)
+    result = subprocess.run(['./check.sh'], cwd=str(root_path), stdout=subprocess.DEVNULL,
+                            stderr=subprocess.STDOUT)
     entry = {'id': 'check.sh', 'required': True, 'command': './check.sh', 'revision': revision,
              'result': 'passed' if result.returncode == 0 else 'failed', 'source': 'observed'}
 

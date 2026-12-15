@@ -117,13 +117,48 @@ to `progress/archive/<name>-<date>.md` and leaves a stub that points to it.
 Nothing is deleted. The staged-file size hook skips Markdown under
 `progress/archive/`, so the archive can be committed.
 
-In this repository `check.sh` also runs the framework suites through
-`tests/run-suites.sh`, side by side (about 30 seconds instead of 140). Suites
-that render into the repository root share one lane; `HARNESS_CHECK_SERIAL=1`
-runs everything one at a time. A failing suite prints its last lines, and a
-`tests/test_*.sh` that is not registered there fails the check. An exported
-project does not carry the suites and skips them, whether or not it has its
-own `tests/` directory.
+## Gate modules and memory
+
+The standard `check.sh` lists the framework modules in execution order. It validates
+them before running any check and exits 2 on a missing or invalid module. Put new
+project checks in `quality_checks`. Keep the launcher separate from project logic.
+Projects with a customized launcher may use their own scripts under `scripts/check/`.
+
+The staged runner hashes inputs in chunks and writes command output to a temporary
+file. Only the diagnostic tail is loaded for a failure. The standard `--quiet` mode
+filters a temporary log, so allow space for the output on disk. For Cargo workspaces
+the runner defaults `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` to 2, respecting
+existing environment settings. Configure other nested runners in their project.
+
+The template runs `tests/run-suites.sh` with two concurrent suites by default.
+Set `HARNESS_CHECK_JOBS` to an integer from 1 to 32 to change this limit.
+`HARNESS_CHECK_SERIAL=1` takes precedence. Suites rendering into the project
+root always share one lane. Missing and unregistered suites fail the gate.
+Exported projects skip these framework suites unless they provide the runner.
+
+### Local resource protection
+
+On POSIX the launcher starts a supervised process group at lower scheduling
+priority. File locks under the user's temporary directory admit one delivery
+or two concurrent phase commands across installed projects sharing that
+directory. Nested checks inherit the session and share the outer budget.
+A busy slot waits up to 120 seconds. Unset numerical library thread counts
+default to one. Explicit thread settings are preserved.
+
+Each second the supervisor samples the group's summed RSS and CPU percentage
+with `ps`. A sample over one quarter of host memory (256 MiB minimum,
+3072 MiB maximum) or sustained CPU above half the logical CPUs (one to four
+cores) for 15 seconds stops that group with exit 125. It first sends TERM,
+then KILL after a short grace period. Set positive integers in
+`HARNESS_CHECK_RSS_MIB`, `HARNESS_CHECK_CORES` or `HARNESS_CHECK_WAIT_SECONDS`
+to lower a limit. Invalid settings fail before launch.
+
+This is sampled protection. Shared pages may be counted more than once.
+Short spikes can pass between samples and `ps` CPU averaging varies by OS.
+When the OS denies sampling the supervisor warns and retains the locks and
+thread settings. Detached sessions, external daemons and container workloads
+need their own limits. Keep Docker CPU and memory quotas in the project's
+Compose file. Direct test commands outside the launcher use their own settings.
 
 Generated commands and Claude Code agent files embed their canonical body
 (`.agents/commands/<name>.md`, `SUBAGENT.md`) instead of pointing at it, so

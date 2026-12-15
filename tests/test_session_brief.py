@@ -2,6 +2,7 @@
 import datetime
 import json
 from pathlib import Path
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -189,24 +190,42 @@ class RepositoryContractTests(unittest.TestCase):
         self.assertEqual(result.returncode, 0, result.stderr)
         self.assertTrue(result.stdout.startswith('Harness SDD brief\nfeatures: '))
 
+    def gateway(self, folder, project):
+        modules = folder / '.agents/lib/checks'
+        shutil.copytree(ROOT / '.agents/lib/checks', modules)
+        shutil.copy2(ROOT / '.agents/lib/check_resources.py', modules.parent / 'check_resources.py')
+        script = folder / 'check.sh'
+        shutil.copy2(ROOT / 'check.sh', script)
+        (modules / 'project.sh').write_text(project)
+        return script
+
+    def test_launcher_validates_all_modules_before_execution(self):
+        self.assertLess(len((ROOT / 'check.sh').read_text().splitlines()), 45)
+        with tempfile.TemporaryDirectory() as temp:
+            root = Path(temp)
+            fake = self.gateway(root, 'touch started')
+            module = root / '.agents/lib/checks/result.sh'
+            module.unlink()
+            for body in (None, '', 'if broken; then'):
+                if body is not None:
+                    module.write_text(body)
+                result = subprocess.run([str(fake)], text=True, capture_output=True)
+                self.assertEqual(result.returncode, 2)
+                self.assertIn('result.sh', result.stderr)
+                self.assertFalse((root / 'started').exists())
+
     def test_quiet_gateway_filters_passing_detail_and_keeps_exit_code(self):
-        script = (ROOT / 'check.sh').read_text(encoding='utf-8')
-        self.assertIn('--quiet)     QUIET=true', script)
         with tempfile.TemporaryDirectory(prefix='harness-quiet-') as temp:
             for name, code in (('ok', 0), ('bad', 3)):
-                fake = Path(temp) / name
-                head = script.split('ROOT_DIR="$(cd', 1)[0]
-                fake.write_text(head + 'echo "  [PASS] one"; echo "  [WARN] two"; exit {}\n'.format(code))
-                fake.chmod(0o755)
+                fake = self.gateway(Path(temp) / name, 'echo "  [PASS] one"; echo "  [WARN] two"; exit {}\n'.format(code))
                 result = subprocess.run([str(fake), '--quiet'], text=True, capture_output=True)
                 self.assertEqual(result.returncode, code)
                 self.assertIn('[WARN] two', result.stdout)
                 self.assertEqual('[PASS] one' in result.stdout, code != 0)
             self.assertIn('check.sh: PASS (1 checks passed)', subprocess.run(
-                [str(Path(temp) / 'ok'), '--quiet'], text=True, capture_output=True).stdout)
+                [str(Path(temp) / 'ok/check.sh'), '--quiet'], text=True, capture_output=True).stdout)
 
     def test_quiet_failure_prints_only_failing_sections_and_other_warnings(self):
-        script = (ROOT / 'check.sh').read_text(encoding='utf-8')
         rule = '━' * 40
         lines = []
         for title, body in (('Good', ['  [PASS] fine', '[WARN]  heads up']),
@@ -214,10 +233,7 @@ class RepositoryContractTests(unittest.TestCase):
                             ('Result', ['  ❌ Some checks failed'])):
             lines += ['', rule, '  ' + title, rule] + body
         with tempfile.TemporaryDirectory(prefix='harness-quiet-') as temp:
-            fake = Path(temp) / 'bad'
-            fake.write_text(script.split('ROOT_DIR="$(cd', 1)[0]
-                            + "cat <<'OUT'\n" + '\n'.join(lines) + '\nOUT\nexit 1\n')
-            fake.chmod(0o755)
+            fake = self.gateway(Path(temp) / 'bad', "cat <<'OUT'\n" + '\n'.join(lines) + '\nOUT\nexit 1\n')
             result = subprocess.run([str(fake), '--quiet'], text=True, capture_output=True)
         self.assertEqual(result.returncode, 1)
         for expected in ('detail line', '[FAIL] broken', '[WARN]  heads up', 'check.sh: FAIL'):

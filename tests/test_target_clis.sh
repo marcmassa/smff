@@ -163,7 +163,7 @@ fi
 unset PORTABLE_TEST_RUNNING
 
 echo "--- R9 shipping tree without target_clis: no hygiene warning ---"
-if grep -q "target_clis not declared — adapter hygiene is not enforced" check.sh && [ ! -f ".agents/agentic.json" ] || true; then
+if grep -q "target_clis not declared — adapter hygiene is not enforced" .agents/lib/checks/adapters.sh; then
     python3 -c "
 import json
 m = json.load(open('.agents/agentic.json'))
@@ -174,6 +174,8 @@ assert not (m.get('target_clis') or []), 'shipping manifest must not declare tar
     else
         fail "shipping manifest declares target_clis"
     fi
+else
+    fail "missing adapter hygiene check"
 fi
 
 echo "--- R10/R11/R12 docs carry the observe-first contract ---"

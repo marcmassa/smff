@@ -15,6 +15,9 @@ from pathlib import Path
 import shutil
 import subprocess
 import sys
+import tempfile
+
+import check_resources
 
 EXCLUDED = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.terraform',
             'build', 'dist', 'vendor', '.vendor', '.virtualenvs', '.harness'}
@@ -58,6 +61,14 @@ def project_files(root):
     return sorted(path.relative_to(root).as_posix() for path in source_files(root))
 
 
+def file_digest(path):
+    digest = hashlib.sha256()
+    with path.open('rb') as source:
+        for chunk in iter(lambda: source.read(128 * 1024), b''):
+            digest.update(chunk)
+    return digest.hexdigest()
+
+
 def input_digest(root, check, files):
     """What a check with `paths` depends on; None for a check that did not say."""
     patterns = paths_of(check)
@@ -68,7 +79,7 @@ def input_digest(root, check, files):
         if matches(relative, patterns):
             path = root / relative
             try:
-                content = hashlib.sha256(path.read_bytes()).hexdigest() if path.is_file() else 'absent'
+                content = file_digest(path) if path.is_file() else 'absent'
             except OSError:
                 content = 'unreadable'
             digest.update('\0{}\0{}'.format(relative, content).encode())
@@ -107,6 +118,10 @@ def source_files(root):
 def environment(root):
     """The environment checks run in: the project's `.venv`, when it has one, comes first on PATH."""
     env = dict(os.environ)
+    if (Path(root) / 'Cargo.toml').is_file():
+        # Bound both the compiler and libtest. Explicit CI/project settings take priority.
+        env.setdefault('CARGO_BUILD_JOBS', '2')
+        env.setdefault('RUST_TEST_THREADS', '2')
     scripts = Path(root) / '.venv' / 'bin'
     if scripts.is_dir():
         env['PATH'] = str(scripts) + os.pathsep + env.get('PATH', '')
@@ -133,12 +148,20 @@ def run_check(check, root, cache=None, digest=None, quiet_pass=False, shown=6000
             print('[PASS] {} ({}): inputs unchanged since it last passed'.format(identifier, label), flush=True)
         return True
     timeout = check.get('timeout_seconds')
-    try:
-        result = subprocess.run(command, cwd=str(root), stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
-                                universal_newlines=True, timeout=timeout, env=env)
-        code, output = result.returncode, result.stdout
-    except subprocess.TimeoutExpired as expired:
-        code, output = 124, '{}\ntimed out after {} seconds\n'.format(expired.stdout or '', timeout)
+    # Keep child output off the heap. Only a failing command needs a diagnostic tail.
+    with tempfile.TemporaryFile() as log:
+        suffix = ''
+        try:
+            code = check_resources.run(command, cwd=str(root), stdout=log, stderr=subprocess.STDOUT,
+                                       timeout=timeout, env=env)
+        except subprocess.TimeoutExpired:
+            code = 124
+            suffix = '\ntimed out after {} seconds\n'.format(timeout)
+        if code:
+            size = log.seek(0, os.SEEK_END)
+            limit = 4 * shown + 4  # UTF-8 bytes per character, plus a partial first character
+            log.seek(max(0, size - limit))
+            output = log.read(limit).decode('utf-8', 'replace').replace('\r\n', '\n').replace('\r', '\n') + suffix
     if code == 0 and digest is not None and cache is not None:
         cache[identifier] = digest
     if code or not quiet_pass:

@@ -157,13 +157,18 @@ def main(argv=None):
         key, sep, value = item.partition('=')
         if sep:
             properties[key] = _typed(value)
-    try:
-        lines = Path(args.count_log).read_text(errors='replace').splitlines() if args.count_log else []
-    except OSError:
-        lines = []
-    if lines:
-        properties['passed'] = sum('[PASS]' in line for line in lines)
-        properties['failed'] = sum('[FAIL]' in line or '[ERROR]' in line for line in lines)
+    if args.count_log:
+        try:
+            passed = failed = total = 0
+            with Path(args.count_log).open(errors='replace') as log:
+                for line in log:
+                    total += 1
+                    passed += '[PASS]' in line
+                    failed += '[FAIL]' in line or '[ERROR]' in line
+            if total:
+                properties.update(passed=passed, failed=failed)
+        except OSError:
+            pass
     if args.check_exit is not None:
         properties.update(result='pass' if args.check_exit == 0 else 'fail', exit_code=args.check_exit,
                           fresh=properties.get('fresh') is True)

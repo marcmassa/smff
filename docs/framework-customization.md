@@ -4,7 +4,11 @@
 
 ### Adapt `check.sh`
 
-The `check.sh` script detects what tools are available on the machine and runs only the relevant checks. Add blocks for your specific tools by following the pattern already in the file — each block is guarded by `command -v <tool>` so it only runs when the tool is installed.
+The standard `check.sh` loads an ordered list of framework modules from `.agents/lib/checks/`.
+Register project checks in `.agents/agentic.json` under `quality_checks`. Put complex commands
+in a project script and reference it from the manifest. See [quality checks](quality-checks.md)
+for stages, cache inputs and required tools. A project with its own launcher keeps its
+local modules and conventions.
 
 ### Adapt the canonical manifest
 

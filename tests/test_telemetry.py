@@ -180,8 +180,10 @@ class TelemetryTest(unittest.TestCase):
 
     # --- check.sh --------------------------------------------------------------
     def test_check_sh_emits_once_from_the_real_run_only(self):
-        text = (ROOT / 'check.sh').read_text()
+        modules = ROOT / '.agents/lib/checks'
+        text = (ROOT / 'check.sh').read_text() + '\n'.join(p.read_text() for p in modules.glob('*.sh'))
         self.assertEqual(text.count('telemetry.py" emit "checks finished"'), 1)
+        text = (modules / 'options.sh').read_text()
         quiet = text[text.index('if $QUIET; then'):text.index('if ! $USE_COLOR')]
         self.assertNotIn('telemetry.py', quiet)
         self.assertTrue(quiet.rstrip().endswith('fi'))
