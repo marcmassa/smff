@@ -368,6 +368,9 @@ def main(argv=None):
             step = build_loop.next_phase(args.root, args.feature_id, args.workdir, not args.no_checks, not args.no_brief)
             print(json.dumps(step, indent=2, ensure_ascii=False) if args.json else build_loop.say(step))
         elif args.kind == 'copy':
+            if args.workdir and not args.source:
+                raise ValueError('copy takes the worktree as --from {0}; --workdir names the copy for '
+                                 'review-brief, and without --from the copy would hold the main tree'.format(args.workdir))
             print(review_copy(args.root, args.to, args.source, args.feature_id))
         elif args.lenses:
             print(lens_list(args.root))

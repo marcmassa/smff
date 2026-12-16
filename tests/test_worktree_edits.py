@@ -58,6 +58,17 @@ class WorktreeEditTest(RepositoryTest):
         pending = json.loads((self.main / continuous.PENDING).read_text())['files']
         self.assertEqual(pending, [(self.tree / 'web/src/a.ts').as_posix()], 'kept until fixed, by its full path')
 
+    def test_a_check_kept_out_of_worktrees_runs_on_main_tree_edits_only(self):
+        self.declare({'id': 'whole', 'command': counting('whole'), 'when': ['edit'], 'paths': ['web/**/*.ts'],
+                      'worktrees': False},
+                     {'id': 'lint', 'command': counting('lint:{file}'), 'when': ['edit'], 'paths': ['web/**/*.ts']})
+        (self.tree / 'web/src/a.ts').write_text('let a = 2\n')
+        self.assertEqual(continuous.on_edit(self.main, [str(self.tree / 'web/src/a.ts')]), (True, []))
+        self.assertEqual(self.runs(self.tree), ['lint:web/src/a.ts'], 'a cold whole-project build is not started there')
+        (self.main / 'web/src/a.ts').write_text('let a = 3\n')
+        self.assertEqual(continuous.on_edit(self.main, [str(self.main / 'web/src/a.ts')]), (True, []))
+        self.assertEqual(sorted(self.runs(self.main)), ['lint:web/src/a.ts', 'whole'])
+
     def test_an_edit_in_another_repository_is_ignored(self):
         self.declare({'id': 'lint', 'command': counting('lint:{file}'), 'when': ['edit'], 'paths': ['**/*.ts']})
         other = self.root / 'other'

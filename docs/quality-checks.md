@@ -44,6 +44,7 @@ Three optional members keep the cost tied to what changed:
 | `paths` | Globs of the files the result depends on. While they and the command are unchanged since the check last passed, it is reported as passed without running. `{file}` in the command runs it once per edited file |
 | `cache` | `false` for a check whose result depends on something outside `paths` (a network service, the date) |
 | `timeout_seconds` | The check fails after this long |
+| `worktrees` | `false` runs an `edit` check on edits of the main tree only, not on edits in other git worktrees. For a whole-project check whose first run in a fresh worktree builds everything (a cold `cargo clippy --workspace` took 17 minutes and 1.5 GB). The `phase` checks still run in the worktree |
 
 A check without `paths` always runs, and the run says so. `./check.sh --fresh` ignores what
 passed before. Results are kept in `.harness/`, which is not committed. Heavy suites (browser,
@@ -62,6 +63,11 @@ whose `tasks.md` was edited or, for the main tree's `tasks.md` (where the spec s
 other worktree edited in the same call, or else the one its work record names or that has the
 branch `<feature>` or `…/<feature>` checked out. `./.agents/bootstrap.sh suggest-checks` prints staged checks for the
 stack it finds, as a starting point to adapt.
+
+Give each worktree or review copy its own build output. Pointing it at the main tree's (a shared
+`CARGO_TARGET_DIR`, for one) lets artefacts that embed their source path, such as test binaries
+that read `CARGO_MANIFEST_DIR`, pass as fresh in the main tree while they read the other
+checkout's files, and fail there once that checkout is removed.
 
 Commands are argument arrays, executed without a shell from the project root.
 Identifiers must be unique. `required` defaults to true. Do not put secrets in

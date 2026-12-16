@@ -242,6 +242,18 @@ class ReviewToolsTest(RepositoryTest):
         with self.assertRaisesRegex(ValueError, 'outside the repository'):
             work_brief.review_copy(project, str(project / 'inside'))
 
+    def test_review_copy_refuses_workdir_instead_of_copying_the_main_tree(self):
+        project = self.root / 'project'
+        project.mkdir()
+        subprocess.run(['git', 'init', '-q'], cwd=str(project), check=True)
+        (project / 'a.py').write_text('a\n')
+        result = subprocess.run([sys.executable, str(ROOT / '.agents/lib/work_brief.py'), 'copy', '--root', str(project),
+                                 '--to', str(self.root / 'copy'), '--workdir', str(self.root / 'wt')],
+                                text=True, capture_output=True)
+        self.assertEqual(result.returncode, 1)
+        self.assertIn('--from {}'.format(self.root / 'wt'), result.stderr)
+        self.assertFalse((self.root / 'copy').exists())
+
     def test_a_review_copy_of_a_worktree_carries_the_untracked_spec_notes_and_steering(self):
         harness, worktree = self.root / 'harness', self.root / 'worktree'
         for folder in (harness, worktree):

@@ -15,7 +15,9 @@ blocked edit. Finishing a phase of tasks.md, seen as an edit, runs the phase che
 
 An edited file in another git worktree of the same repository (features are built in
 worktrees) is checked there, with paths relative to that worktree; a file of another
-repository is ignored. The checks are the ones `--root` declares.
+repository is ignored. The checks are the ones `--root` declares; one with `"worktrees": false`
+runs on edits of the main tree only (a whole-project check whose first run in a fresh worktree
+would build everything), and the phase checks still run in the worktree.
 """
 import argparse
 import json
@@ -40,7 +42,7 @@ HEADING = re.compile(r'^#{1,6}\s+(.*\S)')
 SUGGESTIONS = (
     ('Cargo.toml', [
         {'id': 'lint-on-edit', 'command': ['cargo', 'clippy', '--quiet', '--all-targets', '--', '-D', 'warnings'],
-         'when': ['edit'], 'paths': ['**/*.rs', '**/Cargo.toml'], 'required': False},
+         'when': ['edit'], 'paths': ['**/*.rs', '**/Cargo.toml'], 'required': False, 'worktrees': False},
         {'id': 'unit-tests', 'command': ['cargo', 'test', '--quiet', '--workspace', '--lib', '--bins'],
          'when': ['phase'], 'paths': ['**/*.rs', '**/Cargo.toml', 'Cargo.lock']},
         {'id': 'tests', 'command': ['cargo', 'test', '--quiet', '--workspace'],
@@ -290,8 +292,8 @@ def on_edit(root, files):
     edit = [check for check in declared if 'edit' in quality.stages_of(check)]
     for tree, relatives in trees.items():
         code = [name for name in relatives if not TASKS.match(name)]
-        wanted = [check for check in edit
-                  if any(quality.matches(name, quality.paths_of(check) or ['*']) for name in code)]
+        wanted = [check for check in edit if (tree == root or check.get('worktrees', True))
+                  and any(quality.matches(name, quality.paths_of(check) or ['*']) for name in code)]
         said = []
         if wanted and not _run(tree, wanted, lambda check: [name for name in code if quality.matches(
                 name, quality.paths_of(check) or ['*'])], said):

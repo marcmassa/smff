@@ -1,6 +1,7 @@
 #!/usr/bin/env python3
-"""The R<n> ↔ test table of a feature, read from the names of the tests in the files its own
-commits changed, so that closing a feature does not need anyone to collect it by hand."""
+"""The R<n> ↔ test table of a feature, read from the names of the tests its own commits and
+uncommitted work wrote (the lines they added), so that closing a feature does not need anyone to
+collect it by hand."""
 
 import argparse
 from pathlib import Path
@@ -12,7 +13,9 @@ from session_brief import _read
 from work_brief import _feature, _spec_dir, requirements
 
 DEFINED = re.compile(r'\b(?:fn|def|func)\s+((?:test_?)?(?:[a-z]\d+_)*r\d+_\w*)', re.I)
-TITLED = re.compile(r'''\b(?:it|test)\s*\(\s*['"`]((?:R\d+\b[\s,/&:+–—-]*)+[^'"`\n]*)''')
+CALL = re.compile(r'\b(?:it|test)((?:\.(?:each|only|skip|concurrent|todo|failing|serial))*)\s*(?=[(`])')
+LEAD = re.compile(r'((?:R\d+\b[\s,/&:+–—-]*)+)')
+QUOTES = '\'"`'
 NUMBER = re.compile(r'(?<![a-z0-9])r(\d+)(?=_|\b)', re.I)
 SECTION = '## Traceability R<n> ↔ test'
 ROW = re.compile(r'^\|\s*R(\d+)\s*\|(.*)\|\s*$')
@@ -30,8 +33,9 @@ def _git(workdir, *args):
     return result.stdout if result.returncode == 0 else None
 
 
-def _merged_in(workdir, base):
-    """Files that merges on the first-parent line of base..HEAD brought in from a side branch.
+def _side_merges(workdir, base):
+    """(first parent, merge) for each merge on the first-parent line of base..HEAD that brought in
+    a side branch.
 
     After `git merge --no-ff feat/x` on main, that merge is the only first-parent commit that
     holds the feature: what it brought in is `git diff <merge>^1 <merge>`. A merge whose side is
@@ -47,13 +51,62 @@ def _merged_in(workdir, base):
         listed = _git(workdir, 'rev-list', '--first-parent', candidate, '--not', base)
         if listed is not None:
             mainline.update(listed.split())
-    names = []
+    kept = []
     for commit, first, *sides in merges:
         if all(side in mainline or subprocess.run(['git', 'merge-base', '--is-ancestor', side, base], cwd=str(workdir),
                                                   capture_output=True).returncode == 0 for side in sides):
             continue
+        kept.append((first, commit))
+    return kept
+
+
+def _merged_in(workdir, base):
+    """Files the side merges of base..HEAD brought in (`_side_merges`)."""
+    names = []
+    for first, commit in _side_merges(workdir, base):
         names += (_git(workdir, 'diff', '--name-only', first, commit) or '').splitlines()
     return names
+
+
+def _base(workdir, base):
+    if base is None:
+        for candidate in ('main', 'master'):
+            found = _git(workdir, 'merge-base', 'HEAD', candidate)
+            if found:
+                base = found.strip()
+                if base == (_git(workdir, 'rev-parse', 'HEAD') or '').strip():
+                    raise ValueError('HEAD is already merged into {}: run trace in the feature branch before the '
+                                     'merge, or pass --base <the commit it started from>'.format(candidate))
+                break
+    return base
+
+
+def _plus(patch, into):
+    current = None
+    for line in patch.splitlines():
+        if line.startswith('+++ '):
+            current = line[6:] if line.startswith('+++ b/') else None
+        elif current and line.startswith('+'):
+            into.setdefault(current, set()).add(line[1:].strip())
+
+
+def added_lines(workdir, base=None, everything=False):
+    """{file: the lines the feature's own commits and uncommitted work added, or None for a new
+    untracked file}; None when every line counts (`--all`, or no git)."""
+    workdir = Path(workdir)
+    if everything or _git(workdir, 'rev-parse', '--git-dir') is None:
+        return None
+    base = _base(workdir, base)
+    added = {}
+    if base:
+        _plus(_git(workdir, 'log', '--first-parent', '--no-merges', '-p', '-U0', '--format=',
+                   '{}..HEAD'.format(base)) or '', added)
+        for first, commit in _side_merges(workdir, base):
+            _plus(_git(workdir, 'diff', '-U0', first, commit) or '', added)
+    _plus(_git(workdir, 'diff', '-U0', 'HEAD') or '', added)
+    for name in (_git(workdir, 'ls-files', '--others', '--exclude-standard') or '').splitlines():
+        added[name] = None
+    return added
 
 
 def changed_files(workdir, base=None, everything=False):
@@ -66,15 +119,7 @@ def changed_files(workdir, base=None, everything=False):
     if everything:
         names = (_git(workdir, 'ls-files') or '').splitlines()
     else:
-        if base is None:
-            for candidate in ('main', 'master'):
-                found = _git(workdir, 'merge-base', 'HEAD', candidate)
-                if found:
-                    base = found.strip()
-                    break
-            if base and base == (_git(workdir, 'rev-parse', 'HEAD') or '').strip():
-                raise ValueError('HEAD is already merged into {}: run trace in the feature branch before the '
-                                 'merge, or pass --base <the commit it started from>'.format(candidate))
+        base = _base(workdir, base)
         names = []
         if base:
             names += (_git(workdir, 'log', '--first-parent', '--no-merges', '--format=', '--name-only',
@@ -85,21 +130,89 @@ def changed_files(workdir, base=None, everything=False):
     return sorted({name for name in names if name and (workdir / name).is_file()})
 
 
-def named_tests(workdir, files):
-    """{number: {'file::test'}} for every test whose name or title starts with R<n>."""
+def _skip(text, at):
+    """The offset just past the bracketed or quoted run that starts at `at`, strings respected."""
+    pairs = {'(': ')', '[': ']', '{': '}'}
+    stack, index = [], at
+    while index < len(text):
+        char = text[index]
+        if char in QUOTES:
+            end = index + 1
+            while end < len(text) and text[end] != char:
+                end += 2 if text[end] == '\\' else 1
+            if not stack:
+                return end + 1
+            index = end + 1
+            continue
+        if char in pairs:
+            stack.append(pairs[char])
+        elif stack and char == stack[-1]:
+            stack.pop()
+            if not stack:
+                return index + 1
+        index += 1
+    return len(text)
+
+
+def titled(text):
+    """[(title, offset)] for `it(…)`, `test(…)` and their `.each(…)(…)`, `.only`, `.skip` forms
+    whose title starts with R<n>; the title runs to the quote that opened it."""
+    found = []
+    for call in CALL.finditer(text):
+        at = call.end()
+        if 'each' in call.group(1):
+            at = _skip(text, at)
+            while at < len(text) and text[at].isspace():
+                at += 1
+            if at >= len(text) or text[at] != '(':
+                continue
+        at += 1
+        while at < len(text) and text[at].isspace():
+            at += 1
+        if at >= len(text) or text[at] not in QUOTES:
+            continue
+        quote, start = text[at], at + 1
+        end = start
+        while end < len(text) and text[end] != quote and (quote == '`' or text[end] != '\n'):
+            end += 2 if text[end] == '\\' else 1
+        title = text[start:end].replace('\\' + quote, quote)
+        if LEAD.match(title):
+            found.append((title, at))
+    return found
+
+
+def _line(text, offset):
+    start = text.rfind('\n', 0, offset) + 1
+    end = text.find('\n', offset)
+    return text[start:end if end >= 0 else len(text)].strip()
+
+
+def named_tests(workdir, files, added=None):
+    """{number: {'file::test'}} for every test whose name or title starts with R<n>. With `added`
+    ({file: lines the feature added, or None for all}), a test counts only where the feature wrote
+    the line that names it, so another feature's tests in a file this one touched are left out."""
     found = {}
     for name in files:
         path = Path(workdir) / name
         if path.stat().st_size > LARGEST:
             continue
         text = path.read_text(errors='ignore')
-        for test in DEFINED.findall(text):
+        wrote = None if added is None else added.get(name, set())
+
+        def ours(offset):
+            return wrote is None or _line(text, offset) in wrote
+
+        for match in DEFINED.finditer(text):
+            test = match.group(1)
+            if not ours(match.start(1)):
+                continue
             head = re.match(r'(?:test_?)?((?:[a-z]\d+_)+)', test, re.I).group(1)
             for number in NUMBER.findall(head):
                 found.setdefault(int(number), set()).add('{}::{}'.format(name, test))
-        for title in TITLED.findall(text):
-            lead = re.match(r'((?:R\d+\b[\s,/&:+–—-]*)+)', title).group(1)
-            for number in NUMBER.findall(lead):
+        for title, offset in titled(text):
+            if not ours(offset):
+                continue
+            for number in NUMBER.findall(LEAD.match(title).group(1)):
                 found.setdefault(int(number), set()).add('{}::{}'.format(name, title.strip()))
     return found
 
@@ -141,6 +254,21 @@ def _names(lines):
     return total
 
 
+def _hand_table(text):
+    """(heading, tests named) of a requirement table that is not the generated section, or None."""
+    heading, rows = None, {}
+    for line in text.splitlines():
+        found = re.match(r'#{1,6}\s+(.*\S)', line)
+        if found:
+            heading = found.group(1)
+        elif LOOSE.match(line.strip()):
+            rows.setdefault(heading, []).append(line)
+    if not rows:
+        return None
+    heading, lines = max(rows.items(), key=lambda item: len(item[1]))
+    return heading or '(no heading)', _names(lines)
+
+
 def trace(root, feature_id=None, workdir=None, base=None, everything=False, write=False, force=False):
     root = Path(root)
     feature = _feature(root, feature_id)
@@ -149,7 +277,7 @@ def trace(root, feature_id=None, workdir=None, base=None, everything=False, writ
         raise ValueError('{} defines no R<n>'.format(feature.get('name')))
     workdir = Path(workdir or root)
     files = changed_files(workdir, base, everything)
-    found = named_tests(workdir, files)
+    found = named_tests(workdir, files, added_lines(workdir, base, everything))
     notes = root / 'progress' / 'impl_{}.md'.format(feature.get('name'))
     existing = _read(notes) or ''
     kept = _kept(existing)
@@ -167,6 +295,12 @@ def trace(root, feature_id=None, workdir=None, base=None, everything=False, writ
     lines.append('without a test: ' + (', '.join('R{}'.format(n) for n in missing) if missing else 'none'))
     if write:
         section = _section(existing)
+        hand = None if section else _hand_table(existing)
+        if hand and not force:
+            raise Refused('\n'.join(lines + [
+                'not written: {} already has a requirement table under "{}" ({} tests named), written by hand; '
+                'trace would add a second one beside it. Keep that one, or pass --force to add the generated '
+                'table.'.format(notes.relative_to(root), hand[0], hand[1])]))
         before = _names(existing[section[0]:section[1]].splitlines()) if section else 0
         after = _names(rows)
         if section and before and after * 2 < before and not force:

@@ -120,8 +120,12 @@ SDD prioritizes **traceability** and **early human approval** over code writing 
   deviations with their reason, decisions, open items and what the next phase must know. No
   narrative, command output or code. `next-phase` and the phase checks report a phase section over
   that budget in one line; it never blocks.
-- At delivery `trace --write` fills the table from the names of the tests the feature changed
-  (`r<n>_…`, `test_r<n>_…`, titles starting `R<n>`) and keeps rows written by hand.
+- At delivery `trace --write` fills the table from the names of the tests the feature wrote
+  (`r<n>_…`, `test_r<n>_…`, titles starting `R<n>`, in `it`/`test` calls and their `.each`, `.only`
+  and `.skip` forms) and keeps rows written by hand. A test counts only where the feature's own
+  commits or uncommitted work added the line that names it, so another feature's tests in a file
+  this one edited stay out (`--all` reads every line). When the log already holds a requirement table
+  under another heading, `--write` refuses to add a second one unless `--force`.
 - Briefs never send an agent to read the log whole. They name the sections a task needs, each with
   its line range `[L<start>-<end>]`, computed from the headings when the brief is built: the phase
   brief the previous phase, deviations, open items and the latest review round; the review brief the

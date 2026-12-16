@@ -117,6 +117,41 @@ class TraceTest(RepositoryTest):
         self.assertIn('| R1 | — |', notes)
         self.assertIn('## Deviations\n\nNone.', notes)
 
+    def test_titles_run_to_their_own_quote_and_each_forms_count(self):
+        self.write('web/more.test.ts', 'it("R1 can\'t lose the row", () => {})\n'
+                   'test.each([["a", 1], ["b", (2)]])("R2 %p keeps it", (x) => {})\n'
+                   "it.only('R3 says \\'quoted\\' words', () => {})\n"
+                   'test.each`\n  a | b\n`("R6 from a table", () => {})\n'
+                   'test("not a requirement", () => {})\n')
+        report, missing = trace.trace(self.root)
+        self.assertEqual(missing, [])
+        self.assertIn("web/more.test.ts::R1 can't lose the row", report)
+        self.assertIn('web/more.test.ts::R2 %p keeps it', report)
+        self.assertIn("web/more.test.ts::R3 says 'quoted' words", report)
+        self.assertIn('web/more.test.ts::R6 from a table', report)
+
+    def test_another_features_tests_in_a_file_this_one_touched_do_not_count(self):
+        self.write('src/old_test.rs', '#[test]\nfn r5_was_there_before() {}\nfn changed_by_this_feature() {}\n')
+        self.write('web/view.test.ts', 'it("R4: shows it", () => {})\n')
+        report, missing = trace.trace(self.root)
+        self.assertNotIn('r5_was_there_before', report, 'only its body changed here')
+        self.assertIn('without a test: R5, R6', report)
+        self.assertEqual(missing, [5, 6])
+        report, _ = trace.trace(self.root, everything=True)
+        self.assertIn('src/old_test.rs::r5_was_there_before', report)
+
+    def test_writing_refuses_to_add_a_table_beside_one_written_by_hand(self):
+        log = '# Log\n\n## R \u2194 test\n\n| R | Tests |\n|---|---|\n| R1 | `tests/rules.rs::r1_r2_reads_the_rule` |\n' \
+              '| R6 | checked by hand on the device |\n\n## Deviations\n\nNone.\n'
+        self.write('progress/impl_sample.md', log)
+        with self.assertRaisesRegex(trace.Refused, 'under "R \u2194 test" \\(2 tests named\\)'):
+            trace.trace(self.root, write=True)
+        self.assertEqual((self.root / 'progress/impl_sample.md').read_text(), log)
+        trace.trace(self.root, write=True, force=True)
+        notes = (self.root / 'progress/impl_sample.md').read_text()
+        self.assertEqual(notes.count(trace.SECTION), 1)
+        self.assertIn('checked by hand on the device', notes)
+
     def test_the_command_fails_while_a_requirement_has_no_test(self):
         result = self.command(ROOT / '.agents/bootstrap.sh', 'trace', ok=False,
                               env=dict(self.env, ROOT_DIR=str(self.root)))
