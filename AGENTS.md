@@ -85,3 +85,13 @@ Active roles are in `.agents/agentic.json#subagents[]`. By default `architect-qa
 Load in full the skills a role lists under `## Skills` in its `SUBAGENT.md`. For
 the rest, read only the YAML frontmatter of `.agents/skills/*/SKILL.md` and load a
 skill when its description matches the task.
+
+## §9 — Feedback while working
+
+| When | What runs | Blocks? |
+|---|---|---|
+| Files are edited | The `edit` checks of `quality_checks`: Claude Code runs `./.agents/bootstrap.sh on-edit` by itself; other CLIs run `on-edit --changed` after a batch of edits | No: a short note |
+| A phase of `tasks.md` is all `[x]` | The `phase` checks (`on-edit` runs them, or `./.agents/bootstrap.sh phase-checks`) | No: fix before the next phase |
+| Delivery (`/done`) | `./check.sh`, every `delivery` check | Yes |
+
+Stages, paths and the pass cache: `docs/quality-checks.md`.
