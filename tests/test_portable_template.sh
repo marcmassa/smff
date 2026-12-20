@@ -152,7 +152,7 @@ export_dest=$(mktemp -d)
 rmdir "$export_dest"
 if ./.agents/bootstrap.sh export "$export_dest"; then
     missing=0
-    for f in AGENTS.md DESIGN.md README.md LICENSE SECURITY.md check.sh docs/sdd.md .gitignore .agents/agentic.json specs/README.md hooks/run-hooks.sh steering; do
+    for f in AGENTS.md docs/framework-map.md DESIGN.md README.md LICENSE SECURITY.md check.sh docs/sdd.md .gitignore .agents/agentic.json specs/README.md hooks/run-hooks.sh steering; do
         if [ ! -e "$export_dest/$f" ]; then
             echo "  missing $f"
             missing=1

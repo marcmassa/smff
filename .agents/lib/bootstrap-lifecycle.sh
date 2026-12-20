@@ -262,7 +262,7 @@ for a in m.get('_template_hooks_examples', []):
     echo "  Tell the agent: \"run /init\"  (or invoke the init slash command directly)."
     echo "  Completion gate: ./bootstrap.sh init --validate   (MUST exit 0 before init is declared done)"
     echo ""
-    echo "  Reference: AGENTS.md §0.5 — Project Profiling (3-stage lifecycle)."
+    echo "  Reference: docs/framework-map.md §0.5 — Project Profiling (3-stage lifecycle)."
 }
 
 profile_run() {

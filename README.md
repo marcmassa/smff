@@ -68,6 +68,7 @@ from optional checks and does not require pytest merely because tests/ exists.
 - [SDD process](docs/sdd.md)
 - [Global architecture](DESIGN.md)
 - [Agent navigation and mandatory gates](AGENTS.md)
+- [Framework map: setup, adapters and the manifest](docs/framework-map.md)
 - [Unknown CLI bootstrap](.agents/BOOTSTRAP.md)
 - [Security policy](SECURITY.md)
 

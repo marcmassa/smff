@@ -8,37 +8,27 @@ Predefined workflows for the most common tasks in a project using Harness Engine
 
 **Trigger:** "Implement feature [X]" (with `"sdd": true` in `feature_list.json`)
 
-### Phase 0: Spec (spec_author)
-1. Read `feature_list.json` → detect first `pending` feature with `"sdd": true`.
-2. Read `specs/README.md` and `specs/templates/`.
-3. Read `docs/sdd.md` if EARS context is needed.
-4. Create `specs/<ID>-<name>/requirements.md` (strict EARS, R1, R2, ...).
-5. Create `specs/<ID>-<name>/design.md` (architecture, alternatives, signatures).
-6. Create `specs/<ID>-<name>/tasks.md` (checklist T1, T2, ... with R<n> references).
-7. Update `feature_list.json`: `status: "spec_ready"`.
-8. **Stop** — notify the human to review the specs in `specs/<ID>-<name>/`.
+Each phase is a slash command; its steps are in `.agents/commands/<name>.md`. A
+feature's status changes only through `./.agents/bootstrap.sh workflow-transition`,
+which each command runs.
 
-### Phase 1: Human Gate
-1. Human reads `specs/<ID>-<name>/{requirements,design,tasks}.md`.
-2. If approved → continue. If changes requested → fix and re-submit.
-3. Update `feature_list.json`: `status: "in_progress"`.
+### Phase 0: Spec — `/spec` (`architect-qa`, or `spec-author` if declared)
+1. Take the first `pending` feature with `"sdd": true` from `./.agents/bootstrap.sh brief`.
+2. Write `specs/<ID>-<name>/{requirements,design,tasks}.md` (strict EARS; tasks cite R<n>).
+3. Move it to `spec_ready` and **stop**: the human reviews the spec.
 
-### Phase 2: Implementation (implementer)
-1. Load any project-relevant skills from `.agents/skills/` (stack-specific skills declared in `agentic.json#project_detect[]`).
-2. Execute `tasks.md` sequentially, marking `[x]` on each `T<n>`.
-3. Follow the design defined in `design.md`.
-4. Commit after each completed task (optional but recommended).
+### Phase 1: Human gate — `/approve`
+1. The human reads `specs/<ID>-<name>/{requirements,design,tasks}.md`.
+2. If approved, `/approve` records it and moves the feature to `in_progress`. If changes are requested, fix and re-submit.
 
-### Phase 3: Tests (tester-agent)
-1. Implement tests per `tasks.md`.
-2. Document traceability `R<n> ↔ test` in `progress/impl_<feature>.md`.
-3. Verify coverage.
+### Phase 2: Implementation — `/implement` (`implementer`)
+1. Load the project skills whose description matches the work.
+2. Execute `tasks.md` phase by phase, marking `[x]` on each `T<n>`, with at least one test per `R<n>`.
+3. Document traceability `R<n> ↔ test` in `progress/impl_<feature>.md`.
 
-### Phase 4: Review and Close (reviewer)
-1. Verify traceability: each `R<n>` has a test, each test covers ≥1 `R<n>`.
-2. Run `./check.sh` — must pass clean.
-3. Update `feature_list.json`: `status: "done"`.
-4. Record in `progress/progress.md`.
+### Phase 3: Review and close — `/done` (`architect-qa`, or `reviewer` if declared)
+1. An independent review verifies traceability: each `R<n>` has a test, each test covers ≥1 `R<n>`.
+2. `./check.sh` passes clean, then `/done` moves the feature to `done` and records it in `progress/`.
 
 ---
 

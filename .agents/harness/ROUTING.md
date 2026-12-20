@@ -18,15 +18,16 @@ START: New Task Received
      ┌─────────────────────────────────────────┐
      │ Check feature_list.json status:        │
      │                                        │
-     │ pending → spec_author (quality-agent)  │
-     │          → create specs/<ID>-<name>/   │
+     │ pending → /spec (architect-qa,         │
+     │          or spec-author if declared)   │
+     │          → specs/<ID>-<name>/          │
      │          → mark spec_ready → STOP      │
      │                                        │
      │ spec_ready → WAIT for human approval   │
+     │          → /approve                    │
      │                                        │
-     │ in_progress → implementer + reviewer   │
-     │               → run tasks.md           │
-     │               → check.sh → done        │
+     │ in_progress → /implement (implementer) │
+     │               → /done → done           │
      └─────────────────────────────────────────┘
                           │
                           ▼

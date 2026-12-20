@@ -27,7 +27,7 @@ machine honest.
 - Re-running a command or restarting a session must not corrupt state.
 
 ## Workflow
-1. Confirm your CLI's adapter exists (`AGENTS.md §0`).
+1. Confirm your CLI's adapter exists (`docs/framework-map.md §0`).
 2. Run the brief and classify the request.
 3. Route to the role; for SDD features, follow the slash command body in `.agents/commands/`.
 4. On close, run `./check.sh --quiet` and rewrite `progress/current.md`.

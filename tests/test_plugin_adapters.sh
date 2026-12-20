@@ -163,11 +163,11 @@ unset PORTABLE_TEST_RUNNING
 
 echo "--- R14 docs list the four CLIs ---"
 docs_ok=1
-grep -q "cursor" AGENTS.md && grep -q "codex" AGENTS.md || docs_ok=0
+grep -q "cursor" docs/framework-map.md && grep -q "codex" docs/framework-map.md || docs_ok=0
 grep -q "cursor" README.md && grep -q "codex" README.md || docs_ok=0
 grep -q "cursor" .agents/BOOTSTRAP.md || docs_ok=0
 if [ "$docs_ok" -eq 1 ]; then
-    pass "AGENTS.md, README.md and BOOTSTRAP.md include cursor and codex"
+    pass "docs/framework-map.md, README.md and BOOTSTRAP.md include cursor and codex"
 else
     fail "docs missing cursor/codex"
 fi

@@ -166,7 +166,7 @@ If the spec is in `spec_ready` but the human hasn't approved, NO code is written
 Technically yes, but the process doesn't validate or require them. For complex features, it's recommended to write them anyway.
 
 ### What if a feature changes during implementation?
-If the change is small, update `tasks.md` and document in `progress/impl_<feature>.md`. If the change is large (new R6+ requirements or architecture change), stop, update the spec, and get human approval again.
+Stop and ask the human. Changed requirements or design need a new approval of the exact text (`workflow-approve`); changed task text needs a human-authorized `workflow-scope-change`. Only the `[x]` markers in `tasks.md` change without one.
 
 ### What if the reviewer is an AI agent?
 The AI reviewer verifies traceability and task completeness. Final (human) approval is still required for the spec. The AI reviewer is complementary, not a substitute.

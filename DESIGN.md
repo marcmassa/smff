@@ -47,7 +47,7 @@ decision in this project. These are the non-negotiable properties of the system.
 - **Traceability**: every feature change goes through `spec → approve → implement → done`.
   No code without a spec; no spec without human approval.
 - **Steering System**: agent behavior is directed via steering files in `steering/`
-  (global and per-role), declared in `agentic.json#steering[]`. See `AGENTS.md §0.5`.
+  (global and per-role), declared in `agentic.json#steering[]`. See `docs/framework-map.md §0.5`.
 - **Hooks System**: SDD lifecycle transitions trigger hook scripts in `hooks/`
   via `hooks/run-hooks.sh`. See `docs/sdd.md §7`.
 - **Backward compatibility**: schema changes to `agentic.json` must be optional

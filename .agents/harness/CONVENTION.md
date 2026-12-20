@@ -1,41 +1,17 @@
 # Harness SDD — Usage Convention
 
-## Purpose
+Any agent (AI or human) working in this repository follows `AGENTS.md`. This file
+restates the rules that keep the harness consistent; `AGENTS.md` wins on any doubt.
 
-Establish the guideline so that any agent (AI or human) working in this repository
-uses the harness consistently.
+## Rules
 
-## Mandatory Rules
+1. **Read the context, cheaply.** Run `./.agents/bootstrap.sh brief` first; it replaces reading `feature_list.json` and `progress/` in full. Then load only what the task needs (`AGENTS.md §2`).
+2. **Harness first.** The Harness SDD is the single operating framework. Work that bypasses the traceability of `feature_list.json`, `specs/` and `progress/` is not allowed.
+3. **Do not skip the spec.** `sdd: true` features go spec → human approval → implementation → review → done, through `/spec`, `/approve`, `/implement` and `/done`.
+4. **Status changes go through the gate.** Only `./.agents/bootstrap.sh workflow-transition` changes a feature's status. One feature is `in_progress` at a time unless a team policy raises the limit.
+5. **`check.sh` is the delivery gate.** It runs once per feature, at `/done`; no feature is `done` unless it passes. While building, the tests of what changed must pass.
+6. **Skills.** Project skills live in `.agents/skills/`. If the project declares a registry (`skills.registry` in `.agents/agentic.json`), sync it with `./.agents/skills/sync-skills.sh` before technical work.
+7. **Routing.** When the optional `harness` role is declared, it classifies requests with `ROUTING.md`; otherwise `architect-qa` routes.
+8. **Document on disk.** Keep `progress/current.md` as the live state only (replace, do not append); when a task finishes, a short summary goes in `progress/history.md`.
 
-1. **Classify the task first.** Use `ROUTING.md` to determine which agent(s) to use.
-2. **Harness First.** The Harness SDD is the single operating framework. Parallel workflows that do not respect the traceability of `feature_list.json` and `progress/` are not allowed.
-3. **Skills.** Project skills live in `.agents/skills/`. If the project declares a registry (`skills.registry` in `.agents/agentic.json`), sync it with `./.agents/skills/sync-skills.sh` before technical work.
-4. **Steering and Hooks.** Use `steering/` files to customize agent behavior per role. Use `hooks/` scripts to inject automation at SDD lifecycle points (`on_spec_created`, `on_feature_done`, etc.). Declare both in `agentic.json`.
-5. **Read the context, cheaply.** Follow `AGENTS.md` and run `./.agents/bootstrap.sh brief` before starting; it replaces reading `feature_list.json` and `progress/` in full. Check `.agents/skills/` for any relevant skills.
-6. **One feature at a time.** `check.sh` will reject more than one `in_progress`.
-7. **Do not skip the spec.** If `sdd: true`, go through spec_author → human → implementation.
-8. **`check.sh` is the gateway.** Do not declare `done` unless it passes clean.
-9. **Document on disk.** Keep `progress/current.md` as the live state only (replace, do not append). On close, a short summary in `progress/progress.md`.
-
-## Recommended Flow
-
-```
-1. ./check.sh --quiet                    # Verify the environment is ready
-2. ./.agents/bootstrap.sh brief           # Active feature, next task, session state
-3. Load only what the task needs         # See AGENTS.md §2
-4. Read specs/<ID>-<name>/ (if applicable)  # Approved spec
-5. Execute tasks.md                       # Sequential implementation
-6. ./check.sh                              # Final verification
-7. workflow-transition --target done     # Validated status change
-8. Record in progress/progress.md         # Closure
-```
-
-## Recommendation Checklist
-
-Before executing complex tasks:
-
-- [ ] Have I classified the task using `ROUTING.md`?
-- [ ] Have I run `./.agents/bootstrap.sh brief` to understand the state?
-- [ ] Have I verified that no other feature is `in_progress`?
-- [ ] Have I checked steering and hooks for this task?
-- [ ] Will I run `./check.sh` before declaring `done`?
+Steering, hooks, adapters and the manifest are covered in `docs/framework-map.md`.

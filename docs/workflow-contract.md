@@ -39,6 +39,37 @@ To opt in:
 Exported copies start with `human_review: null`, so a maintainer's acceptance
 never becomes a consumer's default.
 
+## Commands under a team policy
+
+With `team_policy` declared, the slash commands add these steps to their bodies in
+`.agents/commands/`. Pass only values a human gave you; every record is a declared
+decision, not authentication.
+
+- `/spec`, before the `spec_ready` transition: create the work record with
+  `./.agents/bootstrap.sh workflow-init --feature-id "<feature_id>" --owner "<owner>" --branch "<branch>"`.
+- `/approve`: record the decision bound to the current spec bytes with
+  `./.agents/bootstrap.sh workflow-approve --feature-id "<feature_id>" --reviewer "<human>" --role "<policy role>" --evidence-ref "<where the decision is recorded>"`.
+  In `review_mode: "repository"`, `--reviewer` is the approver's provider login and
+  `--pull-request <n>` names the pull request carrying their review. The record stays
+  `pending-trusted-verification` until the trusted CI check verifies it: no local command
+  can make the approval provider-verified. Only `.github/workflows/trusted-review.yml`,
+  required on the protected default branch, authenticates the review
+  ([Trusted repository review](trusted-review.md)).
+- `/done`, after the independent review and before `./check.sh`: commit the candidate,
+  then record closure evidence for that commit.
+  - Each requirement: `./.agents/bootstrap.sh workflow-evidence --feature-id "<feature_id>" --requirement R<n> --kind automated --source "tests/test_<file>.py::<test>" --result passed --check-command "<command>"`,
+    or `--kind manual --result reviewed --reviewer "<human>" --reviewer-role "<role>"`.
+    Automated sources must be `test_*.py`/`*_test.py` test functions or methods, or
+    `test*` functions in `test_*.sh`.
+  - A wrong or renamed entry: `./.agents/bootstrap.sh workflow-evidence-remove --feature-id "<feature_id>" --requirement R<n> --source "<source>" --reason "<why>"`.
+    Entries for older commits are superseded automatically.
+  - Observed checks: `./.agents/bootstrap.sh workflow-run-checks --feature-id "<feature_id>"`.
+  - The independent review, using only what the reviewer stated:
+    `./.agents/bootstrap.sh workflow-review --feature-id "<feature_id>" --reviewer "<human>" --role "<role>" --decision approved --evidence-ref "<reference>"`.
+  - In `review_mode: "repository"`, a local `done` is `pending-trusted-verification`.
+    Only the required trusted CI check on the pull request authenticates it; never
+    describe it as provider-verified.
+
 ## Records
 
 One record per active feature at `progress/work/<feature-name>.json`, in the

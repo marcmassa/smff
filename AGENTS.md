@@ -2,36 +2,16 @@
 
 > Entry point for any agent. It is a **map**, not a manual: load a linked file only
 > when the task needs it. Keep it under 8 KB and 120 lines; it is read every session.
-
-## §0 — Framework bootstrap (once per clone)
-
-If your CLI's adapter exists, skip to §1.
-
-| CLI | Adapter in the repository root |
-|---|---|
-| opencode | `opencode.json` |
-| gemini-cli | `GEMINI.md`, `.gemini/commands/` |
-| claude-code | `.claude/` (this file is the entry; no `CLAUDE.md`) |
-| cursor | `.cursor/rules/harness-sdd.mdc`, `.cursor/commands/harness-*.md` |
-| codex, antigravity | `AGENTS.md` (native entry); antigravity also `.agents/hooks.json` |
-
-If it is missing and `brief` reports `init: FRESH`, go to §0.5: `/init` renders
-it. Otherwise run `./.agents/bootstrap.sh <your-cli>` and tell the user to
-restart the CLI. Without a prebuilt adapter, follow `.agents/BOOTSTRAP.md`.
-
-## §0.5 — Project profiling (once per project)
-
-If `./.agents/bootstrap.sh brief` reports `init: FRESH` or `init: PARTIAL`, run
-`/init` (body: `.agents/commands/init.md`; one `init --apply` command). It is
-complete only when `./.agents/bootstrap.sh init --validate` and `./check.sh` exit 0.
-Later additions use `add-agent`, `add-steering`, `add-hook`; details are in
-`docs/framework-workflow.md` ("Template Installation Lifecycle").
+> It holds what developing the project needs. Setting up, adapting or updating the
+> harness itself (adapters, CLIs, manifest, framework docs) is in `docs/framework-map.md`.
 
 ## §1 — Session start (mandatory, one command)
 
 `./.agents/bootstrap.sh brief` — active feature, its next task, features
 awaiting approval, `progress/current.md`, and context-budget warnings.
 `./check.sh` validates the whole project: it runs at delivery (`/done`), not here.
+If the brief reports `init: FRESH` or `init: PARTIAL`, or your CLI has no adapter
+yet, set the harness up first (`docs/framework-map.md` §0 and §0.5).
 
 Do **not** read `feature_list.json`, `progress/progress.md`,
 `progress/history.md`, or `progress/handoff.md` in full: they grow with the
@@ -48,11 +28,9 @@ what the task requires (§2).
 | `.agents/commands/<name>.md` | The user invokes that slash command (`/spec` ends with `spec-check`; `/implement` builds phase by phase with `next-phase`; `/done` builds the R↔test table with `trace` and hands the review to a sub-agent with `review-brief`) |
 | `.agents/subagents/<role>/SUBAGENT.md`, `SOUL.md` | Acting in that role |
 | `.agents/skills/<name>/SKILL.md` | The task matches the skill's frontmatter description |
-| `steering/`, `hooks/` | Changing agent directives or lifecycle automation |
+| `steering/` | Conventions and per-role directives for the work at hand |
+| `docs/quality-checks.md` | Registering a project check in `check.sh` |
 | `docs/workflow-contract.md`, `docs/team-policy.md` | The project declares `team_policy`, or a gate fails |
-| `docs/framework-customization.md`, `docs/quality-checks.md`, `docs/telemetry.md`, `docs/context-digest.md` | Adapting `check.sh` or the manifest; opt-in flow telemetry; digests of progress logs |
-| `.agents/agentic.json`, `.agents/adapters/<cli>/` | Changing agents, skills, commands, or adapters |
-| `docs/compatibility.md`, `docs/maintenance.md` | What your CLI enforces; versions and framework updates |
 | `progress/history.md`, `progress/decisions.md` | A past decision is needed: search them, do not read them whole |
 | `feature_list.json` | Adding a feature: append an entry, do not rewrite the file |
 
@@ -66,10 +44,6 @@ what the task requires (§2).
 - `./check.sh` runs once per feature, at delivery; no feature is `done` unless it exits 0.
 - Change feature status only through `./.agents/bootstrap.sh workflow-transition`.
   Do not edit `status` in `feature_list.json` by hand to pass a gate.
-- Never edit generated adapters (`opencode.json`, `GEMINI.md`,
-  `.claude/`, `.gemini/`, `.cursor/`). Edit `.agents/agentic.json` and re-render.
-- `.agents/agentic.json#subagents[]` is the source of truth for active
-  sub-agents; removing a canonical one prunes its directory on the next render.
 
 ## §4 — Workflow (SDD)
 
@@ -104,16 +78,10 @@ body when the command is invoked, not before. `/status` shows the brief.
 ## §7 — Sub-agents
 
 Active roles are in `.agents/agentic.json#subagents[]`. By default `architect-qa`
-(spec and review, never code) and the implementers; others are optional. Copy
-`.agents/subagents/agent-template/` to create another (`docs/framework-customization.md`).
+(spec and review, never code) and the implementers; others are optional.
 
-## §8 — CLI-agnostic integration and skills
+## §8 — Skills
 
-`.agents/agentic.json` is the single source of truth. `./.agents/bootstrap.sh
-<cli>` renders it into each CLI's native files, which are generated and
-git-ignored; `./.agents/bootstrap.sh --check` detects drift. To add a CLI, see
-`docs/framework-customization.md`.
-
-Skills: load in full the skills a role lists under `## Skills` in its
-`SUBAGENT.md`. For the rest, read only the YAML frontmatter of
-`.agents/skills/*/SKILL.md` and load a skill when its description matches the task.
+Load in full the skills a role lists under `## Skills` in its `SUBAGENT.md`. For
+the rest, read only the YAML frontmatter of `.agents/skills/*/SKILL.md` and load a
+skill when its description matches the task.

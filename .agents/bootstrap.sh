@@ -153,7 +153,7 @@ case "${1:-help}" in
         fi
         python3 "$RENDERER" --export "$1" --root "$ROOT_DIR" || exit $?
         # Small consumer guides and the shared hook policy accompany the gateway.
-        for rel in docs/compatibility.md docs/maintenance.md docs/team-policy.md docs/workflow-contract.md docs/trusted-review.md docs/team-policy/example.json docs/framework-overview.md docs/framework-workflow.md docs/framework-customization.md docs/quality-checks.md docs/telemetry.md docs/context-digest.md .githooks/pre-commit .githooks/token_limit.py .githooks/README.md; do
+        for rel in docs/compatibility.md docs/maintenance.md docs/team-policy.md docs/workflow-contract.md docs/trusted-review.md docs/team-policy/example.json docs/framework-map.md docs/framework-overview.md docs/framework-workflow.md docs/framework-customization.md docs/quality-checks.md docs/telemetry.md docs/context-digest.md .githooks/pre-commit .githooks/token_limit.py .githooks/README.md; do
             if [ -f "$ROOT_DIR/$rel" ]; then
                 mkdir -p "$1/$(dirname "$rel")" || exit $?
                 cp -p "$ROOT_DIR/$rel" "$1/$rel" || exit $?

@@ -8,8 +8,8 @@ Execute `tasks.md` for the feature in `in_progress`.
 2. Run `./.agents/bootstrap.sh workflow-validate --feature-id "<feature_id>" --target in_progress`. If it exits nonzero (stale approval, pending failed hook, or concurrency limit), stop and report the diagnostic.
 3. Read `specs/<ID>-<name>/{requirements.md, design.md, tasks.md}` (the brief prints the path; a project not yet
    migrated may still hold `specs/<name>/`).
-4. Run `./.agents/bootstrap.sh workflow-run-hook --feature-id "<feature_id>" --event on_implementation_start`. If a required hook fails, stop: it is recorded and needs `workflow-recover`.
-5. Load any project-relevant skills (e.g. `terraform-structure` for Terraform).
+4. If `.agents/agentic.json#hooks[]` declares `on_implementation_start`, run `./.agents/bootstrap.sh workflow-run-hook --feature-id "<feature_id>" --event on_implementation_start`; if a required hook fails, stop: it is recorded and needs `workflow-recover`.
+5. Load the skills whose frontmatter description matches the work.
 6. Build the spec one phase per fresh sub-agent with the build loop. A long session re-reads its whole
    context on every turn; a fresh worker reads a few kilobytes.
    - Run `./.agents/bootstrap.sh next-phase --feature-id "<feature_id>"`; add `--workdir <path>` when the
@@ -38,7 +38,7 @@ Execute `tasks.md` for the feature in `in_progress`.
    - Optionally commit (small, focused commits).
 8. After each implementation task, write at least one test that verifies the referenced R<n>.
 9. Document the `R<n> ↔ test` map in `progress/impl_<feature>.md`.
-10. When `next-phase` says `done`, run `./.agents/bootstrap.sh workflow-run-hook --feature-id "<feature_id>" --event on_implementation_complete`.
+10. When `next-phase` says `done`, and `.agents/agentic.json#hooks[]` declares `on_implementation_complete`, run `./.agents/bootstrap.sh workflow-run-hook --feature-id "<feature_id>" --event on_implementation_complete`.
 11. Do not run `./check.sh` here: it validates the whole project and belongs to `/done`. The tests of what you changed must pass.
 12. Hand off to the reviewer (do not mark `done` yourself).
 
