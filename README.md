@@ -88,6 +88,10 @@ FEAT-010 is in progress. SMFF ships approval and evidence checks, team ownership
 versioned updates with rollback, and the adapter capability matrix. The stable release still needs a reviewed small-team pilot.
 Packaging as a plugin of a CLI is retired: [the install guide](.agents/INSTALL.md) works with any CLI.
 
+## Support
+
+[Support my work on SMFF through GitHub Sponsors](https://github.com/sponsors/marcmassa).
+
 ## License and authority
 
 See [LICENSE](LICENSE). Maintainer provenance is recorded separately in the

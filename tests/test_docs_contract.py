@@ -60,6 +60,12 @@ class RendererStructureTests(unittest.TestCase):
 
 
 class LinkTests(unittest.TestCase):
+    def test_sponsors_link_matches_funding_account(self):
+        funding = (ROOT / '.github/FUNDING.yml').read_text(encoding='utf-8')
+        self.assertIn('github: marcmassa', funding.splitlines())
+        links = LINK.findall((ROOT / 'README.md').read_text(encoding='utf-8'))
+        self.assertEqual(links.count('https://github.com/sponsors/marcmassa'), 1)
+
     def test_relative_links_resolve(self):
         broken = []
         for name in documents():

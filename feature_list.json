@@ -488,6 +488,17 @@
         "assurance": "declared-unmanaged-no-roles"
       },
       "proofs": 1
+    },
+    {
+      "id": "MAINT-008",
+      "name": "github-sponsors",
+      "title": "Link GitHub Sponsors from the repository and README",
+      "description": "Keep the public support link consistent with .github/FUNDING.yml. Test: tests/test_docs_contract.py.",
+      "type": "chore",
+      "status": "pending",
+      "sdd": false,
+      "priority": "P2",
+      "agent": "implementer"
     }
   ]
 }
