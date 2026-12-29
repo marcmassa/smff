@@ -10,8 +10,9 @@ session never pays for its whole context on every turn.
 from pathlib import Path
 import re
 
+import events
 import impl_log
-import telemetry
+import optional
 from work_brief import (_feature, _read, _spec_dir, _steering, _shown, _workplace, closing, phase_brief,
                         phases)
 
@@ -45,7 +46,7 @@ def next_phase(root, feature_id=None, workdir=None, checks=True, brief=True):
         props['failed_checks'] = step['failed_checks']
     if step['state'] == 'done':
         props['phase'] = step['phases']
-    telemetry.emit(root, 'harness phase checked', props)
+    events.emit(root, 'phase checked', props, dict(props, feature=props['feature_id'], result=props['verdict']))
     return step
 
 
@@ -57,11 +58,12 @@ def _next_phase(root, feature_id=None, workdir=None, checks=True, brief=True):
     and the checks green, the feature is ready for its delivery review.
     """
     root = Path(root).resolve()
-    feature = _feature(root, feature_id)
+    feature = _feature(root, feature_id, True)
     spec = _spec_dir(root, feature)
     try:  # the phase just finished wrote to the log: its digest is refreshed before the next brief
-        import digest
-        digest.run_end(root, fire=False, quiet=True)
+        digest = optional.report('insight', 'digest')
+        if digest:
+            digest.run_end(root, fire=False, quiet=True)
     except Exception:  # noqa: BLE001 - the loop never stops over a digest
         pass
     found = phases(_read(spec / 'tasks.md') or '')

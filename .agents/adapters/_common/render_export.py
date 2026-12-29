@@ -1,13 +1,16 @@
-"""Export of the portable template into a new project directory.
+"""The files of a new project, written in an empty folder; render_install.py takes them to their destination.
 
 Part of the renderer; the entry point and CLI are in render.py.
 """
-from __future__ import annotations
-
 from pathlib import Path
 import json
 import shutil
 import sys
+
+from render_install import destination
+
+# What a new project gets from .agents/skeletons/, in place of the documents of the source.
+DOCUMENTS = ("PROJECT.md", "README.md", "DESIGN.md")
 
 
 def _ignore_agents(dirpath: str, names: list[str]) -> set[str]:
@@ -19,8 +22,8 @@ def _ignore_agents(dirpath: str, names: list[str]) -> set[str]:
 
 def _write_consumer_state(dest: Path) -> None:
     feature_list = {
-        "project": "Harness SDD",
-        "description": "Project using the Harness SDD template",
+        "project": "smff:write The project's name",
+        "description": "The features of this project and the rules for working on them",
         "rules": {
             "maxConcurrent": 1,
             "requireSpec": True,
@@ -28,20 +31,7 @@ def _write_consumer_state(dest: Path) -> None:
             "requireCheck": True,
             "validStatus": ["pending", "spec_ready", "in_progress", "done", "blocked"],
         },
-        "features": [
-            {
-                "id": "FEAT-001",
-                "name": "example-feature",
-                "title": "Example feature",
-                "description": "Replace this example with the first feature for this project.",
-                "type": "feat",
-                "status": "pending",
-                "sdd": True,
-                "priority": "P0",
-                "agent": "implementer",
-                "sprint": "S1",
-            }
-        ],
+        "features": [],
     }
     (dest / "feature_list.json").write_text(
         json.dumps(feature_list, indent=2, ensure_ascii=False) + "\n"
@@ -56,7 +46,7 @@ def _write_consumer_state(dest: Path) -> None:
             "## Progress\n\n"
             "- [ ] Shape the manifest with /init\n\n"
             "## Pending\n\n"
-            "- First project feature\n\n"
+            "- None\n\n"
             "## Blockers\n\n"
             "- None\n\n"
             "## Next Step\n\n"
@@ -72,9 +62,7 @@ def _write_consumer_state(dest: Path) -> None:
         ),
         "backlog.md": (
             "# Backlog\n\n"
-            "Prioritized list of pending features for the project.\n\n"
-            "## P0 — Critical (current sprint)\n\n"
-            "- [ ] First project feature\n"
+            "Prioritized list of pending features for the project. Empty until the first one.\n"
         ),
         "decisions.md": (
             "# Decisions\n\n"
@@ -91,47 +79,39 @@ def _write_consumer_state(dest: Path) -> None:
 
 def export_template(root: Path, dest: Path) -> int:
     """Copy the portable template payload into dest. Refuse a non-empty dest."""
-    dest = dest.expanduser()
-    if not dest.is_absolute():
-        dest = (Path.cwd() / dest).resolve()
-    else:
-        dest = dest.resolve()
-    if dest == root or root in dest.parents:
-        print("ERROR: destination must not be inside the source repository", file=sys.stderr)
-        return 1
-    if dest.exists() and any(dest.iterdir()):
-        print(f"ERROR: destination {dest} exists and is not empty", file=sys.stderr)
-        return 1
-    if not dest.parent.exists():
-        print(f"ERROR: destination parent {dest.parent} does not exist", file=sys.stderr)
+    try:
+        dest = destination(root, dest)
+        if dest.exists() and any(dest.iterdir()):
+            raise ValueError(f"destination {dest} exists and is not empty")
+    except (ValueError, OSError) as exc:
+        print(f"ERROR: {exc}", file=sys.stderr)
         return 1
 
-    root_files = (
+    files = {f".agents/skeletons/{name}": name for name in DOCUMENTS}
+    # SMFF's licence travels with its files. An installed project has it there already: its LICENSE is its own.
+    if not (root / ".agents/LICENSE").is_file():
+        files["LICENSE"] = ".agents/LICENSE"
+    files.update((rel, rel) for rel in (
         "AGENTS.md",
-        "DESIGN.md",
-        "README.md",
-        "LICENSE",
-        "SECURITY.md",
         "check.sh",
         ".gitignore",
         "docs/sdd.md",
-    )
-    hook_files = (
         "hooks/run-hooks.sh",
         "hooks/on-spec-created_validate.sh",
         "hooks/on-feature-done_notify.sh",
         "hooks/on-check-pass_ci.sh",
-    )
+    ))
+    missing = [rel for rel in files if not (root / rel).is_file()]
+    if missing:
+        print(f"ERROR: the source does not have {', '.join(missing)}", file=sys.stderr)
+        return 1
     created = not dest.exists()
     try:
         dest.mkdir(exist_ok=True)
-        for rel in root_files:
-            src = root / rel
-            if not src.is_file():
-                raise FileNotFoundError(rel)
-            target = dest / rel
+        for rel, place in files.items():
+            target = dest / place
             target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, target)
+            shutil.copy2(root / rel, target)
         shutil.copytree(root / ".agents", dest / ".agents", ignore=_ignore_agents, dirs_exist_ok=True)
         (dest / "specs").mkdir(exist_ok=True)
         shutil.copy2(root / "specs" / "README.md", dest / "specs" / "README.md")
@@ -140,15 +120,6 @@ def export_template(root: Path, dest: Path) -> int:
             dest / "specs" / "templates",
             dirs_exist_ok=True,
         )
-        if (root / "examples").is_dir():
-            shutil.copytree(root / "examples", dest / "examples", dirs_exist_ok=True)
-        for rel in hook_files:
-            src = root / rel
-            if not src.is_file():
-                raise FileNotFoundError(rel)
-            target = dest / rel
-            target.parent.mkdir(parents=True, exist_ok=True)
-            shutil.copy2(src, target)
         steering_dest = dest / "steering"
         steering_dest.mkdir(exist_ok=True)
         for src in sorted((root / "steering").glob("*.md")):
@@ -159,5 +130,4 @@ def export_template(root: Path, dest: Path) -> int:
         if created and dest.exists():
             shutil.rmtree(dest, ignore_errors=True)
         return 1
-    print(f"Exported portable template to {dest}")
     return 0

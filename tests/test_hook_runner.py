@@ -46,6 +46,22 @@ class RunnerTest(unittest.TestCase):
 
 
 class RunnerBehaviorTests(RunnerTest):
+    def test_inline_python_ignores_a_json_module_in_the_project(self):
+        self.manifest()
+        (self.root / 'json.py').write_text("open('imported', 'w').close()\n")
+        result = self.run_event()
+        self.assertFalse((self.root / 'imported').exists())
+        self.assertEqual(result.returncode, 0, result.stderr)
+
+    def test_the_root_can_end_in_a_newline(self):
+        old = self.root
+        self.root = old.rename(self.base / 'repo\n')
+        old.mkdir()
+        self.script('hooks/here', 'touch ran')
+        self.manifest(self.hook('hooks/here'))
+        result = self.run_event()
+        self.assertTrue((self.root / 'ran').is_file(), result.stdout + result.stderr)
+
     def test_installed_runner_is_the_canonical_copy(self):
         self.assertEqual(RUNNER.read_bytes(), CANONICAL.read_bytes())
         content = (ROOT / '.agents/lib/bootstrap-content.sh').read_text(encoding='utf-8')
@@ -152,7 +168,7 @@ class SkillSyncTests(unittest.TestCase):
                                  '-c', 'user.email=fixture@example.invalid',
                                  '-c', 'commit.gpgsign=false'] + list(args),
                                 text=True, capture_output=True,
-                                env={k: v for k, v in os.environ.items() if not k.startswith('GIT_')})
+                                env=dict({k: v for k, v in os.environ.items() if not k.startswith('GIT_')}, GIT_CONFIG_GLOBAL='/dev/null'))
         self.assertEqual(result.returncode, 0, result.stderr)
         return result.stdout.strip()
 
@@ -231,6 +247,43 @@ class SkillSyncTests(unittest.TestCase):
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('symbolic links', result.stderr)
         self.assertEqual(self.skill('existing'), 'existing skill\n')
+
+
+class WrittenHookTests(unittest.TestCase):
+    """The hooks that the framework itself writes, in a project just exported."""
+
+    def setUp(self):
+        self.temp = tempfile.TemporaryDirectory(prefix='harness-hooks-')
+        self.addCleanup(self.temp.cleanup)
+        self.root = Path(self.temp.name).resolve() / 'project'
+        self.tool('export', str(self.root), root=ROOT)
+
+    def tool(self, *args, root=None):
+        env = {key: value for key, value in os.environ.items() if key != 'ROOT_DIR'}
+        return subprocess.run(['./.agents/bootstrap.sh'] + list(args), cwd=str(root or self.root), env=env, text=True, capture_output=True)
+
+    def test_what_a_new_hook_says_of_itself_never_runs(self):
+        manifest = (self.root / '.agents/agentic.json').read_bytes()
+        for event in ('on_$(touch ran)', 'on x', 'on_a\ntouch ran'):
+            said = self.tool('add-hook', '--event', event, '--script', 'hooks/bad.sh')
+            self.assertEqual(said.returncode, 1, said.stdout)
+            self.assertIn('ERROR', said.stderr)
+        self.assertFalse((self.root / 'hooks/bad.sh').exists())
+        self.assertEqual((self.root / '.agents/agentic.json').read_bytes(), manifest)
+        said = self.tool('add-hook', '--event', 'on_check_pass', '--script', 'hooks/new.sh', '--description', 'one\ntouch ran\r$(touch ran)')
+        self.assertEqual(said.returncode, 0, said.stderr)
+        run = subprocess.run(['hooks/run-hooks.sh', 'on_check_pass'], cwd=str(self.root), text=True, capture_output=True)
+        self.assertEqual(run.returncode, 0, run.stdout + run.stderr)
+        self.assertFalse((self.root / 'ran').exists())
+
+    def test_an_example_of_a_hook_that_is_missing_is_written_whole(self):
+        path = self.root / 'hooks/on-spec-created_validate.sh'
+        path.unlink()
+        said = self.tool('opencode', '--yes')
+        self.assertEqual(said.returncode, 0, said.stdout + said.stderr)
+        self.assertTrue(os.access(str(path), os.X_OK))
+        run = subprocess.run([str(path)], cwd=str(self.root), env=dict(os.environ, FEATURE_ID='F-1'), text=True, capture_output=True)
+        self.assertIn('feature=F-1 ?', run.stdout)
 
 
 if __name__ == '__main__':

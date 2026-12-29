@@ -1,0 +1,95 @@
+/* The tray: its list, a document and its index */
+html:has(dialog[open]) { overflow: hidden }
+#tray { width: min(100%, 1280px); height: 100dvh; max-width: none; max-height: none; margin: 0 0 0 auto; padding: 0; border: 0; background: var(--page); color: var(--ink); overflow: hidden; border-radius: 16px 0 0 16px }
+#tray[open] { display: grid; grid-template-rows: auto minmax(0, 1fr); transition: opacity .25s, transform .5s var(--spring) }
+#tray::backdrop { background: var(--bar) }
+@starting-style { #tray[open] { opacity: 0; transform: translateX(28px) } }
+.tray, .pill { gap: 7px; padding: 6px 12px; border-radius: 9px; font-size: 13px; font-weight: 500 }
+.tray:hover, .pill[aria-pressed=true] { background: var(--fill) }
+.tray b { padding: 1px 7px; border-radius: 9px; background: var(--feature-wash) }
+.top { display: flex; justify-content: space-between; padding: 14px 20px 10px 24px }
+.top h2 { font-size: 18px; font-weight: 650 }
+.desk { display: grid; grid: auto / 280px minmax(0, 1fr); min-height: 0 }
+.papers, .sheet, .index, .md pre, .wide { overflow: auto; scrollbar-width: thin }
+.papers { padding: 4px 12px 24px }
+.papers > p { padding: 8px 12px; color: var(--ink-2) }
+.papers button { gap: 9px; width: 100%; padding: 10px 12px; border-radius: 12px }
+.papers button:hover, .papers [aria-current] { background: var(--panel) }
+.papers button:focus-visible, .index button:focus-visible { outline-offset: -3px }
+.papers .icon, .features li > .icon { margin-top: 2px }
+.papers button:not(.fresh) b { font-weight: 500 }
+.papers .fresh > .icon { color: var(--feature) }
+
+.sheet { display: grid; grid-template-columns: minmax(0, 672px); grid-auto-rows: max-content; place-content: start center; background: var(--panel); border-radius: 16px 0 0; padding: 36px clamp(18px, 4vw, 56px) 60px }
+.sheet > * { grid-column: 1 }
+.sheet .title { font-size: 32px; line-height: 1.15; font-weight: 650; letter-spacing: -.02em }
+.by { margin-top: 8px; color: var(--ink-2) }
+.back { display: none; min-height: 24px; align-items: center; gap: 5px; margin-bottom: 16px; color: var(--accent) }
+.parts { display: flex; gap: 6px; margin-top: 14px }
+.body { display: contents }
+.index { margin-top: 16px; font-size: 13px }
+.index button { display: block; padding: 4px 10px; color: var(--ink-2) }
+.index .low { padding-left: 22px }
+.index button:hover { color: var(--accent) }
+.asked { margin-top: 34px; padding: 18px 20px 20px; border-radius: 14px; background: var(--amendment-wash) }
+.asked.answered { background: var(--fill) }
+.asked h2 { font-weight: 650 }
+.asked p { margin: 6px 0 10px }
+.asked .pill { background: var(--panel) }
+
+.md { margin-top: 24px; min-width: 0; font-size: 15.5px; line-height: 1.6 }
+.md > :first-child { margin-top: 0 }
+.md p, .md ul, .md ol, .md blockquote, .wide, .md pre { margin: 0 0 .95em }
+.md :is(h1, h2, h3, h4, h5, h6) { margin: 1.5em 0 .4em; scroll-margin-top: 20px; line-height: 1.25; font-weight: 650 }
+.md :is(h1, h2) { font-size: 21px }
+.md h3 { font-size: 17px }
+.md ul { list-style: disc; padding-left: 1.4em }
+.md ol { list-style: decimal; padding-left: 1.7em }
+.md li { margin: .28em 0 }
+.md li p { margin-bottom: .3em }
+.md li > :is(ul, ol), .md blockquote > :last-child { margin-bottom: 0 }
+.md .task { display: grid; grid: auto / 17px minmax(0, 1fr); gap: 9px; margin-left: -1.4em }
+.box { width: 17px; height: 17px; margin-top: .22em; border-radius: 5px; border: 1.5px solid var(--track) }
+.md code { font-size: .84em }
+.md table code { font-size: .9em }
+.md pre, .md blockquote { padding: 14px 16px; border-radius: 12px; background: var(--fill); font-size: 14.5px }
+.md .lang { margin-bottom: 4px; font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere }
+.md pre { max-height: 520px; line-height: 1.45 }
+.md pre code { padding: 0; background: none; overflow-wrap: normal }
+.huge { font-kerning: none; font-variant-ligatures: none }
+.md hr { margin: 2em 0; border: 0; border-top: var(--edge) }
+.md table { border-collapse: collapse; font-size: 13.5px; line-height: 1.5; overflow-wrap: normal }
+.md :is(th, td) { min-width: 84px; padding: 8px 16px 8px 0; border-bottom: var(--edge); text-align: left; vertical-align: top }
+.wide { display: flex }
+.wide > i { flex: 0 0 1px }
+.md th { font-weight: 600; color: var(--ink-2) }
+
+.said, .typed, .stand pre, .whole-text pre { white-space: pre-wrap; overflow-wrap: anywhere }
+.said { padding: 12px 14px; border-radius: 10px; background: var(--fill); font-size: 12.5px; line-height: 1.55; max-height: 420px; overflow: auto }
+.said code { padding: 0; background: none; font-size: inherit }
+.asked .said { background: var(--panel) }
+
+.features { grid-column: 1 / -1 }
+.features ul, .unplaced ul { display: grid; grid: auto / repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.features ul { gap: 2px 28px }
+.features li { gap: 8px; padding: 5px 0 }
+.features button { color: var(--ink); font-weight: 500 }
+.features button, .waiting button, .working button, .by button { text-decoration: underline var(--track); text-underline-offset: 3px }
+.link, .md a { color: var(--accent); text-decoration: underline }
+.features button:hover, .waiting button:hover, .by button:hover { color: var(--accent) }
+
+@media (min-width: 1180px) {
+  .sheet:has(.index) { grid-template-columns: minmax(0, 640px) 190px; column-gap: 36px }
+  .index { grid-column: 2; grid-row: 1 / span 9; position: sticky; top: 0; align-self: start; margin-top: 0; max-height: calc(100dvh - 150px) }
+}
+@media (max-width: 899px) {
+  #tray, .sheet { border-radius: 0 }
+  .desk { grid-template-columns: minmax(0, 1fr) }
+  .desk.reading .papers, .desk:not(.reading) .sheet { display: none }
+  .back { display: flex }
+  .sheet { padding-top: 20px }
+  .sheet .title { font-size: 25px }
+}
+@media (max-width: 860px) {
+  .tray span { display: none }
+}

@@ -1,0 +1,81 @@
+{
+  "format_version": 1,
+  "id": "small-team-app",
+  "kind": "real",
+  "status": "DRAFT - incomplete. Four of six exercises carried out. Not reviewed. Does not count.",
+  "context": "small-team",
+  "date_range": {
+    "from": "2026-12-08",
+    "to": "2026-12-21"
+  },
+  "framework_version": "0.9.0",
+  "work_summary": "A web application built from scratch with the framework: Rust back end, TypeScript front end, 19 features from spec to done, 789 requirements, 192 commits.",
+  "baseline": "Told by the human participant: before each implementation an agent had to be given the context of the project by hand, with a proposed high-level architecture and the technologies wanted. The agent then adapted the template, and it took several rounds to get it right because remains of the template were usually left behind. People without that way of working could not do it. No figures were kept: the baseline has no figure, so the report cannot say how much time or work the framework saved.",
+  "participants": [
+    {
+      "role": "maintainer",
+      "kind": "human",
+      "cli": "claude-code",
+      "consent": true
+    },
+    {
+      "role": "architect-qa and implementers",
+      "kind": "agent",
+      "cli": "claude-code"
+    }
+  ],
+  "exercises": {
+    "installation": {
+      "done": true,
+      "notes": "Fresh export of 0.9.0: the inventory was recorded at install, not adopted.",
+      "evidence_ref": ".harness/installed.json of the project"
+    },
+    "approved_change": {
+      "done": true,
+      "framework_version": "0.9.0",
+      "notes": "19 features went from spec to done. The last one had an approved amendment, two independent reviews and a full verification that passed. All of them were on 0.9.0. Still to do: one new change, approved and reviewed, on the version that will be published. None of these 19 can take its place.",
+      "evidence_ref": "the project's feature list and its last closed feature"
+    },
+    "code_review": {
+      "done": true,
+      "notes": "Each delivery had a review by an agent that did not build it. The last feature: round 1 found 1 major and 6 minor, round 2 approved with 6 minor; all fixed before closing.",
+      "evidence_ref": "the implementation log of the project's last feature"
+    },
+    "handoff": {
+      "done": false,
+      "notes": "No recorded handoff: progress/handoff.md is still empty. A file of the project that is called a hand-off is the closing report of a design review, not a handoff of work."
+    },
+    "upgrade": {
+      "done": true,
+      "framework_version": "0.9.0",
+      "notes": "22 updates applied and completed between 2026-12-09 and 2026-12-21, all from 0.9.0 to 0.9.0, and 5 acceptances of files in conflict. Files the project had changed were reported as conflicts and kept: between 3 and 30 in each update. Still to do: the update to the version that will be published.",
+      "evidence_ref": ".harness/backups of the project"
+    },
+    "recovery": {
+      "done": false,
+      "notes": "No update-restore in the records of this project. Still to do, on the version that will be published."
+    }
+  },
+  "metrics": {
+    "onboarding_minutes": null,
+    "approval_wait_minutes": null,
+    "rework_count": 29,
+    "post_close_defects": 14,
+    "false_blocks": null
+  },
+  "how_counted": {
+    "rework_count": "Counted on 2026-12-28 from the implementation logs, the progress log and the commits. A round is one set of corrections that a review caused before its feature first closed, whether the review refused the work or approved it with findings. 10 features had 1 round, 8 had 2 and 1 had 3; none had 0. Later amendments are not counted.",
+    "post_close_defects": "Counted on 2026-12-28 from the backlog, the progress log and the commits. A defect is a wrong behaviour of a closed feature that was confirmed and corrected after it first closed. 6 were in services and 8 in the web application; 5 of the 14 also needed an amendment of the approved text. Not counted: new capabilities, memory use, tests and tools, findings that the closing review had confirmed and left for later, and 1 behaviour that was confirmed and that the owner chose to keep. Another rule would give another number.",
+    "not_recorded": "onboarding_minutes, approval_wait_minutes and false_blocks were not recorded while the work was done, and the project has no activity log. They stay empty: they are to be measured in the last sitting, and the report has to say that they describe that sitting only."
+  },
+  "unresolved_issues": [
+    {
+      "summary": "Installing does not ask what will be built or with which technologies, and it reports COMPLETE with a passing check while DESIGN.md, README.md, LICENSE, SECURITY.md and the feature list still describe the framework. Reproduced on a fresh export of 0.9.0 on 2026-12-21.",
+      "severity": "major",
+      "disposition": "Open. To be specified as its own feature after the framework modules."
+    }
+  ],
+  "human_review": {
+    "reviewed": false
+  }
+}

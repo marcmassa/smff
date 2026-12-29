@@ -226,10 +226,11 @@ move operational detail into linked documents and preserve mandatory gates.
 
 ## M6 — Pilot and release evidence
 
-Two real contexts are required, without assuming participant identities:
-small team (at least one human plus an agent), and team (at least two humans
-using at least two supported CLIs). One participant may join both contexts but
-the reports must describe distinct work and observations.
+One real context is required, without assuming participant identities: small
+team (at least one human plus an agent). A team pilot (at least two humans using
+at least two supported CLIs) is accepted and not required: until one exists, the
+release says that the module `team` was not tried by several people. Two agent
+CLIs directed by one person are not a team pilot. Reports describe distinct work.
 
 Each pilot records date range, participant consent/roles, framework version,
 initial baseline, installation, approved change, code review, handoff, upgrade,
@@ -244,6 +245,11 @@ of missing evidence. A release blocker is data loss, incorrect mandatory gating,
 authentication bypass claim, failed supported-matrix test, or broken documented
 installation/update/recovery. Maintainer records severity and disposition of
 other defects. No unresolved blocker is waived by renaming it.
+
+Mandatory CI is the mandatory suite on the four combinations of R6, for the
+candidate revision. It may run on hosted CI or on computers of the maintainer;
+`ci.json` names where, with the system and its architecture. No hosted service
+is needed to use SMFF.
 
 Before 1.0 the maintainer reviews candidate artifacts, CI evidence, migration
 notes, capability matrix, pilot reports, and remaining limitations. Tagging,
@@ -267,7 +273,8 @@ agent completion guarantee. No simultaneous implementation of unrelated features
 
 Introduce optional formats and validators first; migrate fixtures before real
 projects. Opt a pilot into strict repository mode only after trusted CI setup is
-reviewed. Cut release-candidate artifacts before recruiting stable-release pilots.
+reviewed. The small-team pilot began on 0.9.0 and ends on the release candidate: its last
+update, its recovery and one approved change are done with it.
 
 | Failure | Behavior |
 |---|---|

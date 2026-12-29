@@ -12,7 +12,8 @@
 # The current skills are replaced only after the download has been validated.
 set -euo pipefail
 
-ROOT_DIR="$(cd "$(dirname "$0")/../.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "$0")/../.." && printf '%s/' "$PWD")"
+ROOT_DIR=${ROOT_DIR%/}
 SKILLS_DIR="$ROOT_DIR/.agents/skills"
 MANIFEST="$ROOT_DIR/.agents/agentic.json"
 
@@ -20,7 +21,7 @@ fail() { echo "Error: $1" >&2; exit 1; }
 
 setting() {
     [ -f "$MANIFEST" ] || return 0
-    python3 - "$MANIFEST" "$1" <<'PY' || fail ".agents/agentic.json could not be read"
+    python3 -I - "$MANIFEST" "$1" <<'PY' || fail ".agents/agentic.json could not be read"
 import json, sys
 skills = json.load(open(sys.argv[1], encoding='utf-8')).get('skills')
 registry = skills.get('registry') if isinstance(skills, dict) else None

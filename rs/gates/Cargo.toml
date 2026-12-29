@@ -1,0 +1,14 @@
+[package]
+name = "gates"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+checks = { path = "../checks" }
+flow = { path = "../flow" }
+render = { path = "../render" }
+
+[lints]
+workspace = true

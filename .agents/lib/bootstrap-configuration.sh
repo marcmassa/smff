@@ -30,7 +30,7 @@ add_agent_run() {
 
     if [ "$mode" = "all-matched" ]; then
         local matched
-        matched=$(python3 "$RENDERER" --profile --root "$ROOT_DIR" 2>&1 | python3 -c "
+        matched=$(python3 "$RENDERER" --profile --root "$ROOT_DIR" 2>&1 | python3 -I -c "
 import json, sys
 data = sys.stdin.read()
 start = data.find('{')
@@ -53,18 +53,10 @@ print('\n'.join(e['name'] for e in r['examples_matching']))
         fi
         case "$confirm" in
             y|Y|yes|YES)
-                local any_added=0
-                while IFS= read -r n; do
-                    [ -z "$n" ] && continue
-                    echo ""
-                    python3 "$RENDERER" --add-agent "$n" --root "$ROOT_DIR"
-                    any_added=1
-                done <<< "$matched"
-                if [ "$any_added" -eq 1 ]; then
-                    echo ""
-                    echo "Re-rendering adapters for all CLIs..."
-                    ROOT_DIR="$ROOT_DIR" "$ROOT_DIR/.agents/bootstrap.sh" --all --yes >/dev/null
-                fi
+                python3 "$RENDERER" --add-agent "$(printf '%s\n' "$matched" | paste -sd, -)" --root "$ROOT_DIR" || return 1
+                echo ""
+                echo "Re-rendering adapters for all CLIs..."
+                ROOT_DIR="$ROOT_DIR" "$ROOT_DIR/.agents/bootstrap.sh" --all --yes >/dev/null
                 ;;
             *)
                 echo "Aborted. No changes made."
@@ -91,7 +83,7 @@ print('\n'.join(e['name'] for e in r['examples_matching']))
     fi
     case "$confirm" in
         y|Y|yes|YES)
-            python3 "$RENDERER" --add-agent "$name" --root "$ROOT_DIR"
+            python3 "$RENDERER" --add-agent "$name" --root "$ROOT_DIR" || return 1
             echo ""
             echo "Re-rendering adapters for all CLIs..."
             ROOT_DIR="$ROOT_DIR" "$ROOT_DIR/.agents/bootstrap.sh" --all --yes >/dev/null
@@ -121,15 +113,15 @@ detect() {
 }
 
 detect_clis() {
-    ROOT_DIR="$ROOT_DIR" python3 - <<'PYEOF'
-import json, os
+    ROOT_DIR="$ROOT_DIR" python3 -I - $(codex_hooks) <<'PYEOF'
+import json, os, sys
 root = os.environ.get("ROOT_DIR", os.getcwd())
 owned = {
     "opencode": ["opencode.json"],
     "gemini-cli": ["GEMINI.md", ".gemini"],
     "claude-code": ["CLAUDE.md", ".claude"],
     "cursor": [".cursor/rules/harness-sdd.mdc", ".cursor/commands", ".cursor/hooks.json"],
-    "codex": [".codex/prompts"],
+    "codex": [".codex/prompts"] + sys.argv[1:],
     "antigravity": [".agents/hooks.json"],
 }
 out = {}
@@ -145,16 +137,16 @@ PYEOF
 }
 
 get_target_clis() {
-    python3 -c "
-import json
-m = json.load(open('$ROOT_DIR/.agents/agentic.json'))
+    python3 -I -c "
+import json, sys
+m = json.load(open(sys.argv[1]))
 tc = m.get('target_clis')
 print('\n'.join(tc) if isinstance(tc, list) else '')
-" 2>/dev/null
+" "$ROOT_DIR/.agents/agentic.json" 2>/dev/null
 }
 
 set_target_clis() {
-    python3 - "$ROOT_DIR" "$@" <<'PYEOF'
+    python3 -I - "$ROOT_DIR" "$@" <<'PYEOF'
 import json, sys
 root, names = sys.argv[1], [a for a in sys.argv[2:] if a]
 path = root + "/.agents/agentic.json"
@@ -192,37 +184,11 @@ clean_adapters() {
         fi
     fi
 
-    local removed=0
-    local paths p
-    paths=$(python3 - "$ROOT_DIR" "${keep[@]:-}" <<'PYEOF'
-import json, os, glob, sys
-root = sys.argv[1]
-keep = set(a for a in sys.argv[2:] if a)
-owned = {
-    "opencode": ["opencode.json"],
-    "gemini-cli": ["GEMINI.md", ".gemini"],
-    "claude-code": ["CLAUDE.md", ".claude"],
-    "cursor": [".cursor/rules/harness-sdd.mdc", ".cursor/hooks.json"]
-              + [os.path.relpath(p, root) for p in glob.glob(os.path.join(root, ".cursor", "commands", "harness-*.md"))],
-    "codex": [os.path.relpath(p, root) for p in glob.glob(os.path.join(root, ".codex", "prompts", "harness-*.md"))],
-    "antigravity": [".agents/hooks.json"],
-}
-for cli in owned:
-    if cli in keep:
-        continue
-    for p in owned[cli]:
-        print(p)
-PYEOF
-)
-    while IFS= read -r p; do
-        [ -z "$p" ] && continue
-        if [ -e "$ROOT_DIR/$p" ]; then
-            rm -rf "$ROOT_DIR/$p"
-            echo "removed: $p"
-            removed=$((removed + 1))
-        fi
-    done <<< "$paths"
-    [ "$removed" -eq 0 ] && echo "nothing to clean"
-    return 0
+    if [ ! -f "$RENDERER" ]; then
+        echo "ERROR: Renderer not found at $RENDERER" >&2
+        return 1
+    fi
+    # What a CLI owns is in its record and in its renderer: no list here (render_record.py).
+    python3 "$RENDERER" --root "$ROOT_DIR" --clean ${keep[@]+"${keep[@]}"}
 }
 

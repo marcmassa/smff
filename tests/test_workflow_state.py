@@ -1,10 +1,12 @@
 """R9, R11-R14: state machine, digest-bound approval, and record binding."""
 import json
 import os
+import sys
 
-from workflow_support import WorkflowTest, ops, team_policy
+from workflow_support import ROOT, WorkflowTest, ops, team_policy
 import approval
 import workflow
+import workflow_io
 import workflow_store
 
 
@@ -271,11 +273,11 @@ class RecordBindingTests(WorkflowTest):
             record = self.record()
             del record[field]
             with self.assertRaises(ValueError, msg=field):
-                workflow.validate_record(record)
+                workflow_io.validate_record(record)
         record = self.record()
         record['branch'] = None
         record['worktree'] = None
-        self.assert_rejected('branch or worktree', workflow.validate_record, record)
+        self.assert_rejected('branch or worktree', workflow_io.validate_record, record)
 
     def test_fabricated_record_revision_rejected(self):
         self.ready()
@@ -356,6 +358,22 @@ class StoreTests(WorkflowTest):
         self.assertEqual(path.stat().st_mode & 0o777, 0o640)
         self.assertEqual(json.loads(path.read_text()), {'a': 1})
         self.assertEqual([item.name for item in path.parent.iterdir() if item.name.startswith('.state')], [])
+
+
+class LongListTests(WorkflowTest):
+    def test_a_list_of_sixty_features_is_approved_started_and_committed(self):
+        listed = self.read_json('feature_list.json')
+        listed['features'] += [dict(self.feature('OLD-{}'.format(n), 'old-{}'.format(n), 'cancelled'), description='é' * 500) for n in range(60)]
+        self.write_json('feature_list.json', listed)
+        self.commit('a long list')
+        self.ready()
+        blob = (self.root / 'feature_list.json').read_bytes()
+        self.assertGreater(len(blob), 60000)
+        self.assertEqual(json.loads(blob)['features'][0]['status'], 'in_progress')
+        sys.path.insert(0, str(ROOT / '.githooks'))
+        self.addCleanup(sys.path.remove, str(ROOT / '.githooks'))
+        import token_limit
+        self.assertTrue(token_limit.feature_records(b'feature_list.json', blob), 'what SMFF writes can be committed')
 
 
 if __name__ == '__main__':

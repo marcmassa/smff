@@ -1,11 +1,10 @@
 #!/usr/bin/env python3
-"""Opt-in flow telemetry to PostHog; standard library only. See docs/telemetry.md.
+"""Opt-in flow telemetry to PostHog, told by events.py; standard library only. See docs/telemetry.md.
 
 Off unless `telemetry.posthog` is in .agents/agentic.json AND the token env var is set AND
 HARNESS_TELEMETRY is not `off`. Sending is fire-and-forget: it never blocks, never fails a
 command, and only sends properties that pass a guard (no paths, no free text, no code).
 """
-import argparse
 from datetime import datetime, timezone
 import json
 import os
@@ -13,11 +12,9 @@ from pathlib import Path
 import re
 import subprocess
 import sys
-import urllib.request
 
 KEY = re.compile(r'^[a-z][a-z0-9_]{0,40}$')
 TEXT = re.compile(r'^[A-Za-z0-9_.:+ -]*$')
-NAME = re.compile(r'^[a-z][a-z ]{1,40}$')
 DEFAULT_HOST = 'https://us.i.posthog.com'
 TIMEOUT = 3
 
@@ -94,16 +91,19 @@ def payload(root, event, properties):
 
 def _post(url, body):
     try:
+        import urllib.request  # only here: it is slow to load, and most events send nothing
         request = urllib.request.Request(url, json.dumps(body).encode(), {'Content-Type': 'application/json'})
         urllib.request.urlopen(request, timeout=TIMEOUT).read()
     except Exception:  # noqa: BLE001 - telemetry never fails anything
         pass
 
 
-def emit(root, event, properties=None):
-    """Send one event without waiting for it. Never raises."""
+def receive(root, event, properties, log):
+    """Send one event of events.py without waiting for it: only its `properties`, never `log`. Never raises."""
+    if properties is None:
+        return
     try:
-        url, body = payload(root, event, properties)
+        url, body = payload(root, 'harness ' + event, properties)
         if url is None:
             return
         if os.environ.get('HARNESS_TELEMETRY_SYNC') == '1':
@@ -117,66 +117,16 @@ def emit(root, event, properties=None):
         pass
 
 
-def _typed(text):
-    if text in ('true', 'false'):
-        return text == 'true'
-    for kind in (int, float):
-        try:
-            return kind(text)
-        except ValueError:
-            pass
-    return text
-
-
 def main(argv=None):
-    argv = sys.argv[1:] if argv is None else argv
-    if argv == ['--send']:
-        try:
-            data = json.loads(sys.stdin.read())
-            _post(data['url'], data['body'])
-        except Exception:  # noqa: BLE001
-            pass
-        return 0
-    parser = argparse.ArgumentParser(description=__doc__)
-    parser.add_argument('action', choices=('emit',))
-    parser.add_argument('name')
-    parser.add_argument('--root', default='.')
-    parser.add_argument('--feature-id')
-    parser.add_argument('--count-log', help='a check.sh log: adds passed and failed counts')
-    parser.add_argument('--check-exit', type=int)
-    parser.add_argument('--check-secs', type=int)
-    parser.add_argument('--prop', action='append', default=[])
-    args = parser.parse_args(argv)
-    if not NAME.fullmatch(args.name):
-        print('[FAIL] telemetry: event name must match ^[a-z][a-z ]{1,40}$', file=sys.stderr)
+    """`--send`: post the request on standard input, in the process that `receive` leaves behind."""
+    if (sys.argv[1:] if argv is None else argv) != ['--send']:
+        print('Usage: telemetry.py --send, with a request on standard input; to tell an event: emit.py', file=sys.stderr)
         return 2
-    properties = {}
-    if args.feature_id:
-        properties['feature_id'] = args.feature_id
-    for item in args.prop:
-        key, sep, value = item.partition('=')
-        if sep:
-            properties[key] = _typed(value)
-    if args.count_log:
-        try:
-            passed = failed = total = 0
-            with Path(args.count_log).open(errors='replace') as log:
-                for line in log:
-                    total += 1
-                    passed += '[PASS]' in line
-                    failed += '[FAIL]' in line or '[ERROR]' in line
-            if total:
-                properties.update(passed=passed, failed=failed)
-        except OSError:
-            pass
-    if args.check_exit is not None:
-        properties.update(result='pass' if args.check_exit == 0 else 'fail', exit_code=args.check_exit,
-                          fresh=properties.get('fresh') is True)
-        if properties.get('mode') in ('py', 'ts', 'go', 'spec'):
-            properties['mode'] += '_only'
-    if args.check_secs is not None:
-        properties['duration_s'] = args.check_secs
-    emit(args.root, 'harness ' + args.name, properties)
+    try:
+        data = json.loads(sys.stdin.read())
+        _post(data['url'], data['body'])
+    except Exception:  # noqa: BLE001
+        pass
     return 0
 
 

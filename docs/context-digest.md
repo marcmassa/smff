@@ -41,8 +41,8 @@ counts, and the text of superseded next-phase notes. Markers are English and Spa
 (`MARKERS` in `.agents/lib/digest.py`); a project adds its own per group in
 `context_digest.markers`. A marker inside a code span does not count.
 
-Budget: 30% of the source or 12,000 bytes, whichever is larger; logs under 40,000 bytes get no
-digest (`min_source_bytes`: reading them whole costs little more than a digest plus a section).
+Budget: 30% of the source or 12,000 bytes, whichever is larger. Logs under 40,000 bytes get no digest unless you
+ask for one with `--file` (`min_source_bytes`: reading them whole costs little more than a digest plus a section).
 The extractor tries item caps from 520 down to 160 characters of prose and keeps the first
 digest that fits. It never drops a keep-line or a value to fit: if the smallest cap is still
 over, the digest says "Over budget" in its header and the refresh reports it. Logs dense in code
@@ -50,10 +50,10 @@ spans run over, because their values are kept.
 
 ## Configuration
 
-`context_digest` in `.agents/agentic.json`, checked against
-`.agents/schemas/context-digest.json`. Absent, or `"enabled": false` as the template ships it:
-digests are off. A project opts in with `"enabled": true` and `progress/digest/` in its
-`.gitignore`.
+`context_digest` in `.agents/agentic.json`, described in `.agents/schemas/context-digest.json`. Absent, or
+`"enabled": false` as the template ships it: nothing makes digests by itself, and only `digest --file PATH`
+writes one. A project opts in with `"enabled": true`, which is also what an object without `enabled` means, and
+`progress/digest/` in its `.gitignore`.
 
 ```json
 "context_digest": {
@@ -84,8 +84,8 @@ says so.
 Native mapping of the end of a run, by the evidence rule of `docs/compatibility.md`:
 Claude Code runs `on-run-end` on `Stop` and `SubagentStop` (`.claude/settings.json`; verified
 against code.claude.com/docs/en/hooks on 2026-12-14: exit 0 lets the agent stop, nothing is
-written on standard output, so the hook never keeps it working). No other adapter has a
-verified run-end event; there `next-phase` refreshes digests, and a run can end with
+written on standard output, so the hook never keeps it working). No other adapter runs
+`on-run-end` by itself; there `next-phase` refreshes digests, and a run can end with
 `./.agents/bootstrap.sh on-run-end`.
 
 ## Consumers
@@ -100,7 +100,7 @@ line range of the matching section; the whole log only if no section matches.
   reviewer's copy.
 - `phase-brief` also points at a fresh digest. Writers (`phase-brief`'s append rule,
   `trace --write`) always use the log.
-- `brief` shows the active feature's log, its size and whether its digest is fresh.
+- `brief` shows the active feature's log, its size and whether its digest is fresh, once the log is large enough for one.
 - The `reviewer` and `implementer` roles (`SUBAGENT.md`) read the log the same way.
 
 ## One file by hand

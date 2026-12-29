@@ -1,0 +1,92 @@
+{
+  "format_version": 1,
+  "description": "Public format of the activity log: what happens while a project is built, kept on this machine and never sent. `.agents/lib/activity.py` writes it for the framework, and any other program that builds the project can write it too. `.agents/lib/events.py` holds the same table of events.",
+  "files": {
+    "folder": "`smff/` in the git folder that all the worktrees share: `$(git rev-parse --git-common-dir)/smff/`, made with mode 0700. In a project without git, `.harness/` in the project",
+    "activity.jsonl": "every event but `tests finished`; mode 0600",
+    "tests.jsonl": "`tests finished` only: a large suite would push the rest out; mode 0600"
+  },
+  "writing": "One JSON object per line, in UTF-8 and ended by a newline. Open the file to append, take an exclusive `flock` on it if the language has it, and add the line with one write. A file never passes 2,000,000 bytes: before that, the writer keeps the newest half in the same file, under the lock. Without the lock, only append: a line written while another program cuts the file can then be lost, so take it if you can.",
+  "reading": "Take a shared `flock` if the language has it, because a file that reaches its limit is cut in place. Skip and count the lines that are not JSON, and the events and versions that are not known. A field that is not in the table is ignored.",
+  "privacy": "Only identifiers, counts, states, times, names of checks and tests, and the name of the folder of the worktree. Never code, paths, prompts, titles or names of people.",
+  "always": {
+    "v": "1, the version of this format",
+    "at": "moment: when it happened",
+    "event": "a name of `events`",
+    "feature": "word: the identifier of the feature, or null when it is about none or is not known",
+    "agent": "word: the CLI that ran the command (`claude-code`, `codex`, ...), or the name of the program that writes; `unknown` when it cannot be told"
+  },
+  "optional": {
+    "worktree": "name: the folder of the worktree where the command ran, without its path"
+  },
+  "kinds": {
+    "count": "integer >= 0 and < 10^15",
+    "seconds": "number >= 0 and < 10^9",
+    "word": "1 to 100 letters, digits or `_` `.` `:` `+` `-`",
+    "name": "1 to 200 printable characters",
+    "names": "up to 50 names",
+    "times": "up to 10 pairs [name, seconds]",
+    "moment": "a time in UTC, `2026-12-21T17:05:12Z`",
+    "commit": "a full git object id, 40 or 64 hexadecimal digits",
+    "tree": "the same, or null for a working tree with changes that are not committed"
+  },
+  "events": {
+    "spec started": {"when": "`/spec` starts to write the spec of the feature", "fields": {}},
+    "spec checked": {"when": "`spec-check` gives the order to check the spec", "fields": {}},
+    "approval recorded": {"when": "`workflow-approve` records the decision of a person", "fields": {}},
+    "feature transitioned": {
+      "when": "`workflow-transition` changes the status of the feature",
+      "fields": {"from": "word", "to": "word"}
+    },
+    "phase checked": {
+      "when": "`next-phase` hands out the phase (`build`), its checks fail (`checks_failed`), or no phase is left (`done`). `phase` counts from 1",
+      "fields": {"phase": "count", "phases": "count", "result": ["build", "checks_failed", "done"], "failed_checks": "names"}
+    },
+    "work stopped": {
+      "when": "a program that builds without a person stops, and why. The framework does not write it",
+      "fields": {"reason": ["person", "budget", "dependency", "capacity", "conflict", "failed", "other"]}
+    },
+    "review started": {"when": "`review-brief` gives the order to review; one for each round", "fields": {}},
+    "review recorded": {
+      "when": "`/done` knows the findings of a round",
+      "fields": {"round": "count", "result": ["approve", "changes"], "majors": "count", "minors": "count"}
+    },
+    "session started": {"when": "a session of an agent CLI starts, or is resumed: a second start of one that has not ended opens nothing. The framework writes the first 12 characters of the SHA-256 of each identifier the CLI gives", "fields": {"session": "word"}},
+    "session finished": {"when": "that session ends", "fields": {"session": "word"}},
+    "turn started": {"when": "a person gives work to a session: it works until that turn ends. Nothing of what was asked is written", "fields": {"session": "word"}},
+    "turn finished": {"when": "the session has answered, failed or was interrupted. It can end twice: the last end counts", "fields": {"session": "word"}},
+    "agent started": {
+      "when": "a session starts a sub-agent, or gives it more work. `session` is the one it belongs to, `id` its identifier and `type` its role",
+      "fields": {"session": "word", "id": "word", "type": "word"}
+    },
+    "agent finished": {"when": "that sub-agent ends. One that was kept at work, or got another message, can end again: the last end counts", "fields": {"session": "word", "id": "word", "type": "word"}},
+    "checks finished": {
+      "when": "`check.sh` ends in a working tree. `passed` and `failed` count checks, when they are known",
+      "fields": {"result": ["pass", "fail"], "seconds": "seconds", "passed": "count", "failed": "count"}
+    },
+    "tests finished": {
+      "when": "`check.sh` ends, one for each name of a suite in the reports that the run wrote. `tests` counts them all, also the skipped ones; `failed` counts each test once, by its last try. `slowest` has the tests that took longest and `failures` the names of those that failed",
+      "fields": {"suite": "name", "tree": "tree", "tests": "count", "failed": "count", "skipped": "count", "seconds": "seconds", "slowest": "times", "failures": "names"}
+    },
+    "faults finished": {
+      "when": "a tool has broken the code on purpose to see which faults the tests catch. The framework does not write it",
+      "fields": {"tree": "tree", "caught": "count", "missed": "count"}
+    },
+    "verification started": {
+      "when": "`verify` starts the full verification of a commit. `run` joins it to its end; `pid` is the process and `since` its start, which tell whether it still runs (allow a second of difference)",
+      "fields": {"run": "word", "commit": "commit", "pid": "count", "since": "moment"}
+    },
+    "verification finished": {
+      "when": "that verification ends; `unknown` when it was interrupted or could not run",
+      "fields": {"run": "word", "commit": "commit", "result": ["pass", "fail", "unknown"], "seconds": "seconds"}
+    },
+    "merge finished": {
+      "when": "`integrate` moves the main line (`merged`) or leaves it where it was (`refused`). `commit` is the merge, or the last commit of the branch when they do not merge cleanly",
+      "fields": {"commit": "commit", "result": ["merged", "refused"]}
+    },
+    "action finished": {
+      "when": "a command that a person confirmed on the panel ends. `action` is its name in the panel; nothing that the person wrote is here",
+      "fields": {"action": "word", "result": ["pass", "fail"], "seconds": "seconds"}
+    }
+  }
+}

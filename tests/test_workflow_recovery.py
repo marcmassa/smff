@@ -3,6 +3,8 @@ import json
 from unittest import mock
 
 from workflow_support import ROOT, WorkflowTest, ops
+import workflow
+import workflow_ops
 import workflow_store
 
 
@@ -45,7 +47,7 @@ class JournalTests(WorkflowTest):
         result = ops.rollback_mutation(self.root, 'maintainer', 'incident-note')
         self.assertEqual(result['attempted_target'], 'in_progress')
         self.assertEqual(self.snapshot(), before)
-        self.assertFalse(workflow_store.journal_path(self.root).exists())
+        self.assertFalse((self.root / workflow_store.JOURNAL).exists())
         self.assertEqual(ops.mutate_transition(self.root, 'FEAT-A', 'in_progress')['status'], 'in_progress')
 
     def test_rollback_requires_human_authority(self):
@@ -67,7 +69,7 @@ class JournalTests(WorkflowTest):
     def test_forged_journal_cannot_write_outside_workflow_state(self):
         self.prepared()
         target = self.write('notes.txt', 'original')
-        workflow_store.journal_path(self.root).write_text(json.dumps({
+        (self.root / workflow_store.JOURNAL).write_text(json.dumps({
             'format_version': 1, 'feature_id': 'FEAT-A', 'files': [{'path': '../notes.txt', 'before': 'x', 'after': 'y'},
                                            {'path': 'notes.txt', 'before': 'x', 'after': 'original'}]}))
         self.assert_rejected('outside workflow state', ops.rollback_mutation, self.root, 'maintainer', 'ref')
@@ -86,7 +88,7 @@ class JournalTests(WorkflowTest):
         with mock.patch.object(workflow_store.safe_fs, 'write_text', failing), self.assertRaises(OSError):
             ops.mutate_transition(self.root, 'FEAT-A', 'in_progress')
         self.assertEqual(self.snapshot(), before)
-        self.assertFalse(workflow_store.journal_path(self.root).exists())
+        self.assertFalse((self.root / workflow_store.JOURNAL).exists())
 
     def test_rollback_without_journal_reports_nothing_to_do(self):
         self.prepared()
@@ -169,7 +171,7 @@ class HookTests(WorkflowTest):
         self.install_hook('on_spec_approved', 0)
         self.init_record()
         self.approve()
-        with mock.patch.object(ops, '_run_hooks', side_effect=SimulatedCrash()), self.assertRaises(SimulatedCrash):
+        with mock.patch.object(workflow_ops, '_run_hooks', side_effect=SimulatedCrash()), self.assertRaises(SimulatedCrash):
             ops.mutate_transition(self.root, 'FEAT-A', 'in_progress')
         self.assertEqual(self.record()['pending_hook']['state'], 'started')
         self.assert_rejected('explicit recovery', ops.check_repository, self.root)
@@ -192,6 +194,28 @@ class HookTests(WorkflowTest):
         self.approve()
         self.assertTrue(ops.mutate_transition(self.root, 'FEAT-A', 'in_progress')['hook_failed'])
         self.assertIn('pending_hook', self.record())
+
+
+class StrayRecordTests(WorkflowTest):
+    """A work record in a project without a policy."""
+
+    def build(self):
+        super().build()
+        self.write_json('.agents/agentic.json', {})
+
+    def test_stray_work_record_fails_check(self):
+        self.write_json('progress/work/feat-a.json', {'format_version': 1})
+        self.assert_rejected('require team_policy', ops.check_repository, self.root)
+
+    def test_validator_rejects_record_without_policy(self):
+        feature = {'id': 'FEAT-A', 'name': 'feat-a', 'status': 'spec_ready', 'sdd': True}
+        self.assert_rejected('require an active', workflow.validate_transition, feature, 'in_progress',
+                             {'format_version': 1}, [], None, {'root': self.root})
+
+    def test_any_record_stops_a_transition_without_a_policy(self):
+        for text in ('null', '[]', '{"any": 1}'):
+            self.write('progress/work/feat-a.json', text)
+            self.assert_rejected('work record', ops.mutate_transition, self.root, 'FEAT-A', 'blocked', {'reason': 'x'})
 
 
 if __name__ == '__main__':

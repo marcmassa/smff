@@ -7,19 +7,22 @@ base checkout, never from the candidate.
 """
 import json
 
-from approval import spec_digest, task_structure_digest, verify_approval
-from evidence import requirement_ids, validate_checks, validate_evidence, validate_tasks
-import git_state
+from approval import spec_digest, task_structure_digest
+from approval_managed import verify_approval
+from evidence import requirement_ids, validate_checks, validate_evidence
+import git_candidate
 from provider_review import full_sha
 from spec_paths import accepted_spec_dirs, gate_spec_dir, spec_dir_forms
-from workflow import ARTIFACTS, feature_identity, validate_feature_list, validate_record
+from spec_text import validate_tasks
+from workflow import ARTIFACTS, feature_identity, validate_feature_list
+from workflow_io import validate_record
 
 GATED = ('in_progress', 'done')
 NO_RECORD = ('pending', 'spec_ready', 'blocked')
 
 
 def json_blob(root, revision, relative):
-    content = git_state.optional_blob_at(root, revision, relative, 'workflow state')
+    content = git_candidate.optional_blob_at(root, revision, relative, 'workflow state')
     if content is None:
         return None
     try:
@@ -29,7 +32,7 @@ def json_blob(root, revision, relative):
 
 
 def _exists_at(root, revision):
-    return lambda relative: git_state.tree_entry(root, revision, relative) is not None
+    return lambda relative: git_candidate.tree_entry(root, revision, relative) is not None
 
 
 def spec_at(root, revision, feature):
@@ -38,7 +41,7 @@ def spec_at(root, revision, feature):
     The spec is specs/<ID>-<name> at that revision, or the legacy specs/<name> while the new one is absent.
     """
     spec_dir = gate_spec_dir(root, feature, exists=_exists_at(root, revision))
-    blobs = {artifact: git_state.regular_blob_at(root, revision, '{}/{}'.format(spec_dir, artifact),
+    blobs = {artifact: git_candidate.regular_blob_at(root, revision, '{}/{}'.format(spec_dir, artifact),
                                                  'spec artifact') for artifact in ARTIFACTS}
     return {'spec_digest': spec_digest(blobs['requirements.md'], blobs['design.md']),
             'task_digest': task_structure_digest(blobs['tasks.md']), 'blobs': blobs}
@@ -46,8 +49,8 @@ def spec_at(root, revision, feature):
 
 def features_in_scope(root, base, candidate):
     """Features whose spec, record, or feature_list entry the pull request changes."""
-    merge = git_state.merge_base(root, base, candidate)
-    paths = git_state.changed_paths(root, merge, candidate)
+    merge = git_candidate.merge_base(root, base, candidate)
+    paths = git_candidate.changed_paths(root, merge, candidate)
     after = json_blob(root, candidate, 'feature_list.json')
     if after is None:
         raise ValueError('candidate has no feature_list.json')
@@ -86,9 +89,9 @@ def _record_at(root, candidate, feature):
 def _closure(root, candidate, feature, record, spec, policy):
     """Closing gate at the recorded revision, which must equal the candidate's code."""
     revision = full_sha(record['revision'], feature['id'] + ' closure revision')
-    git_state.require_commit(root, revision, 'closure revision')
-    git_state.require_ancestor(root, revision, candidate, 'closure revision')
-    if not git_state.only_state_paths(git_state.changed_paths(root, revision, candidate)):
+    git_candidate.require_commit(root, revision, 'closure revision')
+    git_candidate.require_ancestor(root, revision, candidate, 'closure revision')
+    if not git_candidate.only_state_paths(git_candidate.changed_paths(root, revision, candidate)):
         raise ValueError('{}: candidate differs from its closure revision outside workflow '
                          'state; record evidence again for the reviewed code'.format(feature['id']))
     validate_tasks(spec['blobs']['tasks.md'].decode('utf-8'))

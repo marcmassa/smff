@@ -1,0 +1,17 @@
+[package]
+name = "log"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
+[target.'cfg(unix)'.dev-dependencies]
+rustix = { version = "1", default-features = false, features = ["process"] }
+
+[lints]
+workspace = true

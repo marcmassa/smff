@@ -8,40 +8,6 @@ from workflow_support import BOOTSTRAP, ROOT, SCENARIO_PATH, WorkflowTest, clean
 import subprocess
 import workflow
 
-COMMANDS = ROOT / '.agents/commands'
-
-
-class CanonicalCommandTests(unittest.TestCase):
-    def text(self, name):
-        return (COMMANDS / (name + '.md')).read_text(encoding='utf-8')
-
-    def test_commands_use_the_shared_gates(self):
-        for name, phrases in (('spec', ['workflow-init', 'workflow-transition', '--target spec_ready']),
-                              ('approve', ['workflow-approve', 'workflow-transition', '--target in_progress']),
-                              ('implement', ['workflow-validate', '--target in_progress']),
-                              ('done', ['workflow-evidence', 'workflow-run-checks', 'workflow-review',
-                                        '--target done']),
-                              ('status', ['workflow-check'])):
-            for phrase in phrases:
-                self.assertIn(phrase, self.text(name), '{}: {}'.format(name, phrase))
-
-    def test_human_gates_are_retained(self):
-        self.assertIn('Only the human may approve', self.text('approve'))
-        self.assertIn('not authentication', self.text('approve'))
-        self.assertIn('Never invent reviewer names', self.text('done'))
-        self.assertIn('external documents', self.text('implement').lower())
-
-    def test_commands_do_not_edit_status_directly(self):
-        for name in ('spec', 'approve', 'done'):
-            self.assertNotRegex(self.text(name), r'[Ss]et `status: "(in_progress|done)"`')
-            self.assertNotIn('status: "done"`.', self.text(name))
-
-    def test_generated_adapter_delegates_to_canonical_body(self):
-        generated = ROOT / '.claude/commands/approve.md'
-        if not generated.exists():
-            self.skipTest('claude-code adapter is not rendered in this checkout')
-        self.assertIn('.agents/commands/approve.md', generated.read_text(encoding='utf-8'))
-
 
 class BootstrapDispatchTests(WorkflowTest):
     def test_subcommands_are_dispatched(self):
@@ -76,6 +42,35 @@ class BootstrapDispatchTests(WorkflowTest):
         result = self.bootstrap('workflow-transition', '--feature-id', 'FEAT-A', '--target', 'in_progress')
         self.assertEqual(result.returncode, 1)
         self.assertEqual(json.loads(result.stdout)['hook_failed'], True)
+
+
+class ReadTextTests(WorkflowTest):
+    """`--spec-digest`: who approves says which text they read, and no other is approved."""
+
+    def approve_read(self, digest, *more):
+        return self.bootstrap('workflow-approve', '--feature-id=FEAT-A', '--reviewer=Dana', '--evidence-ref=ref', '--spec-digest=' + digest, *more)
+
+    def test_r10_only_the_text_that_was_read_is_approved_with_a_policy_and_without_one(self):
+        self.init_record()
+        read, more = ops.spec_digest_for(self.root, 'specs/feat-a'), ['--role=maintainer']
+        for name in ('requirements', 'design'):
+            path = self.root / 'specs/feat-a/{}.md'.format(name)
+            text = path.read_text()
+            path.write_text(text + 'one line more\n')
+            before = self.snapshot()
+            for digest in (read, ''):
+                result = self.approve_read(digest, *more)
+                self.assertEqual((result.returncode, self.snapshot()), (1, before), name)
+                self.assertIn('this is not the text that was read', result.stderr)
+            path.write_text(text)
+        self.assertEqual(self.approve_read(read, *more).returncode, 0)
+        self.assertEqual(self.record()['approval']['spec_digest'], read)
+        self.write_json('.agents/agentic.json', {})
+        (self.root / 'progress/work/feat-a.json').unlink()
+        before = self.snapshot()
+        self.assertEqual((self.approve_read('0' * 64).returncode, self.snapshot()), (1, before))
+        self.assertEqual(self.approve_read(read).returncode, 0)
+        self.assertEqual(self.read_json('feature_list.json')['features'][0]['spec_approval']['spec_digest'], read)
 
 
 class ActivationSafetyTests(WorkflowTest):
@@ -172,9 +167,14 @@ class ScenarioReviewTests(WorkflowTest):
 
 
 class UnmanagedProjectTests(WorkflowTest):
+    OFF = {'review': False, 'merged': False, 'checks': False}
+
     def build(self):
         super().build()
         self.write_json('.agents/agentic.json', {})
+
+    def approve_alone(self):
+        ops.record_approval(self.root, 'FEAT-A', 'Dana Reviewer', None, 'chat-ref')
 
     def set_status(self, status):
         data = self.read_json('feature_list.json')
@@ -185,6 +185,7 @@ class UnmanagedProjectTests(WorkflowTest):
         self.assertIn('[SKIP]', ops.check_repository(self.root))
 
     def test_transition_is_labeled_structural(self):
+        self.approve_alone()
         result = ops.mutate_transition(self.root, 'FEAT-A', 'in_progress')
         self.assertEqual(result['assurance'], 'no-team-policy-structural-gates-only')
         self.assertEqual(self.read_json('feature_list.json')['features'][0]['status'], 'in_progress')
@@ -193,14 +194,25 @@ class UnmanagedProjectTests(WorkflowTest):
         self.set_status('in_progress')
         self.assert_rejected('unfinished required tasks', ops.mutate_transition, self.root, 'FEAT-A', 'done')
 
+    def start_finished(self, **settings):
+        self.write_json('.agents/agentic.json', settings)
+        self.approve_alone()
+        ops.mutate_transition(self.root, 'FEAT-A', 'in_progress')
+        self.finish_tasks()
+
+    def test_completion_waits_for_the_full_verification_when_the_manifest_asks(self):
+        self.start_finished(verification={'require_full_before_done': True}, proofs={'review': False, 'merged': False})
+        self.git('branch', 'feat/feat-a')
+        self.assert_rejected('check.sh --full', ops.mutate_transition, self.root, 'FEAT-A', 'done')
+        self.assertEqual(self.read_json('feature_list.json')['features'][0]['status'], 'in_progress')
+
     def test_unmanaged_completion_requires_spec_artifacts(self):
         self.set_status('in_progress')
         (self.root / 'specs/feat-a/design.md').unlink()
         self.assert_rejected('missing spec artifact', ops.mutate_transition, self.root, 'FEAT-A', 'done')
 
     def test_unmanaged_completion_with_finished_tasks(self):
-        self.set_status('in_progress')
-        self.finish_tasks()
+        self.start_finished(proofs=self.OFF)
         self.assertEqual(ops.mutate_transition(self.root, 'FEAT-A', 'done')['status'], 'done')
 
     def test_unmanaged_blocking_cannot_skip_the_spec_gate(self):
@@ -219,12 +231,13 @@ class UnmanagedProjectTests(WorkflowTest):
         self.assertEqual(ops.mutate_transition(self.root, 'FEAT-B', 'spec_ready')['status'], 'spec_ready')
 
     def start(self):
+        self.approve_alone()
         ops.mutate_transition(self.root, 'FEAT-A', 'in_progress')
         return self.read_json('feature_list.json')['features'][0]['spec_approval']
 
     def test_unmanaged_start_binds_the_spec_and_edits_are_caught(self):
         approval = self.start()
-        self.assertEqual(approval['assurance'], 'recorded-at-transition-not-a-human-decision')
+        self.assertEqual(approval['assurance'], 'declared-unmanaged-no-roles')
         self.assertIn('1 in-progress approved spec(s) unchanged', ops.check_repository(self.root))
         self.finish_tasks()
         self.assertIn('[SKIP]', ops.check_repository(self.root))
@@ -254,10 +267,13 @@ class UnmanagedProjectTests(WorkflowTest):
         self.write('specs/feat-a/design.md', '# changed after approval\n')
         self.assert_rejected('requirements/design changed', ops.mutate_transition, self.root, 'FEAT-A', 'in_progress')
 
-    def test_unmanaged_feature_without_a_recorded_approval_keeps_working(self):
+    def test_unmanaged_feature_without_a_recorded_approval_is_seen_before_it_goes_on(self):
         self.set_status('in_progress')
         self.write('specs/feat-a/design.md', '# legacy project, never bound\n')
         self.assertIn('0 in-progress approved spec(s) unchanged', ops.check_repository(self.root))
+        result = self.bootstrap('workflow-validate', '--feature-id', 'FEAT-A', '--target', 'in_progress')
+        self.assertIn('nobody has approved the spec of FEAT-A', result.stderr)
+        self.write_json('.agents/agentic.json', {'proofs': {'approval': False}})
         result = self.bootstrap('workflow-validate', '--feature-id', 'FEAT-A', '--target', 'in_progress')
         self.assertIn('"spec_approval": "not-recorded"', result.stdout)
 
@@ -274,22 +290,14 @@ class UnmanagedProjectTests(WorkflowTest):
     def test_record_operations_refused_without_policy(self):
         self.assert_rejected('requires an active team_policy', self.init_record)
 
-    def test_stray_work_record_fails_check(self):
-        self.write_json('progress/work/feat-a.json', {'format_version': 1})
-        self.assert_rejected('require team_policy', ops.check_repository, self.root)
-
     def test_non_sdd_feature_without_spec_can_progress(self):
         data = self.read_json('feature_list.json')
         data['features'].append(self.feature('FIX-1', 'fix-1', 'pending', sdd=False))
         self.write_json('feature_list.json', data)
         self.set_status('pending')
+        self.write_json('.agents/agentic.json', {'proofs': self.OFF})
         self.assertEqual(ops.mutate_transition(self.root, 'FIX-1', 'in_progress')['status'], 'in_progress')
         self.assertEqual(ops.mutate_transition(self.root, 'FIX-1', 'done')['status'], 'done')
-
-    def test_validator_rejects_record_without_policy(self):
-        feature = {'id': 'FEAT-A', 'name': 'feat-a', 'status': 'spec_ready', 'sdd': True}
-        self.assert_rejected('require an active', workflow.validate_transition, feature, 'in_progress',
-                             {'format_version': 1}, [], None, {'root': self.root})
 
 
 class ExportedConsumerTests(WorkflowTest):

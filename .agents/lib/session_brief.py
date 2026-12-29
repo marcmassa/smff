@@ -13,6 +13,9 @@ from pathlib import Path
 import re
 import sys
 
+import optional
+import pending
+import proofs
 from spec_paths import SPEC_BASES, find_spec_dir, spec_dir_relative  # noqa: F401 - SPEC_BASES re-exported
 
 ORDER = ('in_progress', 'spec_ready', 'blocked', 'pending', 'done')
@@ -91,6 +94,16 @@ def _counts(features):
     return ', '.join('{} {}'.format(name, counts[name]) for name in ordered)
 
 
+def _to_finish(root, feature, tasks):
+    """What a feature lacks to be `done`, once nobody has to build more of it; a team policy has its own rules."""
+    from work_brief import closing, phases  # it imports this file
+    if optional._manifest(root).get('team_policy'):
+        return []
+    left = [closing(title, text) for title, found in phases(tasks or '') for done, _, text in found if not done]
+    said = proofs.to_finish(root, feature, not all(left) or tasks is None and feature.get('sdd') is not False, not left)
+    return ['  to finish: ' + said] if said else []
+
+
 def _active_lines(root, feature):
     lines = ['active: {} [{}{}] — {}'.format(
         _label(feature), feature.get('status'), '' if feature.get('sdd') is False else ', sdd',
@@ -105,10 +118,11 @@ def _active_lines(root, feature):
     if tasks is None:
         if feature.get('sdd') is not False:
             lines.append('  spec: {}/ has no tasks.md'.format(spec))
-        return lines
+        return lines + _to_finish(root, feature, tasks)
     done, total, upcoming = task_progress(tasks)
     detail = '  spec: {}/ · tasks {}/{}'.format(spec, done, total)
     lines.append(detail + (' · next: ' + upcoming if upcoming else ' · all tasks checked'))
+    lines += _to_finish(root, feature, tasks)
     log = _log_line(root, 'progress/impl_{}.md'.format(feature.get('name')))
     if log:
         lines.append(log)
@@ -128,7 +142,9 @@ def _active_lines(root, feature):
 def _log_line(root, log):
     """The feature's progress log once it is worth a digest: read the digest, or refresh it."""
     try:
-        import digest
+        digest = optional.report('insight', 'digest')
+        if digest is None:
+            return None
         cfg, size = digest.config(root), (root / log).stat().st_size
         found, relative = digest.state(root, log)
     except Exception:  # noqa: BLE001 - no log, or a digest problem: the brief goes on without the line
@@ -159,7 +175,10 @@ def _init_state(root):
     scaffolds = bool(manifest.get('_template_subagents_examples'))
     if not manifest.get('subagents'):
         return 'init: FRESH — run /init before feature work' if scaffolds else None
-    return 'init: PARTIAL — scaffolds remain, finish /init' if scaffolds else None
+    if scaffolds:
+        return 'init: PARTIAL — scaffolds remain, finish /init'
+    left = len(pending.left(root))
+    return 'init: ADAPTING — left to write: {} (./.agents/bootstrap.sh init --pending)'.format(left) if left else None
 
 
 def budget_warnings(root):
@@ -203,7 +222,7 @@ def budget_warnings(root):
 
 def brief(root):
     root = Path(root).resolve()
-    lines = ['Harness SDD brief']
+    lines = ['SMFF brief']
     features = _features(root)
     if features is None:
         lines.append('features: feature_list.json not found')
@@ -219,7 +238,8 @@ def brief(root):
         lines.append('active: none')
     for status, title in (('spec_ready', 'awaiting human approval'), ('blocked', 'blocked')):
         if by_status.get(status):
-            lines.append('{}: {}'.format(title, ', '.join(_label(f) for f in by_status[status][:8])))
+            lines.append('{}: {}'.format(title, ', '.join(
+                _label(f) + (' ({}/)'.format(found.as_posix().removeprefix(root.as_posix() + '/')) if (found := find_spec_dir(root, f)) else '') for f in by_status[status][:8])))
     pending = by_status.get('pending', [])
     if pending:
         more = ' (+{} more)'.format(len(pending) - 3) if len(pending) > 3 else ''

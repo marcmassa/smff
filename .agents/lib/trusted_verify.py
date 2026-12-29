@@ -24,6 +24,7 @@ from github_api import GitHubClient, ProviderError, ProviderUnavailable
 from provider_review import (TrustedRepositoryReview, evaluate_pull, full_sha,
                              qualifying_approvals)
 from team_policy import load_active_policy, validate_repository_review
+import git_candidate
 import git_state
 import trusted_candidate
 
@@ -64,7 +65,7 @@ def trusted_context(environ, root):
     head = full_sha((pull.get('head') or {}).get('sha'), 'event head')
     base_sha = full_sha(environ.get('GITHUB_SHA'), 'GITHUB_SHA')
     _require(git_state.head(root) == base_sha, 'checkout is not the trusted GITHUB_SHA commit')
-    _require(git_state.worktree_clean(root), 'trusted checkout has local modifications')
+    _require(git_candidate.worktree_clean(root), 'trusted checkout has local modifications')
     return {'repository': repository, 'token': token, 'number': number, 'head_sha': head,
             'base_sha': base_sha, 'ref': environ.get('GITHUB_REF') or '',
             'default_branch': (event.get('repository') or {}).get('default_branch')}
@@ -122,7 +123,7 @@ class Verifier(object):
     def _digest_matches(self, commit, feature, expected):
         """A reviewed commit counts if its own spec blobs hash to the approved digest."""
         try:
-            git_state.require_commit(self.root, commit, 'reviewed commit')
+            git_candidate.require_commit(self.root, commit, 'reviewed commit')
             return trusted_candidate.spec_at(self.root, commit, feature)['spec_digest'] == expected
         except ValueError:
             return False
@@ -203,7 +204,7 @@ def _summary(result, environ, root):
     path = environ.get('GITHUB_STEP_SUMMARY')
     if not path or Path(root).resolve() in Path(path).resolve().parents:
         return
-    lines = ['## Harness SDD trusted review: {}'.format(result['result']), '']
+    lines = ['## SMFF trusted review: {}'.format(result['result']), '']
     for key in ('pull_request', 'candidate', 'assurance', 'error', 'reason'):
         if key in result:
             lines.append('- {}: `{}`'.format(key, _inline(result[key])))

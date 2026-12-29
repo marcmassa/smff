@@ -12,6 +12,7 @@ from m1_support import ROOT, RepositoryTest
 sys.path.insert(0, str(ROOT / '.agents/lib'))
 
 import continuous  # noqa: E402
+import proof_runs  # noqa: E402
 import quality  # noqa: E402
 import work_brief  # noqa: E402
 
@@ -73,7 +74,7 @@ class StagedChecksTest(RepositoryTest):
         self.assertEqual(self.runs().count('tests'), 2)
         self.delivery('--fresh')
         self.assertEqual(self.runs().count('tests'), 3)
-        self.assertEqual((self.root / '.harness/.gitignore').read_text(), '*\n')
+        self.assertEqual((self.root / '.harness/.gitignore').read_text(), '*\n!installed.json\n')
 
     def test_a_failed_check_is_never_remembered_and_a_changed_command_runs_again(self):
         failing = {'id': 'tests', 'command': ['python3', '-c', 'import sys; sys.exit(3)'], 'paths': ['src/**']}
@@ -197,11 +198,25 @@ class StagedChecksTest(RepositoryTest):
         self.assertTrue(all(any('edit' in c['when'] for c in suggested if c['id'].startswith(prefix))
                             for prefix in ('cargo', 'package')))
 
+    def test_the_unit_tests_suggested_for_rust_ask_for_no_library_that_is_not_there(self):
+        def command():
+            return next(check['command'] for check in continuous.suggest(self.root) if check['id'] == 'cargo-unit-tests')
+        self.write('Cargo.toml', '[package]\nname = "b"\n')
+        self.write('src/main.rs', 'fn main() {}\n')
+        self.write('target/package/other/src/lib.rs', '')
+        self.assertEqual(command()[-1:], ['--tests'])  # those of the binary, and of a library when there is one
+        self.assertNotIn('--lib', command())  # cargo fails: no library targets found
+        self.write('crates/a/src/lib.rs', '')
+        self.assertEqual(command()[-2:], ['--lib', '--bins'])
+        (self.root / 'crates/a/src/lib.rs').unlink()
+        self.write('Cargo.toml', '[package]\nname = "b"\n\n[lib]\npath = "src/all.rs"\n')
+        self.assertEqual(command()[-2:], ['--lib', '--bins'])
+
 
 class ReviewToolsTest(RepositoryTest):
     def test_the_shipped_lenses_say_when_to_use_them_and_join_the_brief_on_request(self):
         found = work_brief.lenses(ROOT)
-        self.assertGreaterEqual(set(found), {'security', 'contract', 'architecture', 'tests', 'performance', 'operability'})
+        self.assertGreaterEqual(set(found), {'security', 'contract', 'architecture', 'tests', 'performance', 'operability', 'visual'})
         for name, (use_when, body) in found.items():
             self.assertTrue(use_when and body.startswith('- '), name)
             self.assertLess(len(body), 1600, name + ' stays short')
@@ -237,6 +252,8 @@ class ReviewToolsTest(RepositoryTest):
         self.assertIn('(2 files)', said)
         self.assertTrue((self.root / 'copy/src/a.py').is_file())
         self.assertFalse((self.root / 'copy/target').exists())
+        self.assertFalse(os.path.lexists(str(self.root / 'copy/.git')), 'a folder that is no repository breaks what asks Git')
+        self.assertRegex(proof_runs.begin(self.root / 'copy'), '^began ', 'a whole run counts there, as in any folder without Git')
         with self.assertRaisesRegex(ValueError, 'not empty'):
             work_brief.review_copy(project, str(self.root / 'copy'))
         with self.assertRaisesRegex(ValueError, 'outside the repository'):

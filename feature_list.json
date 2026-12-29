@@ -1,8 +1,8 @@
 {
-  "project": "Harness SDD Template",
+  "project": "SMFF",
   "description": "Plantilla agnóstica para proyectos con SDD",
   "rules": {
-    "maxConcurrent": 1,
+    "maxConcurrent": 4,
     "requireSpec": true,
     "requireTests": true,
     "requireCheck": true,
@@ -28,107 +28,24 @@
       "sprint": "S1"
     },
     {
-      "id": "FEAT-002",
-      "name": "renderer-skills-fusion-and-parity-tests",
-      "title": "Refactor del renderer: fusión skills_paths+extra_skills, tests de paridad y determinismo",
-      "description": "El CLI-agnostic layer del template tiene 3 debilidades detectadas en uso real: (1) `extra_skills` calculado en `render.py:132-135` nunca se inyecta en el render (el `opencode.json#skills.paths` viene solo de `manifest.skills.paths[]`), bug documentado en progreso; (2) `opencode.json.tmpl` existe como vestigio (64 líneas no leídas por el renderer programático); (3) `agent-template/SUBAGENT.md` contiene placeholders `[Area 1]`, `[Step 1]` sin test que evite su filtración. Este feature arregla el bug 1 con ~5 líneas, marca el bug 2 como vestigio documentado, sanea el bug 3 con sanitización + test, y añade 2 tests genéricos (paridad y placeholders) que cierran el principio de determinismo del framework. Cero breaking changes al schema de `agentic.json`. Ver `specs/FEAT-002-renderer-skills-fusion-and-parity-tests/`.",
-      "type": "feat",
-      "status": "done",
-      "sdd": true,
-      "priority": "P0",
-      "agent": "implementer",
-      "sprint": "S1"
-    },
-    {
-      "id": "FEAT-003",
-      "name": "steering",
-      "title": "Sistema de Steering Files — directivas de comportamiento por agente",
-      "description": "Formaliza el concepto de 'steering files' (archivos que dirigen el comportamiento del agente) como ciudadanos de primera clase en agentic.json. Añade: campo steering[] en el manifest, directorio steering/ con frontmatter YAML, scope por agente (global vs. applies_to), scaffolding con _template_steering_examples[], comandos bootstrap add-steering/remove-steering, extensión del renderer para mapear steering files al instructions de cada CLI, y validación en check.sh. Inspirado en los 'Rules' de OpenCode, 'Custom Instructions' de Claude Code, y 'Rules' de Gemini CLI. Cero breaking changes.",
-      "type": "feat",
-      "status": "done",
-      "sdd": true,
-      "priority": "P0",
-      "agent": "implementer",
-      "sprint": "S2"
-    },
-    {
-      "id": "FEAT-004",
-      "name": "hooks",
-      "title": "Sistema de Hooks del Ciclo de Vida SDD — puntos de extensión automatizados",
-      "description": "Añade un sistema de hooks CLI-agnóstico al workflow SDD. Los hooks son scripts shell ejecutables en hooks/ que se disparan en 8 puntos del ciclo de vida (on_spec_created, on_spec_approved, on_implementation_start/complete, on_review_start/complete, on_feature_done, on_check_pass). Incluye: campo hooks[] en agentic.json con política de fallo configurable (warn/error/ignore), script runner hooks/run-hooks.sh con variables de entorno, 3 scaffolds de ejemplo, integración con los comandos slash existentes, comandos bootstrap add-hook/remove-hook, y validación en check.sh. Inspirado en los plugin events de OpenCode y los custom commands de Claude Code/Gemini CLI, pero portable (shell). Cero breaking changes.",
-      "type": "feat",
-      "status": "done",
-      "sdd": true,
-      "priority": "P0",
-      "agent": "implementer",
-      "sprint": "S2"
-    },
-    {
-      "id": "FEAT-005",
-      "name": "soul-md-subagent-identity",
-      "title": "SOUL.md — capa de identidad y principios de decisión por subagente",
-      "description": "Introduce SOUL.md como artefacto de primera clase en el framework. Cada subagente declara un .agents/subagents/<name>/SOUL.md que define su identidad, principios de decisión ante ambigüedad, límites no negociables y estilo. Separado de SUBAGENT.md (instrucciones operativas) y steering (contexto de proyecto). El bootstrap lo renderiza en el stub del agente, agentic.json lo declara, check.sh valida su presencia, e /init guía al agente implementador a poblarlo. DESIGN.md se puebla además con contenido meta que explica que es una plantilla y cómo adaptarla.",
-      "type": "feat",
+      "id": "FEAT-015",
+      "name": "changes",
+      "title": "Changes as a workspace",
+      "description": "In the terminal: what waits, what it changes, remarks, saving and the next command.",
+      "type": "feature",
       "status": "done",
       "sdd": true,
       "priority": "P1",
       "agent": "implementer",
-      "sprint": "S3"
-    },
-    {
-      "id": "FEAT-006",
-      "name": "portable-template",
-      "title": "Portable template — FRESH shipping manifest and export install",
-      "description": "The template ships PARTIAL: templates is active while scaffolds remain, steering and hooks are registered copies of the scaffolds, and cp -r carries framework history. This feature ships a FRESH manifest, stops render from re-activating scaffolds, makes check.sh stack- and declaration-gated, and adds bootstrap.sh export as the supported install path. See specs/FEAT-006-portable-template/.",
-      "type": "feat",
-      "status": "done",
-      "sdd": true,
-      "priority": "P0",
-      "agent": "spec-author",
-      "sprint": "S4"
-    },
-    {
-      "id": "FEAT-007",
-      "name": "target-clis",
-      "title": "target_clis — CLI en uso observado por el agente, confirmado por prompt y persistido",
-      "description": "bootstrap.sh --all --yes genera adapters de los 3 CLIs aunque el proyecto solo use uno (p.ej. Cursor), dejando CLAUDE.md/.claude/, GEMINI.md/.gemini/ sobrantes. Este feature hace la eleccion prompt-first: detect --clis observa evidencias (archivos generados + host hints), el agente propone, el humano confirma por prompt, y la lista confirmada persiste en target_clis en agentic.json. --all renderiza solo lo declarado (o solo opencode si es no interactivo), clean borra los adapters sobrantes, check.sh avisa si quedan, y /init + BOOTSTRAP.md + README explicitan el flujo.",
-      "type": "feat",
-      "status": "done",
-      "sdd": true,
-      "priority": "P1",
-      "agent": "spec-author",
-      "sprint": "S5"
-    },
-    {
-      "id": "FEAT-008",
-      "name": "native-plugin-adapters",
-      "title": "Adapters nativos para Cursor y Codex — integración plugin en 4 CLIs",
-      "description": "El template solo tiene adapters prebuilt para opencode, gemini-cli y claude-code; Cursor y Codex van por fallback LLM. Este feature añade adapters deterministas: cursor (.cursor/rules/harness-sdd.mdc, .cursor/commands/harness-<cmd>.md, hooks.json solo donde haya equivalente SDD) y codex (AGENTS.md ya es entrada nativa; .codex/prompts/harness-<cmd>.md si hay soporte project-level). clean pasa a granularidad por-path con prefijo harness- para no borrar archivos de usuario. detect --clis, check_drift, hygiene y tests cubren los 5 adapters.",
-      "type": "feat",
-      "status": "done",
-      "sdd": true,
-      "priority": "P0",
-      "agent": "spec-author",
-      "sprint": "S6"
-    },
-    {
-      "id": "FEAT-009",
-      "name": "plugin-packaging",
-      "title": "Empaquetado distribuible — repo como marketplace de Claude y plugin TS de OpenCode",
-      "description": "El framework se integra in-repo en 5 CLIs pero no se DISTRIBUYE como plugin. Este feature hace el repo instalable: .claude-plugin/marketplace.json (generado y COMMITTEADO, entry-as-manifest, source '.') con los 7 comandos SDD y 4 agents canónicos self-contained (stubs generados en .agents/plugin/claude/agents/ con SUBAGENT.md+SOUL.md inlined, derivados de scaffolds canónicos — no del active set); y .opencode/plugins/harness-sdd.ts (generado, zero-dep) con enforcement real: bloquea editar specs aprobadas y adapters generados via tool.execute.before. Hooks: mismo hallazgo que Cursor (sin equivalente SDD) — documentado. claude plugin validate como verificación opcional.",
-      "type": "feat",
-      "status": "spec_ready",
-      "sdd": true,
-      "priority": "P1",
-      "agent": "spec-author",
-      "sprint": "S7",
+      "sprint": "S21",
       "spec_approval": {
-        "spec_digest": "8db64007d01c4466199de1fb4fefea04a336f085c6552bd11f13c8c0830eac47",
-        "task_digest": "e8db8e651c94e3260a73355e8c609eb6e68943073de4ec66a55e26d134d0ae0c",
-        "reviewer": "MarcMassa (maintainer)",
-        "evidence_ref": "Claude Code session 2026-11-25: maintainer approved the pending features",
+        "spec_digest": "d4fc7229a63e201ab4594f283fe446a55a2b7dcc1e8d0470a41f6199004c4e09",
+        "task_digest": "835e7d3724ff59c9087b2395e239a97863791e8d66fa8a6d150cac1997e15366",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-28: «apruebo», the limit of changes from 190,000 to 200,000 bytes, only for the corrections of the review of phase 5",
         "assurance": "declared-unmanaged-no-roles"
-      }
+      },
+      "proofs": 1
     },
     {
       "id": "MAINT-001",
@@ -143,23 +60,16 @@
       "sprint": "S8"
     },
     {
-      "id": "FEAT-010",
-      "name": "hybrid-team-stable-release",
-      "title": "Hybrid human/AI teams — reliable base to stable 1.0",
-      "description": "Six sequential milestones: reliable bootstrap and mandatory quality gates; authority and risk policy; verifiable SDD approvals/evidence; ownership and handoffs; safe versioned distribution; real pilots and stable release readiness. See specs/FEAT-010-hybrid-team-stable-release/. FEAT-009 approval remains separate; no production implementation before approval.",
+      "id": "FEAT-002",
+      "name": "renderer-skills-fusion-and-parity-tests",
+      "title": "Refactor del renderer: fusión skills_paths+extra_skills, tests de paridad y determinismo",
+      "description": "The skills of an adapter are joined and rendered, no placeholder of a template leaks, and parity tests keep every render deterministic. See `specs/FEAT-002-renderer-skills-fusion-and-parity-tests/`.",
       "type": "feat",
-      "status": "in_progress",
+      "status": "done",
       "sdd": true,
       "priority": "P0",
-      "agent": "spec-author",
-      "sprint": "S8-S13",
-      "spec_approval": {
-        "spec_digest": "c6a824ec3bb1e120753e95e6cbe1d11202574f05abb51e1b659a0ca25ff99508",
-        "task_digest": "62373bfcfc414b723e7c52bb547ff3fe002efc4da4f909d62bc720952aff2a67",
-        "reviewer": "user in this chat",
-        "evidence_ref": "progress/approval_FEAT-010.json",
-        "assurance": "declared-unmanaged-no-roles"
-      }
+      "agent": "implementer",
+      "sprint": "S1"
     },
     {
       "id": "MAINT-002",
@@ -174,6 +84,18 @@
       "sprint": "S8"
     },
     {
+      "id": "FEAT-003",
+      "name": "steering",
+      "title": "Sistema de Steering Files — directivas de comportamiento por agente",
+      "description": "Los archivos que dirigen al agente (steering/) se declaran en agentic.json, con su alcance por agente, y se añaden y quitan con add-steering y remove-steering. Detalle en su spec.",
+      "type": "feat",
+      "status": "done",
+      "sdd": true,
+      "priority": "P0",
+      "agent": "implementer",
+      "sprint": "S2"
+    },
+    {
       "id": "MAINT-003",
       "name": "embedded-command-bodies",
       "title": "Embedded command and role bodies, smaller always-loaded adapter files",
@@ -184,6 +106,18 @@
       "priority": "P1",
       "agent": "implementer",
       "sprint": "S13"
+    },
+    {
+      "id": "FEAT-004",
+      "name": "hooks",
+      "title": "Sistema de Hooks del Ciclo de Vida SDD — puntos de extensión automatizados",
+      "description": "Lifecycle hooks registered in the manifest and run by one runner that fails closed. See its spec.",
+      "type": "feat",
+      "status": "done",
+      "sdd": true,
+      "priority": "P0",
+      "agent": "implementer",
+      "sprint": "S2"
     },
     {
       "id": "MAINT-004",
@@ -198,6 +132,18 @@
       "sprint": "S13"
     },
     {
+      "id": "FEAT-005",
+      "name": "soul-md-subagent-identity",
+      "title": "SOUL.md — capa de identidad y principios de decisión por subagente",
+      "description": "Each sub-agent has an identity file, `SOUL.md`, that every adapter renders. See its spec.",
+      "type": "feat",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S3"
+    },
+    {
       "id": "MAINT-005",
       "name": "faster-check-and-pilot-fixes",
       "title": "Parallel framework suites and fixes from the first agent-driven install",
@@ -208,6 +154,18 @@
       "priority": "P1",
       "agent": "implementer",
       "sprint": "S13"
+    },
+    {
+      "id": "FEAT-006",
+      "name": "portable-template",
+      "title": "Portable template — FRESH shipping manifest and export install",
+      "description": "The template ships PARTIAL: templates is active while scaffolds remain, steering and hooks are registered copies of the scaffolds, and cp -r carries framework history. This feature ships a FRESH manifest, stops render from re-activating scaffolds, makes check.sh stack- and declaration-gated, and adds bootstrap.sh export as the supported install path. See specs/FEAT-006-portable-template/.",
+      "type": "feat",
+      "status": "done",
+      "sdd": true,
+      "priority": "P0",
+      "agent": "spec-author",
+      "sprint": "S4"
     },
     {
       "id": "MAINT-006",
@@ -222,16 +180,274 @@
       "sprint": "S13"
     },
     {
+      "id": "FEAT-007",
+      "name": "target-clis",
+      "title": "target_clis — CLI en uso observado por el agente, confirmado por prompt y persistido",
+      "description": "The manifest names the target CLIs, and only those are rendered. See its spec.",
+      "type": "feat",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "spec-author",
+      "sprint": "S5"
+    },
+    {
       "id": "MAINT-007",
       "name": "two-role-default",
       "title": "Two roles by default: architect-qa and the implementers",
-      "description": "init --apply installs architect-qa (routes, writes the spec, runs the closing review, never implements) plus one implementer per language, and sets default_agent. harness, spec-author and reviewer become optional scaffolds for teams that split those duties. frontend-specialist covers front-end development and design. Evidence: in recorded SecurIT sessions none of its six roles was ever invoked. Tests: tests/test_init_apply.py.",
+      "description": "init --apply installs architect-qa (routes, writes the spec, runs the closing review, never implements) plus one implementer per language, and sets default_agent. harness, spec-author and reviewer become optional scaffolds for teams that split those duties. frontend-specialist covers front-end development and design. Evidence: in recorded sessions of a real project none of its six roles was ever invoked. Tests: tests/test_init_apply.py.",
       "type": "chore",
       "status": "done",
       "sdd": false,
       "priority": "P1",
       "agent": "implementer",
       "sprint": "S13"
+    },
+    {
+      "id": "FEAT-008",
+      "name": "native-plugin-adapters",
+      "title": "Adapters nativos para Cursor y Codex — integración plugin en 4 CLIs",
+      "description": "Adapters deterministas para Cursor y Codex, que antes iban por el modelo; clean borra por ruta concreta. Detalle en su spec.",
+      "type": "feat",
+      "status": "done",
+      "sdd": true,
+      "priority": "P0",
+      "agent": "spec-author",
+      "sprint": "S6"
+    },
+    {
+      "id": "FEAT-009",
+      "name": "plugin-packaging",
+      "title": "Empaquetado distribuible — repo como marketplace de Claude y plugin TS de OpenCode",
+      "description": "RETIRED by the owner on 2026-12-28 (FEAT-023, Q2), and blocked because there is no such state: .agents/INSTALL.md puts SMFF on another computer, for any CLI. Nothing of it was built. What it was: El framework se integra in-repo en 5 CLIs pero no se DISTRIBUYE como plugin. Este feature hace el repo instalable: .claude-plugin/marketplace.json (generado y COMMITTEADO, entry-as-manifest, source '.') con los 7 comandos SDD y 4 agents canónicos self-contained (stubs generados en .agents/plugin/claude/agents/ con SUBAGENT.md+SOUL.md inlined, derivados de scaffolds canónicos — no del active set); y .opencode/plugins/harness-sdd.ts (generado, zero-dep) con enforcement real: bloquea editar specs aprobadas y adapters generados via tool.execute.before. Hooks: mismo hallazgo que Cursor (sin equivalente SDD) — documentado. claude plugin validate como verificación opcional.",
+      "type": "feat",
+      "status": "blocked",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "spec-author",
+      "sprint": "S7",
+      "spec_approval": {
+        "spec_digest": "8db64007d01c4466199de1fb4fefea04a336f085c6552bd11f13c8c0830eac47",
+        "task_digest": "e8db8e651c94e3260a73355e8c609eb6e68943073de4ec66a55e26d134d0ae0c",
+        "reviewer": "MarcMassa (maintainer)",
+        "evidence_ref": "Claude Code session 2026-11-25: maintainer approved the pending features",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "blocked_from": "spec_ready"
+    },
+    {
+      "id": "FEAT-010",
+      "name": "hybrid-team-stable-release",
+      "title": "Hybrid human/AI teams — reliable base to stable 1.0",
+      "description": "Six sequential milestones: reliable bootstrap and mandatory quality gates; authority and risk policy; verifiable SDD approvals/evidence; ownership and handoffs; safe versioned distribution; real pilots and stable release readiness. See specs/FEAT-010-hybrid-team-stable-release/. FEAT-009 approval remains separate; no production implementation before approval.",
+      "type": "feat",
+      "status": "in_progress",
+      "sdd": true,
+      "priority": "P0",
+      "agent": "spec-author",
+      "sprint": "S8-S13",
+      "spec_approval": {
+        "spec_digest": "5d5c9c3beb17e7c8c333b9f344ba9649afbd930c0a731895d498811a6996742a",
+        "task_digest": "ca46788f101554e1e5920022ab845c3ce47a5bcad306455a201a0eabf808ae77",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-28: «apruebo los seis cambios en FEAT-010»: one real small-team pilot and the contexts not tried published, where the CI of the four combinations may run, Rust, two CLIs with one person are not a team, FEAT-009 retired, the pilot ends on the candidate; told in Spanish with the path of the whole texts",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "proofs": 1
+    },
+    {
+      "id": "FEAT-011",
+      "name": "framework-modules",
+      "title": "A small core and optional modules a project selects",
+      "description": "The parts of SMFF that not every project needs are optional modules, and an export takes only the chosen ones.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S14",
+      "spec_approval": {
+        "spec_digest": "01adefeb270b9eb8883d26e1d45c88c53dc6cace77a5088e101bb90b9831fc81",
+        "task_digest": "9ec25b5f25077417f8f4a63f54d86c67a2c5df065079942a872fea59e787c5e1",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "Claude Code session 2026-12-29: asked to change one word of the design, the name of a project for 'the first project', before the publication; answer: «apruebo»",
+        "assurance": "declared-unmanaged-no-roles"
+      }
+    },
+    {
+      "id": "FEAT-012",
+      "name": "agent-led-install",
+      "title": "Installation led by an agent, from what a person says about their project",
+      "description": "One page, `.agents/INSTALL.md`, from which the person's agent installs SMFF whole, with no template leftovers.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S15",
+      "spec_approval": {
+        "spec_digest": "e1fd01d6ba66f2b311cbfdf4339512ba838d4aeebeb70a1ae4f916f0c0ae1457",
+        "task_digest": "a1c47f39494fe06056b2b09f6a651cfb6efceac9e53da5ee91d0e6280838e30e",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "Claude Code session 2026-12-21: asked to approve the FEAT-012 requirements and design shown in full, with the five proposed options; answer: «aprobado»",
+        "assurance": "declared-unmanaged-no-roles"
+      }
+    },
+    {
+      "id": "FEAT-013",
+      "name": "panel",
+      "title": "A local panel over every project: what is being built, by whom, and how well",
+      "description": "A local page that reads every project of the machine that uses SMFF: features, agents, reports, measures and architecture. It only looks; acting is FEAT-014.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S16",
+      "spec_approval": {
+        "spec_digest": "8c4b9c1c9162d008f3eae4e5d512433698985ad804058a29e7447dd98a276a32",
+        "task_digest": "f1cb1bb20c605b20f43ac226e6eb74d7333dc4f3200eca46874aa355bf73d083",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "owner's answer in chat, 2026-12-22: 'apruebo' to raise the limit of the module panel to 360 KB (R21) and to move {affected:cargo} to the module pace and the command emit to the module insight, keeping the limit of 5,900 lines of the core",
+        "assurance": "declared-unmanaged-no-roles"
+      }
+    },
+    {
+      "id": "FEAT-014",
+      "name": "panel-actions",
+      "title": "Decide and give orders from the panel: update, approve, verify, create features and send work to agents",
+      "description": "From one project or several the person updates the framework with a plan they can undo, approves, starts and verifies work, asks for features, and sends orders to agents. Every action is also a terminal command. Changes and pull requests are FEAT-015.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S17",
+      "spec_approval": {
+        "spec_digest": "3afd246a8f230a76794f1db821efa75cca5902e25f4360e3d4e33b716475f206",
+        "task_digest": "3a36ce87b462c30a3298db49d380b4cd906a186baa49494270b63f4de7b8f256",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat 2026-12-25: «apruebo», the design as built, shown before with its differences; requirements unchanged",
+        "assurance": "declared-unmanaged-no-roles"
+      }
+    },
+    {
+      "id": "FEAT-016",
+      "name": "staged-checks",
+      "title": "Checks in two stages, side by side",
+      "description": "The checks of a project run in a light stage and a heavy one, several at once within the share of the machine they may use; a failure in the light stage stops before the heavy one, a heavy check can be split into parts, and each result says how long it took.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S17",
+      "spec_approval": {
+        "spec_digest": "5f617e41601d2b9218dd0f9c47b96a567ac956e6e1a7f85de681b6e4f8348ee0",
+        "task_digest": "af47a3f816707dce330e34213278e6795b2949227d4e119067227394ad29ae75",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "Claude Code session 2026-12-22: asked to approve the FEAT-016 requirements, design and tasks shown in full as a report, with the four proposed options; answer: «apruebo FEAT-016 con las cuatro opciones»",
+        "assurance": "declared-unmanaged-no-roles"
+      }
+    },
+    {
+      "id": "FEAT-018",
+      "name": "panel-projects",
+      "title": "Find and add projects that exist from the panel",
+      "description": "The person pastes the path of a folder or searches in one, sees what it is, and adds it to the panel or takes it out, which deletes nothing. Creating a project is FEAT-019.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S18",
+      "spec_approval": {
+        "spec_digest": "48b7fa70231442a7bf98f0dee256b84c2b46c819097e59358766cd91c3bc6391",
+        "task_digest": "edbbb91186b272ac1602abb70f60616912e5e79c3353d7bc369c230439b5c697",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat 2026-12-26: «apruebo», R25 and T1 from 45,000 to 56,000 bytes, text shown before; the rest unchanged",
+        "assurance": "declared-unmanaged-no-roles"
+      }
+    },
+    {
+      "id": "FEAT-020",
+      "name": "evidence",
+      "title": "Closing with evidence by default",
+      "description": "Without a team policy, SMFF itself asks for a recorded approval to start a feature, and to finish it for checks that passed, the code in the main line and a review done or waived by the owner.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S19",
+      "spec_approval": {
+        "spec_digest": "fe066884fa9e155cff6e79b67d855fa00153141a4e25254bf5391ad2c6699c0a",
+        "task_digest": "bb99cb3c4c24821df1b3f6b28bcaba8d70a4696ae5abe05477bc16d5689b635b",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-26: approved that a review cannot be waived inside an order (R8)",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "proofs": 1
+    },
+    {
+      "id": "FEAT-019",
+      "name": "panel-create",
+      "title": "Create a project from the panel",
+      "description": "The person gives a name and a few words; an agent writes the page of the project, they agree to it, and the panel sets up and checks it.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S20",
+      "spec_approval": {
+        "spec_digest": "b93ed9bb510336f578c072bc398656a04d075b08e59a81cb5acbaf31ee78ba30",
+        "task_digest": "d03df0814d332501f4bb949a57c65502752b27fbf2c1de94dab2efeee94d842a",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-27: approved that the module create goes from 60,000 to 75,000 bytes (Q1); the rest unchanged",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "proofs": 1
+    },
+    {
+      "id": "FEAT-021",
+      "name": "rust-base",
+      "title": "The base for commands in Rust",
+      "description": "The person builds the program of SMFF from its source and keeps it in a store of theirs; a project only names the version that it needs. Nothing of today passes to Rust here.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S21",
+      "spec_approval": {
+        "spec_digest": "bc4d2c9516429aaa62e4cd7a80cf6ffec2a106c97fbcd35bf83dd4a3fe999b57",
+        "task_digest": "a4c05502c3626ea49b9c966b72edf8b0c86ebb3eb08c3de0801043c3c1aa7045",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-27: «apruebo», R2, R6 and R9 changed for the complete migration, told in Spanish with the approval of FEAT-023",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "proofs": 1
+    },
+    {
+      "id": "FEAT-023",
+      "name": "rust-complete",
+      "title": "All of SMFF in Rust: the frame and the first switch",
+      "description": "What every unit of the migration shares (crates, ledger, kernel, twins, a program for a computer without Rust) and one hook, on-agent, served by the program. The first of five features; map.md has them all.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S23",
+      "spec_approval": {
+        "spec_digest": "24dd92233f2dc78aa53258ea735ddbb8dcc49fd90e721ff277f5f3d7a3bce49b",
+        "task_digest": "2dd1682e8227d9ca335a9ef4cfe7e244fa6792a186b6adcc5d6d6a5543535695",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-28: «apruebo», R7 (a kept file stops an update only when a command passes to Rust or the launcher, its source or the catalogue changes) and the design of the update (the yes to the catalogue is written down and applied with the rest, with a copy), told in Spanish",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "proofs": 1
     }
   ]
 }

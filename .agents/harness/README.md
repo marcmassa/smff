@@ -1,4 +1,4 @@
-# Harness SDD — Sub-Agent System
+# SMFF — Sub-Agent System
 
 Specialized sub-agents that work on project features following the SDD process.
 

@@ -7,4 +7,4 @@ applies_to:
 
 # global-conventions
 
-<!-- TODO: customize this steering file for the project -->
+<!-- smff:write The conventions that every agent follows in this project: names, folders, errors, tests, language of the code; or delete this file -->

@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""project-detect.py — Stack auto-detection for the Harness SDD bootstrap.
+"""project-detect.py — Stack auto-detection for the SMFF bootstrap.
 
 Inspects a project root for common tech-stack markers and returns the list of
 matched `project_detect` rules from `.agents/agentic.json`.
@@ -7,8 +7,6 @@ matched `project_detect` rules from `.agents/agentic.json`.
 Usage:
     python3 project-detect.py <project_root>
 """
-
-from __future__ import annotations
 
 import glob
 import json

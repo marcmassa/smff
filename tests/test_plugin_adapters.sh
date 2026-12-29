@@ -1,6 +1,7 @@
 #!/bin/bash
 # tests/test_plugin_adapters.sh — FEAT-008 native-plugin-adapters (cursor, codex)
 set -uo pipefail
+. "$(dirname "$0")/isolated.sh"
 
 if [ -n "${PORTABLE_TEST_RUNNING:-}" ]; then
     exit 0
@@ -70,8 +71,9 @@ fi
 echo "--- R5/R6/R12 codex leans on native files ---"
 FIX2=$(make_fixture '{"target_clis": ["codex"]}')
 out2=$(ROOT_DIR="$FIX2" "$BOOT" --all --yes 2>&1)
-if [ $? -eq 0 ] && [ ! -e "$FIX2/.codex" ] && [ ! -e "$FIX2/.cursor" ] && echo "$out2" | grep -q "AGENTS.md native entry"; then
-    pass "codex: native integration, nothing generated, exit 0"
+if [ $? -eq 0 ] && [ "$(cd "$FIX2" && find .codex -type f)" = .codex/hooks.json ] && [ ! -e "$FIX2/.cursor" ] \
+    && echo "$out2" | grep -q "AGENTS.md native entry"; then
+    pass "codex: native integration, only its hooks file generated, exit 0"
 else
     fail "codex render"; echo "$out2"
 fi

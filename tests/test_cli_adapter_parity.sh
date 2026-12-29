@@ -10,6 +10,7 @@
 # ──────────────────────────────────────────────────────────────────────────────
 
 set -euo pipefail
+. "$(dirname "$0")/isolated.sh"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"
 
@@ -96,10 +97,12 @@ print(','.join(s.get('label', '?') for s in stack))")
 if [ -n "$DETECTED_STACK" ]; then
     # Stack detectado: las skills de add_skills[] que existen en disco deben aparecer
     ADDED_SKILLS=$(python3 -c "
-import json
+import json, pathlib, sys
+sys.path.insert(0, '.agents/adapters/_common')
+import render
 m = json.load(open('.agents/agentic.json'))
 out = []
-for pd in m.get('project_detect', []):
+for pd in render.detect_stack(pathlib.Path('.'), m):
     for s in pd.get('apply', {}).get('add_skills', []):
         out.append(s)
 print('\n'.join(out))" 2>/dev/null || true)

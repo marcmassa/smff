@@ -85,8 +85,8 @@ def _kind(descriptor, name):
     return mode, ('symlink' if stat.S_ISLNK(mode) else 'file' if stat.S_ISREG(mode) else 'other')
 
 
-def read_bytes(root, relative):
-    """Return the bytes of a regular state file, or None when it is absent."""
+def read_bytes(root, relative, limit=-1):
+    """Return the bytes of a regular state file, up to a limit, or None when it is absent."""
     try:
         with _directory_of(root, relative) as (descriptor, name):
             try:
@@ -99,7 +99,7 @@ def read_bytes(root, relative):
             with os.fdopen(handle, 'rb') as stream:
                 if not stat.S_ISREG(os.fstat(stream.fileno()).st_mode):
                     raise ValueError(relative + ' must be a regular file')
-                return stream.read()
+                return stream.read(limit)
     except FileNotFoundError:
         return None
 
@@ -151,21 +151,22 @@ def write_if_unchanged(root, relative, expected, text):
     write_text(root, relative, text)
 
 
-def create_exclusive(root, relative, text):
-    with _directory_of(root, relative, create=True) as (descriptor, name):
-        handle = os.open(name, os.O_WRONLY | os.O_CREAT | os.O_EXCL | os.O_NOFOLLOW, 0o644,
-                         dir_fd=descriptor)
-        with os.fdopen(handle, 'w', encoding='utf-8') as stream:
-            stream.write(text)
-            stream.flush()
-            os.fsync(stream.fileno())
-        os.fsync(descriptor)
-
-
 def unlink(root, relative):
     with _directory_of(root, relative) as (descriptor, name):
         os.unlink(name, dir_fd=descriptor)
         os.fsync(descriptor)
+
+
+def remove_empty_parents(root, relative):
+    """Remove the folders above a path that are empty, from the nearest one up; never the root."""
+    for folder in list(PurePosixPath(relative).parents)[:-1]:
+        with _directory_of(root, folder) as (descriptor, name):
+            try:
+                os.rmdir(name, dir_fd=descriptor)
+            except OSError as error:
+                if error.errno in (errno.ENOTEMPTY, errno.EEXIST):
+                    return
+                raise
 
 
 def list_directory(root, relative):
@@ -187,13 +188,12 @@ def _held():
 
 
 @contextlib.contextmanager
-def workflow_lock(root, timeout=None):
-    """Serialize every workflow read-validate-write sequence in this working tree.
+def workflow_lock(root, timeout=None, name=LOCK_NAME):
+    """Serialize every workflow read-validate-write sequence in this working tree; with another `name`, of the files it guards.
 
     Re-entrant within one thread; other threads and processes wait, then fail.
     """
-    key = str(Path(root).resolve())
-    held = _held()
+    key, held = (str(Path(root).resolve()), name), _held()
     if held.get(key):
         held[key] += 1
         try:
@@ -201,8 +201,12 @@ def workflow_lock(root, timeout=None):
         finally:
             held[key] -= 1
         return
-    with _directory_of(root, LOCK_NAME, create=True) as (descriptor, name):
-        handle = os.open(name, os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW, 0o644, dir_fd=descriptor)
+    with _directory_of(root, name, create=True) as (descriptor, file):
+        flags = os.O_RDWR | os.O_CREAT | os.O_NOFOLLOW
+        try:
+            handle = os.open(file, flags, 0o644, dir_fd=descriptor)
+        except FileNotFoundError:  # macOS, when another process creates it at the same time
+            handle = os.open(file, flags, 0o644, dir_fd=descriptor)
     try:
         deadline = time.monotonic() + (LOCK_TIMEOUT_SECONDS if timeout is None else timeout)
         while True:
@@ -212,7 +216,7 @@ def workflow_lock(root, timeout=None):
             except BlockingIOError:
                 if time.monotonic() >= deadline:
                     raise ValueError('another workflow command holds {}; retry when it '
-                                     'finishes'.format(LOCK_NAME))
+                                     'finishes'.format(name))
                 time.sleep(0.05)
         held[key] = 1
         try:

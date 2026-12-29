@@ -1,0 +1,17 @@
+[package]
+name = "panel"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+flow = { path = "../flow" }
+briefs = { path = "../briefs" }
+look = { path = "../look" }
+orders = { path = "../orders" }
+create = { path = "../create" }
+update = { path = "../update" }
+
+[lints]
+workspace = true

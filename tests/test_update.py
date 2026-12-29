@@ -2,16 +2,18 @@
 import json
 import os
 from pathlib import Path
+import signal
 import subprocess
 import sys
 import tempfile
 import unittest
-from unittest import mock
 
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / '.agents/lib'))
 
+import install_record  # noqa: E402
 import inventory  # noqa: E402
+import pending  # noqa: E402
 import update  # noqa: E402
 
 BASE = {'check.sh': '#!/bin/sh\necho v1\n', '.agents/lib/tool.py': 'VERSION = 1\n',
@@ -22,6 +24,20 @@ NEXT = {'check.sh': '#!/bin/sh\necho v2\n', '.agents/lib/tool.py': 'VERSION = 2\
         'feature_list.json': '{"features": ["template"]}\n', 'README.md': 'new starter readme\n',
         'docs/extra.md': 'a new framework doc\n', 'steering/sample.md': 'starter steering\n',
         '.agents/subagents/reviewer/SUBAGENT.md': 'scaffold role\n'}
+# An update whose process is killed at the call number argv[3] of the function argv[2] of update_journal.py.
+KILLED = '''
+import os, signal, sys
+sys.path.insert(0, sys.argv[1])
+import update, update_journal
+real, left = getattr(update_journal, sys.argv[2]), [int(sys.argv[3])]
+def killed(*args, **options):
+    left[0] -= 1
+    if not left[0]:
+        os.kill(os.getpid(), signal.SIGKILL)
+    return real(*args, **options)
+setattr(update_journal, sys.argv[2], killed)
+sys.exit(update.main(sys.argv[4:]))
+'''
 
 
 class UpdateTest(unittest.TestCase):
@@ -38,7 +54,7 @@ class UpdateTest(unittest.TestCase):
             path = root / relative
             path.parent.mkdir(parents=True, exist_ok=True)
             path.write_text(content)
-        inventory.create(root)
+        install_record.create(root)
         return root
 
     def write(self, relative, content, root=None):
@@ -57,6 +73,12 @@ class UpdateTest(unittest.TestCase):
 
     def apply(self):
         return update.apply_update(self.project, self.release, self.plan()['plan_digest'])
+
+    def killed(self, function, call, *args):
+        """Run update.py in a process that is killed there."""
+        result = subprocess.run([sys.executable, '-c', KILLED, str(ROOT / '.agents/lib'), function, str(call),
+                                 '--release', str(self.release)] + [str(arg) for arg in args], text=True, capture_output=True)
+        self.assertEqual(result.returncode, -signal.SIGKILL, result.stdout + result.stderr)
 
     def snapshot(self):
         return {path.relative_to(self.project).as_posix(): path.read_bytes()
@@ -212,17 +234,7 @@ class RestoreTests(UpdateTest):
 
     def test_interrupted_update_is_detected_and_recoverable(self):
         before = self.snapshot()
-        real, calls = update._mutate, []
-
-        def crash_on_third(root, release, item):
-            calls.append(item['path'])
-            if len(calls) == 3:
-                raise OSError('simulated crash')
-            real(root, release, item)
-
-        with mock.patch.object(update, '_mutate', crash_on_third):
-            with self.assertRaises(OSError):
-                self.apply()
+        self.killed('_mutate', 3, 'apply', self.project, '--plan', self.plan()['plan_digest'])
         self.assertNotEqual(self.snapshot(), before)
         with self.assertRaisesRegex(ValueError, 'interrupted update'):
             self.plan()
@@ -240,7 +252,7 @@ class LegacyAndCommandTests(UpdateTest):
         (self.project / inventory.INVENTORY).unlink()
         self.write('check.sh', '#!/bin/sh\necho heavily customized\n')
         old = self.tree('old-release', BASE)
-        inventory.adopt(self.project, old)
+        install_record.adopt(self.project, old)
         actions = self.actions()
         self.assertEqual(actions['check.sh'], 'conflict')
         self.assertEqual(actions['.agents/lib/tool.py'], 'replace')
@@ -257,7 +269,7 @@ class LegacyAndCommandTests(UpdateTest):
         self.write('.agents/lib/tool.py', 'VERSION = "customized here"\n')
         known = {'check.sh': {inventory.digest(self.project / 'check.sh')},
                  '.agents/lib/tool.py': {'0' * 64}}
-        result = inventory.adopt(self.project, self.release, known)
+        result = install_record.adopt(self.project, self.release, known)
         self.assertEqual((result['earlier_release'], result['uncertain']), (1, 1))
         actions = self.actions()
         self.assertEqual(actions['check.sh'], 'replace')
@@ -302,6 +314,62 @@ class LegacyAndCommandTests(UpdateTest):
         self.assertEqual(json.loads(applied.stdout)['conflicts'], ['docs/quality-checks.md'])
         self.assertEqual(run('update-restore', consumer).returncode, 0)
         self.assertEqual(run('update-plan', consumer / 'missing').returncode, 1)
+
+
+class ProjectFromBeforeTests(UpdateTest):
+    """A project whose export had SMFF's documents and no brief, updated to a release that has the brief."""
+    OWN = {'README.md': '# Shop\n', 'DESIGN.md': '# Design of the shop\n', 'LICENSE': 'All rights reserved.\n',
+           'SECURITY.md': 'Write to security@example.invalid.\n', 'examples/add-user-api/README.md': '# Example\n',
+           'steering/global-conventions.md': '# Conventions\n\nNames are in English.\n'}
+
+    def run_tool(self, source, *args):
+        env = {k: v for k, v in os.environ.items() if not k.startswith('GIT_') and k != 'ROOT_DIR'}
+        result = subprocess.run([str(source / '.agents/bootstrap.sh')] + [str(arg) for arg in args], text=True,
+                                capture_output=True, env=env, cwd=str(source))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        return result.stdout
+
+    def setUp(self):
+        super().setUp()
+        self.project = self.base / 'before'
+        self.run_tool(ROOT, 'export', self.project)
+        self.new = ['.agents/LICENSE'] + ['.agents/skeletons/{}.md'.format(name) for name in ('DESIGN', 'PROJECT', 'README')]
+        for name in self.new + ['PROJECT.md', inventory.INVENTORY]:
+            (self.project / name).unlink()
+        for name, content in self.OWN.items():
+            self.write(name, content)
+        install_record.create(self.project)
+
+    def files(self):
+        """Its files without the ones that Python or an update leaves."""
+        return {name: self.read(name) for name in inventory.payload(self.project)}
+
+    def test_r11_an_update_adds_no_brief_and_removes_nothing(self):
+        before = self.files()
+        planned = self.run_tool(ROOT, 'update-plan', self.project)
+        self.assertEqual([line.split()[:2] for line in planned.splitlines() if line.startswith('  ')],
+                         [['add', name] for name in self.new])
+        self.run_tool(ROOT, 'update-apply', self.project, '--plan', planned.split()[-1])
+        after = self.files()
+        self.assertEqual(set(after) - set(before), set(self.new))
+        self.assertEqual({name for name in before if after.get(name) != before[name]}, set())
+        self.assertFalse(pending.is_new(self.project))
+        self.assertIn('0 modified, 0 missing', self.run_tool(self.project, 'version'))
+
+    def test_r11_a_project_with_fleet_plans_the_update_of_another(self):
+        other = self.base / 'other'
+        subprocess.run(['cp', '-R', str(self.project), str(other)], check=True)
+        self.run_tool(ROOT, 'update-apply', self.project, '--plan', self.run_tool(ROOT, 'update-plan', self.project).split()[-1])
+        before = self.files()
+        lines = [self.run_tool(source, 'update-plan', other).splitlines()[:-1] for source in (ROOT, self.project)]
+        self.assertEqual(lines[0], lines[1])
+        self.assertEqual(self.files(), before)
+        exported = self.base / 'exported'
+        self.run_tool(self.project, 'export', exported)
+        for name in ('README.md', 'DESIGN.md', 'PROJECT.md'):
+            self.assertEqual((exported / name).read_bytes(), (ROOT / '.agents/skeletons' / name).read_bytes(), name)
+        self.assertEqual((exported / '.agents/LICENSE').read_bytes(), (ROOT / 'LICENSE').read_bytes())
+        self.assertFalse((exported / 'LICENSE').exists())
 
 
 if __name__ == '__main__':

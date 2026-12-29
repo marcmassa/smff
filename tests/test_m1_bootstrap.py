@@ -8,6 +8,17 @@ from m1_support import ROOT, RepositoryTest
 
 
 class BootstrapTests(RepositoryTest):
+    def test_inline_python_ignores_the_projects_json_module(self):
+        root = self.export()
+        marker = root / 'imported'
+        (root / 'json.py').write_text("open('imported', 'w').close()\n")
+        for args in (('init', '--validate'), ('--list-steering',), ('--list-hooks',), ('detect', '--clis')):
+            with self.subTest(args=args):
+                marker.unlink(missing_ok=True)
+                result = self.command(root / '.agents/bootstrap.sh', *args, cwd=root, ok=False)
+                self.assertFalse(marker.exists(), args)
+                self.assertNotIn('Traceback', result.stderr)
+
     def test_profile_fresh_partial_initialized_and_path_quoting(self):
         root = self.export()
         quoted = self.root / "consumer ' quoted"
@@ -40,6 +51,20 @@ class BootstrapTests(RepositoryTest):
         lock = self.command('git', 'check-ignore', '-q', 'progress/work/.workflow.lock',
                             cwd=root, ok=False)
         self.assertEqual(lock.returncode, 0)
+
+    def test_a_clone_gets_the_record_of_the_installation_and_nothing_else_of_its_folder(self):
+        root = self.export()
+        self.command('git', 'init', '-q', cwd=root)
+        self.command(root / '.agents/bootstrap.sh', 'claude-code', cwd=root)
+        self.command(sys.executable, '-c', 'import quality, pathlib; quality.save_cache(pathlib.Path("."), {})', cwd=root,
+                     env=dict(self.env, PYTHONPATH=str(root / '.agents/lib')))
+        for name in ('backups/1/incoming/x.md', 'cleaned/y.md'):
+            (root / '.harness' / name).parent.mkdir(parents=True)
+            (root / '.harness' / name).write_text('local\n')
+        self.assertTrue({'generated.json', 'check-cache.json', '.gitignore'} <= {path.name for path in (root / '.harness').iterdir()})
+        self.command('git', 'add', '-A', cwd=root)
+        kept = self.command('git', 'ls-files', '.harness', cwd=root).stdout.splitlines()
+        self.assertEqual(kept, ['.harness/installed.json'])
 
     def test_detection_failure_is_not_silent_empty_stack(self):
         script = (ROOT / 'tests/test_cli_adapter_parity.sh').read_text()

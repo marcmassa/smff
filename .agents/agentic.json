@@ -1,13 +1,13 @@
 {
   "version": 1,
   "kind": "harness-sdd",
-  "description": "Canonical CLI-agnostic manifest for the Harness SDD framework. Edit this file to add/change subagents, skills, or commands, then re-run ./.agents/bootstrap.sh <cli> to regenerate the native adapter. Optional field target_clis lists the CLI adapters this project uses: --all renders only those and clean removes the generated adapters of the rest.",
+  "description": "Canonical CLI-agnostic manifest for SMFF. Edit this file to add/change subagents, skills, or commands, then re-run ./.agents/bootstrap.sh <cli> to regenerate the native adapter. Optional field target_clis lists the CLI adapters this project uses: --all renders only those and clean removes the generated adapters of the rest.",
   "_template_lifecycle": {
-    "intent": "The entries in `_template_subagents_examples[]`, `_template_steering_examples[]`, and `_template_hooks_examples[]` are SCAFFOLDS. Their purpose is to be used as starting points for the project's own sub-agents, steering files, and lifecycle hooks — copy an entry, customize it, and add the customized version to `subagents[]`, `steering[]`, or `hooks[]`. When you have built the definitions your project needs, run `./.agents/bootstrap.sh remove-examples` to delete all `_template_*` scaffolds from this manifest. The leading underscore on the field name signals that scaffolds are never rendered into CLI adapters by default; they are documentation and templates only.",
+    "intent": "The entries in `_template_subagents_examples[]`, `_template_steering_examples[]`, and `_template_hooks_examples[]` are SCAFFOLDS. Their purpose is to be used as starting points for the project's own sub-agents, steering files, and lifecycle hooks — copy an entry, customize it, and add the customized version to `subagents[]`, `steering[]`, or `hooks[]`. When you have built the definitions your project needs, run `./.agents/bootstrap.sh remove-examples` to delete `_template_subagents_examples[]` and this block from the manifest; the examples of steering and hooks stay. The leading underscore on the field name signals that scaffolds are never rendered into CLI adapters by default; they are documentation and templates only.",
     "stages": [
       "1. SCAFFOLD — read the examples in `_template_subagents_examples[]`, `_template_steering_examples[]`, and `_template_hooks_examples[]` to see the patterns this framework provides.",
       "2. IMPLEMENT — for each sub-agent, steering file, or hook your project needs, copy a scaffold into the corresponding array (`subagents[]`, `steering[]`, `hooks[]`) and customize it. Use `add-agent` / `add-steering` / `add-hook` or copy by hand.",
-      "3. REMOVE — once the project's definitions are in place, run `./.agents/bootstrap.sh remove-examples` to drop all `_template_*` scaffolds. The leading-underscore convention guarantees they were never rendered."
+      "3. REMOVE — once the project's definitions are in place, run `./.agents/bootstrap.sh remove-examples` to drop `_template_subagents_examples[]` and `_template_lifecycle`. The leading-underscore convention guarantees they were never rendered."
     ]
   },
   "instructions": [
@@ -115,7 +115,7 @@
       "_intent": "Optional. Splits the closing review out of architect-qa, for teams that want a reviewer who did not write the spec. Add it with init --apply --add reviewer.",
       "name": "reviewer",
       "mode": "subagent",
-      "description": "Verifies R<n>↔test traceability. Runs ./check.sh. Marks the feature as done only if all checks pass.",
+      "description": "Verifies R<n>↔test traceability. Runs ./check.sh. Approves the feature or returns its defects.",
       "role_file": ".agents/subagents/reviewer/SUBAGENT.md",
       "category": "optional",
       "permission": {
@@ -186,7 +186,7 @@
   "_template_steering_examples": [
     {
       "_lifecycle": "scaffold",
-      "_intent": "Ejemplo de steering global. Copia, personaliza (description, file), y añade a steering[] con applies_to: ['*'].",
+      "_intent": "Example of a steering file for every agent. Copy it, change its description and file, and add it to steering[] with applies_to: ['*'].",
       "name": "global-conventions",
       "file": "steering/global-conventions.md",
       "description": "Project-wide conventions that apply to every agent",
@@ -196,7 +196,7 @@
     },
     {
       "_lifecycle": "scaffold",
-      "_intent": "Ejemplo de steering por agente. Copia, personaliza, y añade a steering[] con applies_to: ['implementer'] o el agente que corresponda.",
+      "_intent": "Example of a steering file for one agent. Copy it, change it, and add it to steering[] with applies_to: ['implementer'], or the agent it is for.",
       "name": "implementer-patterns",
       "file": "steering/implementer-patterns.md",
       "description": "Code patterns and conventions for the implementer",
@@ -209,7 +209,7 @@
   "_template_hooks_examples": [
     {
       "_lifecycle": "scaffold",
-      "_intent": "Valida la estructura de spec tras crearla. Promover con add-hook.",
+      "_intent": "Checks the structure of a spec when it is created. Activate it with add-hook.",
       "event": "on_spec_created",
       "script": "hooks/on-spec-created_validate.sh",
       "description": "Checks that specs/<ID>-<name>/ contains three markdown files with EARS requirements",
@@ -217,7 +217,7 @@
     },
     {
       "_lifecycle": "scaffold",
-      "_intent": "Notifica feature completado. Personalizar para Slack/Jira/etc.",
+      "_intent": "Tells that a feature is finished. Adapt it to Slack, Jira or another tool.",
       "event": "on_feature_done",
       "script": "hooks/on-feature-done_notify.sh",
       "description": "Prints a summary of the completed feature for external integrations",
@@ -225,7 +225,7 @@
     },
     {
       "_lifecycle": "scaffold",
-      "_intent": "Registra timestamp de check.sh exitoso. Placeholder para CI/CD.",
+      "_intent": "Records when check.sh last passed. A starting point for CI.",
       "event": "on_check_pass",
       "script": "hooks/on-check-pass_ci.sh",
       "description": "Records the timestamp of the last successful check.sh run",
@@ -235,7 +235,7 @@
   "commands": [
     {
       "name": "init",
-      "description": "Set up Harness SDD for this project (agent-driven scaffold lifecycle)",
+      "description": "Set up SMFF for this project (agent-driven scaffold lifecycle)",
       "body_file": ".agents/commands/init.md"
     },
     {
@@ -257,6 +257,11 @@
       "name": "implement",
       "description": "Run the implementer on the current in_progress feature",
       "body_file": ".agents/commands/implement.md"
+    },
+    {
+      "name": "fix",
+      "description": "Fix one defect or small backlog item without a spec, up to a verified merge",
+      "body_file": ".agents/commands/fix.md"
     },
     {
       "name": "done",
@@ -302,10 +307,13 @@
     {
       "label": "python",
       "when": {
-        "file_exists": [
+        "file_glob": [
           "pyproject.toml",
+          "*/pyproject.toml",
           "setup.py",
-          "requirements.txt"
+          "*/setup.py",
+          "requirements.txt",
+          "*/requirements.txt"
         ]
       },
       "apply": {
@@ -320,8 +328,9 @@
     {
       "label": "go",
       "when": {
-        "file_exists": [
-          "go.mod"
+        "file_glob": [
+          "go.mod",
+          "*/go.mod"
         ]
       },
       "apply": {
@@ -333,10 +342,27 @@
       }
     },
     {
+      "label": "rust",
+      "when": {
+        "file_glob": [
+          "Cargo.toml",
+          "*/Cargo.toml"
+        ]
+      },
+      "apply": {
+        "implementer_permission_overrides": {
+          "edit": {
+            "**/*.rs": "ask"
+          }
+        }
+      }
+    },
+    {
       "label": "typescript",
       "when": {
-        "file_exists": [
-          "package.json"
+        "file_glob": [
+          "package.json",
+          "*/package.json"
         ]
       },
       "apply": {

@@ -3,7 +3,7 @@
 set -euo pipefail
 ROOT="${ROOT_DIR:-.}"
 FEATURE="${FEATURE_ID:-${FEATURE_NAME:-}}"
-# specs/<ID>-<name>/, or the legacy specs/<name>/ of a project not yet migrated (spec-dirs).
+# specs/<ID>-<name>/, or the legacy specs/<name>/ of an older project.
 SPEC_DIR=""
 if [ -n "$FEATURE" ]; then
     SPEC_DIR="$ROOT/$(python3 "$ROOT/.agents/lib/spec_paths.py" --root "$ROOT" "$FEATURE" 2>/dev/null || echo "specs/$FEATURE")"

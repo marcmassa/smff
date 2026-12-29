@@ -5,7 +5,8 @@ Create the spec for the first pending feature with `sdd: true`.
 ## Steps
 
 1. Run `./.agents/bootstrap.sh brief` and take the first feature under `next pending`; confirm it has `"sdd": true`.
-2. If none exists, report and stop.
+2. If none exists, report and stop. Otherwise tell that its spec starts:
+   `./.agents/bootstrap.sh emit "spec started" --feature-id "<feature_id>" --log-only`.
 3. Read `DESIGN.md`, `specs/templates/`, and `docs/sdd.md` (EARS section).
 4. Load any skill in `.agents/skills/` whose frontmatter description matches the feature.
 5. Create `specs/<ID>-<name>/requirements.md` (strict EARS, R1, R2, ...): the directory is named from the

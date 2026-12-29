@@ -1,0 +1,50 @@
+/* The orders: their list, the form and one of them */
+.orders .desk { grid-template-columns: 300px minmax(0, 1fr); gap: 24px; align-items: start }
+.orders .desk.alone { grid-template-columns: minmax(0, 1fr) }
+.orders .papers { position: sticky; top: 72px; max-height: calc(100dvh - 92px); padding: 0 }
+.orders .papers > .pill { width: 100%; min-height: 44px; margin-bottom: 12px }
+.orders .papers li b { display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2; overflow: hidden; overflow-wrap: anywhere }
+.orders .sheet { gap: 16px; overflow: visible; overflow-wrap: anywhere; border-radius: 16px }
+.orders .sheet .title { font-size: 28px }
+.orders .sheet :is(.by, .asked, .md) { margin-top: 0 }
+.orders .link { min-height: 24px }
+.orders .back { margin-bottom: 0 }
+.orders .papers .pill[aria-current] { background: var(--panel) }
+.orders .sheet .pill:not(.main) { background: var(--fill) }
+.orders .sheet :is(.asked, .now) .pill { background: var(--panel) }
+.write { gap: 24px }
+.field, .fields { display: grid; grid: auto / minmax(0, 1fr); gap: 8px }
+.fields { gap: 20px; padding: 14px 0 4px }
+.write :is(label, .strong) { font-size: 14px; font-weight: 600 }
+.write select { max-width: 460px }
+.write [type=number] { max-width: 130px }
+.write .chip { min-height: 36px }
+.write .chip[aria-pressed=true] { background: var(--feature-wash) }
+.write .chip:disabled { background: none; color: var(--ink-2); border: 1px dashed var(--track) }
+.write summary small { margin-left: 6px; color: var(--ink-2); font-size: 13px; font-weight: 400 }
+.now { display: flex; align-items: center; justify-content: space-between; gap: 16px; padding: 16px 18px; border-radius: 14px; background: var(--fill) }
+.now > div { flex: 1; min-width: 0 }
+.now .strong { display: flex; align-items: center; gap: 8px; font-weight: 600 }
+.now .strong .quiet { font-weight: 400 }
+.now time { font-variant-numeric: tabular-nums }
+.now .pill { flex: none; min-height: 40px }
+.now.fail { background: var(--bad-wash) }
+.orders .asked > .pill { justify-self: start }
+.orders .files { max-height: 260px; margin-top: 8px; overflow: auto }
+.now .remark { margin-top: 8px }
+.now .progress { margin: 10px 0 }
+.orders .asked { display: grid; gap: 12px }
+.orders .asked :is(p, .remark), .further h3 { margin: 0; color: var(--ink) }
+.orders .asked .chips { align-items: center; justify-content: space-between }
+.part-name, .asked h3, .further h3 { font-size: 17px; font-weight: 650 }
+.further { padding-top: 22px; border-top: var(--edge) }
+@media (min-width: 1180px) { .orders .index { top: 76px; grid-row: 1 / span 6 } }
+@media (max-width: 899px) {
+  .orders .desk { grid-template-columns: minmax(0, 1fr) }
+  .orders .papers { position: static; max-height: none }
+  .orders .sheet { padding: 20px 18px 32px }
+  .orders .papers :is(.pill, .pill[aria-current]) { background: var(--accent); color: var(--on-accent); font-weight: 600 }
+  .orders .alone .back { display: none }
+  .orders :is(.pill, .chip) { min-height: 44px }
+}
+@media (max-width: 480px) { .now { align-items: stretch; flex-direction: column } }

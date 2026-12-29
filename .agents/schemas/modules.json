@@ -1,0 +1,204 @@
+{
+  "format_version": 1,
+  "description": "Modules of the framework, read by .agents/lib/optional.py. A file no module names is core. `paths`: exact paths or `folder/`; a module is installed only when all of them are present. `settings`: dotted keys of .agents/agentic.json that need the module; one that is absent, null, false or empty, or an object with nothing else in it, needs nothing. `on_by_default`: settings that are on when the object that holds them leaves them out. `commands`: commands of .agents/bootstrap.sh the module provides. `listeners`: files of the module that .agents/lib/events.py tells every event. `needs`: modules without which this one cannot be chosen.",
+  "on_by_default": ["context_digest.enabled", "activity.enabled"],
+  "modules": {
+    "team": {
+      "purpose": "Team policy: work records with an owner, evidence, handoffs and reviews a provider can authenticate",
+      "paths": [
+        ".agents/lib/team_policy.py",
+        ".agents/lib/evidence.py",
+        ".agents/lib/ownership.py",
+        ".agents/lib/handoffs.py",
+        ".agents/lib/classification.py",
+        ".agents/lib/provider_review.py",
+        ".agents/lib/github_api.py",
+        ".agents/lib/git_candidate.py",
+        ".agents/lib/trusted_candidate.py",
+        ".agents/lib/trusted_verify.py",
+        ".agents/lib/workflow_io.py",
+        ".agents/lib/workflow_updates.py",
+        ".agents/lib/workflow_commands.py",
+        ".agents/lib/workflow_managed.py",
+        ".agents/lib/approval_managed.py",
+        "docs/team-policy.md",
+        "docs/team-policy/",
+        "docs/trusted-review.md"
+      ],
+      "settings": ["team_policy", "team_policy_scenarios"],
+      "commands": [
+        "workflow-init", "workflow-scope-change", "workflow-evidence", "workflow-evidence-remove",
+        "workflow-run-checks", "workflow-rollback", "workflow-claim", "workflow-reassign",
+        "workflow-handoff", "workflow-resume", "workflow-migrate-session"
+      ]
+    },
+    "factory": {
+      "purpose": "Full verification of each commit in the background, and merges that must pass it",
+      "paths": [
+        ".agents/lib/verify.py",
+        ".agents/lib/integrate.py",
+        ".agents/commands/fix.md",
+        "docs/factory.md"
+      ],
+      "settings": ["verification.require_full_before_done"],
+      "commands": ["verify", "integrate"]
+    },
+    "pace": {
+      "purpose": "A plan for the project checks: light ones first, then heavy ones, in parts and side by side within the limits of the machine; and Cargo checks for only the packages a change reaches",
+      "paths": [
+        ".agents/lib/check_plan.py",
+        ".agents/lib/check_pace.py",
+        ".agents/lib/check_groups.py",
+        ".agents/lib/check_work.py",
+        ".agents/lib/affected.py",
+        "docs/check-plan.md"
+      ],
+      "settings": ["check_plan.enabled"],
+      "commands": []
+    },
+    "insight": {
+      "purpose": "A local log of what happens in the flow, reports that agents leave for the person, opt-in flow telemetry, and digests of the progress logs that later agents load",
+      "paths": [
+        ".agents/lib/telemetry.py",
+        ".agents/lib/activity.py",
+        ".agents/schemas/activity.json",
+        ".agents/lib/emit.py",
+        ".agents/lib/test_reports.py",
+        ".agents/lib/reports.py",
+        ".agents/lib/digest.py",
+        ".agents/lib/digest_extract.py",
+        ".agents/lib/digest_md.py",
+        ".agents/lib/digest_trace.py",
+        ".agents/schemas/context-digest.json",
+        ".agents/prompts/digest.md",
+        "docs/telemetry.md",
+        "docs/context-digest.md"
+      ],
+      "settings": ["telemetry", "context_digest.enabled", "activity.enabled", "checks.test_reports"],
+      "commands": ["digest", "report"],
+      "listeners": [".agents/lib/telemetry.py", ".agents/lib/activity.py"]
+    },
+    "fleet": {
+      "purpose": "Installing SMFF in other projects and maintaining them: export, updates, removal, releases, pilots and the adapter capability matrix",
+      "paths": [
+        ".agents/lib/export.py",
+        ".agents/lib/install_record.py",
+        ".agents/lib/update.py",
+        ".agents/lib/update_modules.py",
+        ".agents/lib/update_text.py",
+        ".agents/lib/update_files.py",
+        ".agents/lib/update_journal.py",
+        ".agents/lib/update_render.py",
+        ".agents/lib/removal.py",
+        ".agents/lib/release.py",
+        ".agents/lib/capabilities.py",
+        ".agents/schemas/capabilities.json",
+        ".agents/schemas/release-evidence.json",
+        ".agents/skeletons/",
+        "docs/maintenance.md",
+        "docs/compatibility.md"
+      ],
+      "settings": [],
+      "commands": [
+        "update-plan", "update-apply", "update-restore", "update-keep", "update-accept", "update-remove",
+        "update-adopt", "inventory-adopt", "release-readiness", "pilot-validate", "capabilities"
+      ]
+    },
+    "panel": {
+      "purpose": "A local panel that shows every project of the machine that uses SMFF, and runs in them the commands that the person confirms",
+      "paths": [
+        ".agents/lib/panel_lines.py",
+        ".agents/lib/panel_git.py",
+        ".agents/lib/panel_files.py",
+        ".agents/lib/panel_features.py",
+        ".agents/lib/panel_read.py",
+        ".agents/lib/panel_framework.py",
+        ".agents/lib/panel_hooks.py",
+        ".agents/lib/panel_swarm.py",
+        ".agents/lib/panel_model.py",
+        ".agents/lib/panel_modules.py",
+        ".agents/lib/panel_list.py",
+        ".agents/lib/panel_look.py",
+        ".agents/lib/panel_add.py",
+        ".agents/lib/panel_documents.py",
+        ".agents/lib/panel_projects.py",
+        ".agents/lib/panel_run.py",
+        ".agents/lib/panel_actions.py",
+        ".agents/lib/panel_decide.py",
+        ".agents/lib/panel_open.py",
+        ".agents/lib/panel_update.py",
+        ".agents/lib/panel.py",
+        ".agents/panel/",
+        "docs/panel.md"
+      ],
+      "settings": [],
+      "commands": [
+        "panel"
+      ]
+    },
+    "measures": {
+      "purpose": "A page of the panel with twelve measures of the work of each project: how long it takes, how often it goes back and how good its tests are",
+      "needs": ["panel"],
+      "paths": [
+        ".agents/lib/panel_measures.py",
+        ".agents/measures/measures.js",
+        ".agents/measures/text-measures.js",
+        ".agents/measures/chart.css"
+      ],
+      "settings": [],
+      "commands": []
+    },
+    "orders": {
+      "purpose": "Orders to an agent CLI of this machine, which works without a screen, with the permission and the limit that the person gives it",
+      "paths": [
+        ".agents/lib/orders.py",
+        ".agents/lib/order_run.py",
+        ".agents/lib/order_clis.py",
+        ".agents/lib/order_files.py",
+        ".agents/lib/order_processes.py",
+        ".agents/lib/order_record.py",
+        ".agents/lib/order_new.py",
+        ".agents/lib/order_left.py",
+        ".agents/lib/order_shown.py",
+        ".agents/lib/order_follow.py",
+        ".agents/lib/panel_orders.py",
+        ".agents/orders/orders.js",
+        ".agents/orders/order-parts.js",
+        ".agents/orders/text-orders.js",
+        ".agents/orders/orders.css",
+        "docs/orders.md"
+      ],
+      "settings": [],
+      "commands": ["order"],
+      "listeners": [".agents/lib/order_left.py"]
+    },
+    "create": {
+      "purpose": "A new project, from a name and a few words: its folder, the orders that write its documents, the agreement of the person and the setting up",
+      "needs": ["fleet", "panel", "orders"],
+      "paths": [
+        ".agents/lib/create.py",
+        ".agents/lib/create_files.py",
+        ".agents/lib/panel_create.py",
+        ".agents/create/create.js",
+        ".agents/create/text-create.js",
+        ".agents/create/create.css",
+        "docs/create.md"
+      ],
+      "settings": [],
+      "commands": ["create"]
+    },
+    "program": {
+      "purpose": "Nothing to choose: what runs the commands written in Rust is in every project. The name stays for the lists that have it",
+      "paths": [],
+      "settings": [],
+      "commands": ["program"]
+    },
+    "changes": {
+      "purpose": "What waits outside the main line, from here or from the server: what each change has, what to look at first and how it is",
+      "needs": ["program"],
+      "paths": ["docs/changes.md"],
+      "settings": [],
+      "commands": ["changes"]
+    }
+  }
+}

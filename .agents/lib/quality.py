@@ -1,27 +1,32 @@
 """Project checks by stage, skipped while their inputs are unchanged. Standard library only.
 
 A check runs at the stages its `when` names: `edit` (after a file changes), `phase` (when a
-phase of tasks.md is finished) and `delivery` (`./check.sh`, the default). A check that
-declares `paths` is not run again while the files matching them, and its command, are the
-same as the last time it passed. So the cost of a run follows what changed, not the size
-of the project.
+phase of tasks.md is finished), `delivery` (`./check.sh`, the default) and `full` (`./check.sh
+--full`: the whole verification, run by a local runner or any CI; a plain `./check.sh` lists
+those checks as deferred). A check that declares `paths` is not run again while the files
+matching them, and its command, are the same as the last time it passed. A command naming a
+package selector (of the module `pace`) runs only for the packages changed since it last passed, and
+for the whole workspace under `--full`. A check naming a `stack` gets throwaway services
+(`stacks.py`). So the cost of a run follows what changed, not the size of the project.
 """
 import argparse
-import fnmatch
-import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
 import subprocess
 import sys
-import tempfile
 
 import check_resources
+import check_run
+import optional
+import stacks as test_stacks
+# Callers of this module also take these from here.
+from check_inputs import file_digest, input_digest, matches, paths_of  # noqa: F401
+from check_run import environment  # noqa: F401
 
 EXCLUDED = {'.git', '.venv', 'venv', 'node_modules', '__pycache__', '.terraform',
             'build', 'dist', 'vendor', '.vendor', '.virtualenvs', '.harness'}
-STAGES = ('edit', 'phase', 'delivery')
+STAGES = ('edit', 'phase', 'delivery', 'full')
 CACHE = '.harness/check-cache.json'
 
 
@@ -30,22 +35,6 @@ def stages_of(check):
     if not isinstance(when, list) or not when or any(stage not in STAGES for stage in when):
         raise ValueError('{}: when must be a nonempty array of {}'.format(check.get('id'), ', '.join(STAGES)))
     return when
-
-
-def paths_of(check):
-    paths = check.get('paths')
-    if paths is None:
-        return None
-    if not isinstance(paths, list) or not paths or not all(isinstance(p, str) and p for p in paths):
-        raise ValueError('{}: paths must be a nonempty array of glob strings'.format(check.get('id')))
-    return paths
-
-
-def matches(relative, patterns):
-    """`**/` also matches no directory, so `**/*.py` covers a file at the root."""
-    return any(fnmatch.fnmatchcase(relative, pattern) or
-               (pattern.startswith('**/') and fnmatch.fnmatchcase(relative, pattern[3:]))
-               for pattern in patterns)
 
 
 def project_files(root):
@@ -61,31 +50,6 @@ def project_files(root):
     return sorted(path.relative_to(root).as_posix() for path in source_files(root))
 
 
-def file_digest(path):
-    digest = hashlib.sha256()
-    with path.open('rb') as source:
-        for chunk in iter(lambda: source.read(128 * 1024), b''):
-            digest.update(chunk)
-    return digest.hexdigest()
-
-
-def input_digest(root, check, files):
-    """What a check with `paths` depends on; None for a check that did not say."""
-    patterns = paths_of(check)
-    if patterns is None or check.get('cache') is False:
-        return None
-    digest = hashlib.sha256(json.dumps(check['command']).encode())
-    for relative in files:
-        if matches(relative, patterns):
-            path = root / relative
-            try:
-                content = file_digest(path) if path.is_file() else 'absent'
-            except OSError:
-                content = 'unreadable'
-            digest.update('\0{}\0{}'.format(relative, content).encode())
-    return digest.hexdigest()
-
-
 def load_cache(root):
     try:
         data = json.loads((root / CACHE).read_text())
@@ -95,13 +59,34 @@ def load_cache(root):
 
 
 def save_cache(root, cache):
+    save_record(root, CACHE, cache)
+
+
+def save_changes(root, cache, before):
+    """Write what a run changed since `before`, and leave what another run wrote meanwhile."""
+    kept = load_cache(root)
+    for name in [name for name in {**before, **cache} if cache.get(name) != before.get(name)]:
+        kept.pop(name, None)
+        kept.update({name: cache[name]} if name in cache else {})
+    save_cache(root, kept)
+
+
+def save_record(root, relative, data):
+    """Write a file of `.harness/`, whole or not at all: a run may be stopped at any moment."""
     folder = root / '.harness'
+    temporary = root / '{}.{}.tmp'.format(relative, os.getpid())
     try:
         folder.mkdir(exist_ok=True)
         ignore = folder / '.gitignore'
         if not ignore.exists():
-            ignore.write_text('*\n')
-        (root / CACHE).write_text(json.dumps(cache, indent=1, sort_keys=True) + '\n')
+            ignore.write_text('*\n!installed.json\n')
+        try:
+            temporary.write_text(json.dumps(data, indent=1, sort_keys=True) + '\n')
+            os.replace(str(temporary), str(root / relative))
+        except BaseException:
+            if temporary.exists():
+                temporary.unlink()
+            raise
     except OSError:
         pass
 
@@ -115,70 +100,39 @@ def source_files(root):
                 yield path
 
 
-def environment(root):
-    """The environment checks run in: the project's `.venv`, when it has one, comes first on PATH."""
-    env = dict(os.environ)
-    if (Path(root) / 'Cargo.toml').is_file():
-        # Bound both the compiler and libtest. Explicit CI/project settings take priority.
-        env.setdefault('CARGO_BUILD_JOBS', '2')
-        env.setdefault('RUST_TEST_THREADS', '2')
-    scripts = Path(root) / '.venv' / 'bin'
-    if scripts.is_dir():
-        env['PATH'] = str(scripts) + os.pathsep + env.get('PATH', '')
-        env['VIRTUAL_ENV'] = str(scripts.parent)
-    return env
-
-
-def run_check(check, root, cache=None, digest=None, quiet_pass=False, shown=6000):
-    identifier = check['id']
-    required = check.get('required', True)
-    label = 'required' if required else 'optional'
-    command = check['command']
-    if not isinstance(command, list) or not command or not all(isinstance(s, str) for s in command):
-        raise ValueError('{}: command must be a nonempty string array'.format(identifier))
-    if not isinstance(required, bool):
-        raise ValueError('{}: required must be boolean'.format(identifier))
-    env = environment(root)
-    if not shutil.which(command[0], path=env['PATH']):
-        if required or not quiet_pass:
-            print('[{}] {} ({}): missing executable {}'.format('FAIL' if required else 'SKIP', identifier, label, command[0]), flush=True)
-        return not required
-    if digest is not None and cache is not None and cache.get(identifier) == digest:
-        if not quiet_pass:
-            print('[PASS] {} ({}): inputs unchanged since it last passed'.format(identifier, label), flush=True)
-        return True
-    timeout = check.get('timeout_seconds')
-    # Keep child output off the heap. Only a failing command needs a diagnostic tail.
-    with tempfile.TemporaryFile() as log:
-        suffix = ''
-        try:
-            code = check_resources.run(command, cwd=str(root), stdout=log, stderr=subprocess.STDOUT,
-                                       timeout=timeout, env=env)
-        except subprocess.TimeoutExpired:
-            code = 124
-            suffix = '\ntimed out after {} seconds\n'.format(timeout)
-        if code:
-            size = log.seek(0, os.SEEK_END)
-            limit = 4 * shown + 4  # UTF-8 bytes per character, plus a partial first character
-            log.seek(max(0, size - limit))
-            output = log.read(limit).decode('utf-8', 'replace').replace('\r\n', '\n').replace('\r', '\n') + suffix
-    if code == 0 and digest is not None and cache is not None:
-        cache[identifier] = digest
-    if code or not quiet_pass:
-        print('[{}] {} ({}): exit {}'.format('PASS' if code == 0 else 'FAIL', identifier, label, code), flush=True)
-    if code:
-        print(output[-shown:], end='' if output.endswith('\n') else '\n')
-    return code == 0 or not required
-
-
-def declared_checks(root):
+def manifest(root):
     manifest_path = root / '.agents/agentic.json'
-    if not manifest_path.exists():
-        return []
-    declared = json.loads(manifest_path.read_text()).get('quality_checks', [])
+    return json.loads(manifest_path.read_text()) if manifest_path.exists() else {}
+
+
+def declared_checks(root, split=False):
+    """The checks the project declares, each to run once; with `split`, as they are written, for the planner."""
+    declared = manifest(root).get('quality_checks', [])
     if not isinstance(declared, list):
         raise ValueError('quality_checks must be an array')
-    return declared
+    stacks = test_stacks.declared(manifest(root))
+    for check in declared:
+        if isinstance(check, dict) and 'stack' in check and check['stack'] not in stacks:
+            raise ValueError('{}: stack {} is not declared in test_stacks'.format(check.get('id'), check['stack']))
+    return declared if split else [check_run.one_part(check) for check in declared]
+
+
+def refused_plan(root):
+    """Why the plan that the project asks for cannot work, also for want of its module; None when it can or there is none."""
+    if optional.settings_on(root, 'pace'):
+        try:
+            optional.gate('pace', 'check_plan').validate(declared_checks(root, split=True))
+        except ValueError as error:
+            return error
+    return None
+
+
+def run_stacks(root):
+    """The throwaway stacks of a run; stops the ones a dead run left first. Close it when the run ends."""
+    declared = test_stacks.declared(manifest(root))
+    if declared:
+        test_stacks.sweep()
+    return test_stacks.Stacks(root, declared)
 
 
 def syntax_check(paths):
@@ -255,18 +209,38 @@ def main(argv=None):
     parser.add_argument('--root', type=Path, required=True)
     parser.add_argument('--mode', choices=('all', 'py', 'ts', 'go', 'spec'), default='all')
     parser.add_argument('--fresh', action='store_true', help='run every check, whatever passed before')
+    parser.add_argument('--full', action='store_true', help='also run the checks of the full verification')
+    parser.add_argument('--group', help='only the checks of this group and those they need (with a plan)')
+    parser.add_argument('--log-dir', type=Path, help='keep the whole output of each failed check here')
     args = parser.parse_args(argv)
     root = args.root.resolve()
-    if args.mode == 'spec':
+    if args.mode == 'spec' and args.group is None:
         print('[SKIP] project-checks (optional): --spec-only selected')
         return 0
+    refused = refused_plan(root)
+    if refused:
+        print('[FAIL] check plan: {}'.format(refused), file=sys.stderr)
+        return 1
+    planned = bool(optional.settings_on(root, 'pace'))
+    if args.group is not None and not planned:
+        print('[FAIL] group {}: only a project with `check_plan` in .agents/agentic.json has groups'.format(args.group), file=sys.stderr)
+        return 1
+    if planned and not os.environ.get(check_resources.SESSION):  # one turn of the machine for all its checks, not one for each
+        return check_resources.run([sys.executable, os.path.abspath(__file__)] + (sys.argv[1:] if argv is None else argv),
+                                   os.environ, delivery=True, supervise=optional.gate('pace', 'check_groups').supervise)
+    if args.group is not None:
+        passed = optional.gate('pace', 'check_work').group(root, args.group, args.full, args.fresh, args.log_dir)
+        return 0 if passed else 1
     paths = list(source_files(root))
     passed = syntax_check(paths) if args.mode in ('all', 'py') else True
     checks = discover_checks(root, paths, args.mode)
     declared = declared_checks(root)
     checks.extend(check for check in declared if 'delivery' in stages_of(check))
+    full_only = [check for check in declared if 'full' in stages_of(check) and 'delivery' not in stages_of(check)]
+    if args.full:
+        checks.extend(full_only)
     seen = set()
-    for check in checks + [check for check in declared if 'delivery' not in stages_of(check)]:
+    for check in checks + [check for check in declared if check not in checks]:
         identifier = check['id']
         if not isinstance(identifier, str) or not identifier or identifier in seen:
             raise ValueError('check identifiers must be nonempty and unique: {}'.format(identifier))
@@ -276,20 +250,47 @@ def main(argv=None):
     except (AttributeError, OSError):
         pass
     cache = {} if args.fresh else load_cache(root)
-    files = project_files(root) if any(check.get('paths') for check in checks) else []
+    files = project_files(root) if not planned and any(check.get('paths') for check in checks) else []
     unscoped = []
-    for check in checks:
-        digest = input_digest(root, check, files)
-        if digest is None and check in declared and check.get('cache') is not False:
-            unscoped.append(check['id'])
-        passed = run_check(check, root, cache, digest) and passed
-    save_cache(root, cache)
+    stacks = run_stacks(root)
+    try:
+        if planned:
+            unscoped = [check['id'] for check in checks
+                        if check in declared and paths_of(check) is None and check.get('cache') is not False]
+            passed = optional.gate('pace', 'check_pace').run(
+                root, 'full' if args.full else 'delivery', stacks, cache,
+                discovered=[check for check in checks if check not in declared], ready=passed, logs=args.log_dir)
+        else:
+            for check in checks:
+                digest = input_digest(root, check, files)
+                if digest is None and check in declared and check.get('cache') is not False:
+                    unscoped.append(check['id'])
+                result = check_run.run_check(check, root, cache, digest, whole=args.full, stacks=stacks, logs=args.log_dir)
+                print('\n'.join(result.lines), flush=True)
+                if args.full and not result.succeeded:  # the whole of it fails: a pass of what had changed counts no more
+                    check_run.forget(cache, check['id'])
+                passed = result.passed and passed
+    finally:
+        stacks.close()
+        if not planned:  # with a plan, each check is written when it ends
+            save_cache(root, cache)
+    if full_only and not args.full:
+        print('[DEFER] in the full verification (./check.sh --full): {}'.format(
+            ', '.join(check['id'] for check in full_only)))
     if unscoped:
         print('[NOTE] always run, because they declare no `paths`: {}'.format(', '.join(unscoped)))
     return 0 if passed else 1
 
 
+def _stop(signum, _frame):
+    sys.exit(128 + signum)
+
+
 if __name__ == '__main__':
+    import signal
+    for name in ('SIGTERM', 'SIGHUP'):
+        if hasattr(signal, name):
+            signal.signal(getattr(signal, name), _stop)  # so the stacks of the run are stopped
     try:
         sys.exit(main())
     except (ValueError, KeyError, TypeError, OSError) as error:

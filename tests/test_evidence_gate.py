@@ -5,6 +5,7 @@ from pathlib import Path
 
 from workflow_support import WorkflowTest, ops
 import evidence
+import spec_text
 import workflow
 
 IDS = ['R1', 'R2']
@@ -18,16 +19,16 @@ def automated(requirement, revision, source='tests/test_sample.py::Sample::test_
 class TaskParsingTests(WorkflowTest):
     def test_codex_reproduction_unbolded_pending_task_blocks(self):
         with self.assertRaisesRegex(ValueError, 'unfinished required tasks: T2'):
-            evidence.validate_tasks('- [x] **T1** done\n- [ ] T2 unfinished\n')
+            spec_text.validate_tasks('- [x] **T1** done\n- [ ] T2 unfinished\n')
 
     def test_completed_tasks_pass_in_supported_forms(self):
-        evidence.validate_tasks('- [x] **T1** — a\n- [X] T2 — b\n* [x] **T3**: c\n1. [x] T4 d\n')
+        spec_text.validate_tasks('- [x] **T1** — a\n- [X] T2 — b\n* [x] **T3**: c\n1. [x] T4 d\n')
 
     def test_unfinished_variants_block(self):
         for line in ('- [ ] **T2** x', '* [ ] T2 x', '+ [ ] T2 x', '1. [ ] T2 x', '-[ ] T2 x',
                      '  - [ ] **T2** nested', '- [~] T2 partial', '- [] T2 empty', '[ ] T2 bare box'):
             with self.subTest(line), self.assertRaises(ValueError):
-                evidence.validate_tasks('- [x] **T1** ok\n{}\n'.format(line))
+                spec_text.validate_tasks('- [x] **T1** ok\n{}\n'.format(line))
 
     def test_malformed_declarations_rejected(self):
         for line, pattern in (('- [x] finished without id', 'malformed task'),
@@ -35,14 +36,14 @@ class TaskParsingTests(WorkflowTest):
                               ('**T2** — no checkbox', 'no checkbox'),
                               ('- [x] **T1** duplicate', 'duplicate')):
             with self.subTest(line), self.assertRaisesRegex(ValueError, pattern):
-                evidence.validate_tasks('- [x] **T1** ok\n{}\n'.format(line))
+                spec_text.validate_tasks('- [x] **T1** ok\n{}\n'.format(line))
 
     def test_empty_task_file_rejected(self):
         with self.assertRaisesRegex(ValueError, 'no required tasks'):
-            evidence.validate_tasks('# Tasks\n\nNothing here.\n')
+            spec_text.validate_tasks('# Tasks\n\nNothing here.\n')
 
     def test_links_and_prose_are_not_tasks(self):
-        evidence.validate_tasks('- [x] **T1** ok\n[see docs](x.md)\n| T9 | table row |\nThe T2 step is prose.\n')
+        spec_text.validate_tasks('- [x] **T1** ok\n[see docs](x.md)\n| T9 | table row |\nThe T2 step is prose.\n')
 
 
 class RequirementParsingTests(WorkflowTest):

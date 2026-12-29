@@ -39,8 +39,13 @@ const STEP = {
   required: ['state'],
 }
 
+function quote(value) {
+  return "'" + String(value).replace(/'/g, "'\"'\"'") + "'"
+}
+
 function command(f, extra) {
-  return './.agents/bootstrap.sh next-phase --feature-id ' + f.id + (f.workdir ? ' --workdir ' + f.workdir : '') + extra
+  return './.agents/bootstrap.sh next-phase --feature-id ' + quote(f.id) +
+    (f.workdir ? ' --workdir ' + quote(f.workdir) : '') + extra
 }
 
 function step(f) {

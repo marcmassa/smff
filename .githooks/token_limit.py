@@ -2,6 +2,7 @@
 """Reject staged authored files above 5,000 estimated tokens (bytes / 4)."""
 import argparse
 import fnmatch
+import json
 import os
 from pathlib import PurePosixPath
 import re
@@ -11,6 +12,7 @@ import tempfile
 
 MAX_BYTES = 5000 * 4
 ARCHIVE = b"progress/archive/"
+RECORD = b".harness/installed.json"
 LOCKFILES = {
     "package-lock.json", "npm-shrinkwrap.json", "yarn.lock", "pnpm-lock.yaml",
     "bun.lock", "bun.lockb", "Cargo.lock", "Gemfile.lock", "Pipfile.lock",
@@ -37,6 +39,67 @@ def resolve_revision(value):
     return git("rev-parse", "--verify", "--end-of-options", value + "^{commit}").strip()
 
 
+def is_record(path, blob):
+    """The list of installed files, exactly as the installer writes it: a path, a digest and an owner for each, and nothing long."""
+    if path != RECORD and not path.endswith(b"/" + RECORD):
+        return False
+    try:
+        document = json.loads(blob.decode("utf-8"))
+        if (json.dumps(document, indent=2, sort_keys=True) + "\n").encode() != blob:
+            return False
+        files = document.pop("files")
+        return len(json.dumps(document)) < 1000 and bool(files) and all(
+            len(name) < 1000 and set(entry) == {"sha256", "ownership"} and entry["ownership"] in ("framework", "seed")
+            and (entry["sha256"] is None or re.fullmatch("[0-9a-f]{64}", entry["sha256"]))
+            for name, entry in files.items())
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return False
+
+
+def feature_records(path, blob):
+    """Count the root list's envelope and each feature separately, including all original bytes."""
+    if path != b"feature_list.json":
+        return False
+
+    def reject(value):
+        raise ValueError(value)
+
+    def unique(pairs):
+        obj = dict(pairs)
+        if len(obj) != len(pairs):
+            reject("duplicate key")
+        return obj
+
+    try:
+        text = blob.decode("utf-8")
+        decoder = json.JSONDecoder(object_pairs_hook=unique, parse_constant=reject)
+        data = decoder.decode(text)
+        rows = data["features"]
+        if not isinstance(rows, list) or not rows or len({row["id"] for row in rows}) != len(rows):
+            return False
+        # Walk the validated top-level fields. A nested "features" is ordinary metadata.
+        decode, space = decoder.raw_decode, re.compile(r"\s*")
+        end = 0
+        for key in data:
+            _, end = decode(text, text.index('"', end))
+            end = text.index(":", end) + 1
+            if key == "features":
+                break
+            _, end = decode(text, space.match(text, end).end())
+        # Charge a comma and indentation to the following entry. Leave the closing whitespace with the header.
+        start = end = text.index("[", end) + 1
+        for row in rows:
+            if not all(isinstance(row.get(k), str) and row[k].strip() for k in ("id", "name", "status")):
+                return False
+            _, stop = decode(text, text.index("{", end))
+            if len(text[end:stop].encode()) > MAX_BYTES:
+                return False
+            end = stop
+        return len((text[:start] + text[end:]).encode()) <= MAX_BYTES
+    except (ValueError, KeyError, TypeError, AttributeError, RecursionError):
+        return False
+
+
 def check_paths(paths, prefix, attributes_env=None):
     if not paths:
         return []
@@ -61,7 +124,9 @@ def check_paths(paths, prefix, attributes_env=None):
         if len(blob) <= MAX_BYTES:
             continue
         # Generated headers and binary assets are outside the authored-text policy.
-        if b"\0" in blob or GENERATED_HEADER.search(blob[:8192]):
+        if b"\0" in blob or GENERATED_HEADER.search(blob[:8192]) or is_record(path, blob):
+            continue
+        if feature_records(path, blob):
             continue
         violations.append((os.fsdecode(path), len(blob)))
     return violations
@@ -103,6 +168,9 @@ def main(argv=None):
     print("Commit blocked: authored files exceed 5,000 tokens (20,000 bytes).", file=sys.stderr)
     for path, size in violations:
         print(f"  {path!r}: {size:,} bytes / 4 = {size / 4:,.2f} tokens", file=sys.stderr)
+    if any(path == "feature_list.json" for path, _ in violations):
+        print("  feature_list.json is counted by feature when no key or id is repeated and each one has an id, a name and a status:\n"
+              "  see which one lacks something, or has over 20,000 bytes. The list is not to be split.", file=sys.stderr)
     print(
         "\nHow to split files:\n"
         "  1. Split code by responsibility into focused modules; keep the original\n"

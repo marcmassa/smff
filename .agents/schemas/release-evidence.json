@@ -5,12 +5,15 @@
     "kinds": ["real", "synthetic"],
     "contexts": {
       "small-team": "At least one human and one agent.",
-      "team": "At least two humans using at least two supported CLIs."
+      "team": "At least two humans using at least two supported CLIs.",
+      "one-cli-team": "At least two humans who use one supported CLI.",
+      "several-computers": "One project on two computers or more."
     },
+    "required_contexts": ["small-team"],
     "exercises": ["installation", "approved_change", "code_review", "handoff", "upgrade", "recovery"],
+    "on_the_candidate": ["approved_change", "upgrade", "recovery"],
     "metrics": ["onboarding_minutes", "approval_wait_minutes", "rework_count", "post_close_defects", "false_blocks"],
-    "issue_severities": ["blocker", "major", "minor"],
-    "clis": ["opencode", "gemini-cli", "claude-code", "cursor", "codex"]
+    "issue_severities": ["blocker", "major", "minor"]
   },
   "release": {
     "blocker_categories": {
@@ -22,6 +25,7 @@
     },
     "defect_statuses": ["open", "resolved"],
     "ci_matrix": ["ubuntu-latest/3.10", "ubuntu-latest/3.13", "macos-latest/3.10", "macos-latest/3.13"],
+    "ci_places": {"hosted": "A hosted CI service.", "maintainer": "A computer of the maintainer."},
     "milestone_tasks": "T1-T27"
   }
 }

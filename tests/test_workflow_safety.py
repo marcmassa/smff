@@ -1,15 +1,20 @@
 """R11/R17 regressions from the M3 review: symlink escapes, malformed state, races, hooks."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
 import shutil
+import subprocess
+import sys
 import tempfile
 import threading
 import time
+from types import SimpleNamespace
 from unittest import mock
 
-from workflow_support import ROOT, WorkflowTest, ops
+from workflow_support import ACTIVE_POLICY, LIB, ROOT, WorkflowTest, ops
 import safe_fs
+import workflow_io
 import workflow_ops
 import workflow_store
 
@@ -94,7 +99,7 @@ class MalformedStateTests(WorkflowTest):
                     json.dumps({'format_version': 2, 'feature_id': 'FEAT-A', 'files': [{}]}))
         for text in journals:
             with self.subTest(text[:40]):
-                workflow_store.journal_path(self.root).write_text(text)
+                (self.root / workflow_store.JOURNAL).write_text(text)
                 with self.assertRaises(ValueError):
                     ops.rollback_mutation(self.root, 'maintainer', 'ref')
                 self.assertEqual(self.snapshot(), before)
@@ -149,9 +154,9 @@ class StaleSnapshotTests(WorkflowTest):
         self.save_record(newer)
         newer_text = (self.root / relative).read_text()
         with self.assertRaisesRegex(safe_fs.StateConflict, 'changed after validation'):
-            workflow_store.commit_transition(self.root, 'FEAT-A', 'blocked', [(relative, stale, '{}\n')])
+            workflow_io.commit_transition(self.root, 'FEAT-A', 'blocked', [(relative, stale, '{}\n')])
         self.assertEqual((self.root / relative).read_text(), newer_text)
-        self.assertFalse(workflow_store.journal_path(self.root).exists())
+        self.assertFalse((self.root / workflow_store.JOURNAL).exists())
 
     def test_edit_during_validation_is_not_overwritten(self):
         self.init_record()
@@ -244,7 +249,7 @@ class ConcurrentCommandTests(WorkflowTest):
         self.ready()
         lib = ROOT / '.agents/lib'
         self.write('check.sh', '#!/bin/sh\npython3 -c "import sys; sys.path.insert(0, \'{}\'); '
-                   'import workflow_ops as o; o.record_review(\'{}\', \'FEAT-A\', \'Dana\', \'human-reviewer\', '
+                   'import workflow_updates as o; o.record_review(\'{}\', \'FEAT-A\', \'Dana\', \'human-reviewer\', '
                    '\'approved\', \'during-checks\')"\n'.format(lib, self.root)).chmod(0o755)
         self.commit('checks that write')
         self.assertEqual(ops.run_checks(self.root, 'FEAT-A')['check'], 'passed')
@@ -271,6 +276,42 @@ class ConcurrentCommandTests(WorkflowTest):
             thread.join(10)
         with safe_fs.workflow_lock(self.root, timeout=1):
             pass
+
+
+    def test_without_a_policy_an_approval_and_a_recovery_are_decided_under_the_lock(self):
+        holding = ('import sys; sys.path.insert(0, sys.argv[1]); import safe_fs\n'
+                   'with safe_fs.workflow_lock(sys.argv[2]):\n    print("held", flush=True); sys.stdin.readline()')
+        waiting = threading.Event()  # set when a command finds the lock taken
+        clock = SimpleNamespace(monotonic=time.monotonic, sleep=lambda seconds: waiting.set() or time.sleep(seconds))
+        features = self.read_json('feature_list.json')
+        features['features'][0]['pending_hook'] = {'event': 'on_spec_approved', 'state': 'failed'}
+        for operation, result in (
+                (lambda: ops.record_approval(self.root, 'FEAT-A', 'Dana Reviewer', None, 'chat-ref'), 'spec_approval'),
+                (lambda: ops.recover_hook(self.root, 'FEAT-A', 'on_spec_approved', 'maintainer', 'chat-ref'),
+                 'last_hook_recovery')):
+            for declared in (False, True):  # whether a policy is declared while the command waits
+                self.write_json('.agents/agentic.json', {})
+                self.write_json('feature_list.json', features)
+                before = self.snapshot()
+                waiting.clear()
+                with mock.patch.object(safe_fs, 'time', clock), ThreadPoolExecutor(1) as pool, subprocess.Popen(
+                        [sys.executable, '-c', holding, str(LIB), str(self.root)], stdin=subprocess.PIPE,
+                        stdout=subprocess.PIPE, text=True) as holder:
+                    self.assertEqual(holder.stdout.readline(), 'held\n')
+                    command = pool.submit(operation)
+                    while not command.done() and not waiting.wait(0.05):
+                        pass
+                    self.assertFalse(command.done(), 'it did not wait for the lock: ' + result)
+                    self.assertEqual(self.snapshot(), before)
+                    if declared:
+                        self.write_json('.agents/agentic.json', {'team_policy': ACTIVE_POLICY})
+                    holder.communicate('\n', timeout=10)
+                    if declared:
+                        self.assertRaisesRegex(ValueError, 'no work record for FEAT-A', command.result, 30)
+                        self.assertEqual(self.snapshot(), before)
+                    else:
+                        command.result(30)
+                        self.assertIn(result, self.read_json('feature_list.json')['features'][0])
 
 
 class HookOutcomeTests(WorkflowTest):
@@ -310,6 +351,7 @@ class HookOutcomeTests(WorkflowTest):
     def test_unmanaged_required_hook_failure_is_persisted(self):
         self.write_json('.agents/agentic.json', {})
         self.install('on_spec_approved', 'exit 3\n')
+        ops.record_approval(self.root, 'FEAT-A', 'Dana Reviewer', None, 'chat-ref')
         self.assertTrue(ops.mutate_transition(self.root, 'FEAT-A', 'in_progress')['hook_failed'])
         feature = self.read_json('feature_list.json')['features'][0]
         self.assertEqual((feature['status'], feature['pending_hook']['state']), ('in_progress', 'failed'))

@@ -7,6 +7,8 @@ import sys
 import tempfile
 import unittest
 
+from install_support import complete
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / '.agents/lib'))
 
@@ -30,6 +32,7 @@ class RenderedProject(unittest.TestCase):
         cls.temp = tempfile.TemporaryDirectory(prefix='harness-capabilities-')
         cls.root = Path(cls.temp.name).resolve() / 'project'
         cls.run_tool(ROOT / '.agents/bootstrap.sh', 'export', cls.root, cwd=ROOT)
+        complete(cls.root)
         path = cls.root / '.agents/agentic.json'
         manifest = json.loads(path.read_text())
         manifest['subagents'] = [{
@@ -45,7 +48,8 @@ class RenderedProject(unittest.TestCase):
         cls.before = cls.files()
         for name in cls.data['adapters']:
             cls.run_tool(cls.root / '.agents/bootstrap.sh', name, cwd=cls.root)
-        cls.generated = cls.files() - cls.before
+        # What a render keeps for itself in .harness/, which is not versioned, is no output of an adapter.
+        cls.generated = {name for name in cls.files() - cls.before if not name.startswith('.harness/')}
 
     @classmethod
     def tearDownClass(cls):
@@ -87,6 +91,8 @@ class AdapterClaimTests(RenderedProject):
                 else:
                     declared.update(pattern.replace('<name>', name) for name in names)
         self.assertEqual(self.generated, declared)
+        record = json.loads(self.text('.harness/generated.json'))['clis']
+        self.assertEqual({name for files in record.values() for name in files}, declared)
 
     def test_opencode_writes_permissions_into_native_config(self):
         agent = json.loads(self.text('opencode.json'))['agent']['fixture-engineer']
@@ -118,10 +124,20 @@ class AdapterClaimTests(RenderedProject):
         self.assertFalse((self.root / '.cursor/hooks.json').exists())
         self.assertEqual(self.data['adapters']['cursor']['edit_permissions']['level'], 'not-rendered')
 
-    def test_codex_generates_nothing(self):
-        self.assertEqual(self.data['adapters']['codex']['generates'], [])
-        self.assertFalse((self.root / '.codex').exists())
+    def test_codex_generates_only_the_hooks_that_record_agents(self):
+        self.assertEqual(self.data['adapters']['codex']['generates'], ['.codex/hooks.json'])
+        hooks = json.loads(self.text('.codex/hooks.json'))['hooks']
+        commands = {entry['hooks'][0]['command'] for entries in hooks.values() for entry in entries}
+        self.assertEqual(len(commands), 1)
+        self.assertIn('on-agent --hook-input --agent codex', commands.pop())
         self.assertNotIn('AGENTS.md', self.generated)
+
+    def test_the_table_says_which_adapters_record_sessions_and_sub_agents(self):
+        levels = {name: adapter['agent_activity']['level'] for name, adapter in self.data['adapters'].items()}
+        self.assertEqual(levels, dict.fromkeys(levels, 'not-rendered') | {
+            'claude-code': 'native-config', 'codex': 'manual-setup'})
+        rendering = {name for name in self.generated if 'on-agent --hook-input' in self.text(name)}
+        self.assertEqual(rendering, {'.claude/settings.json', '.codex/hooks.json'})
 
     def test_antigravity_renders_only_the_edit_hook(self):
         self.assertEqual(self.data['adapters']['antigravity']['generates'], ['.agents/hooks.json'])
@@ -144,8 +160,12 @@ class AdapterClaimTests(RenderedProject):
         for name, adapter in self.data['adapters'].items():
             self.assertEqual(adapter['lifecycle_hooks']['level'], 'instruction-only', name)
         hooks = json.loads(self.text('.claude/settings.json'))['hooks']
-        self.assertEqual(list(hooks), ['PostToolUse', 'Stop', 'SubagentStop'],
-                         'only the advisory edit checks and the run-end digest refresh are native')
+        agents = ['SessionStart', 'SessionEnd', 'SubagentStart', 'SubagentStop', 'UserPromptSubmit', 'StopFailure', 'Interrupt',
+                  'Stop']
+        self.assertEqual(set(hooks), {'PostToolUse', *agents},
+                         'only the advisory edit checks, the run-end digest refresh and the record of agents are native')
+        self.assertEqual({event for event, entries in hooks.items()
+                          if 'on-agent --hook-input' in entries[-1]['hooks'][0]['command']}, set(agents))
         self.assertIn('on-edit --hook-input', hooks['PostToolUse'][0]['hooks'][0]['command'])
         for event in ('Stop', 'SubagentStop'):
             self.assertIn('on-run-end --hook-input', hooks[event][0]['hooks'][0]['command'])
@@ -213,13 +233,12 @@ class MatrixDocumentTests(unittest.TestCase):
             if symbol:
                 self.assertTrue(evidence._symbol_exists(relative, path.read_text(), symbol), reference)
 
-    def test_every_element_states_a_level_and_plugin_packaging_is_marked_optional(self):
+    def test_every_element_states_a_level_and_plugin_packaging_is_not_offered(self):
         data = capabilities.load()
         text = capabilities.render(data)
         for name in data['adapters']:
             self.assertIn('## `{}`'.format(name), text)
-        self.assertIn('FEAT-009', data['native_plugin_packaging'])
-        self.assertIn('Optional and not shipped', data['native_plugin_packaging'])
+        self.assertIn('Not shipped and not planned', data['native_plugin_packaging'])
 
 
 class EmbeddedBodyTests(RenderedProject):
@@ -292,29 +311,43 @@ class EmbeddedBodyTests(RenderedProject):
 class StaleGeneratedFileTests(RenderedProject):
     """A role or command removed from the manifest leaves no generated file behind."""
 
-    def test_render_removes_stale_generated_files_and_keeps_hand_written_ones(self):
+    def test_without_a_record_the_header_still_identifies_retired_files(self):
+        (self.root / '.harness/generated.json').unlink()
         bootstrap = self.root / '.agents/bootstrap.sh'
-        stale = {'.claude/agents/retired.md': '---\n---\n<!-- AUTOGENERATED from x -->\n',
-                 '.claude/commands/retired.md': '---\n---\n<!-- AUTOGENERATED from x -->\n',
-                 '.gemini/commands/retired.toml': '# AUTOGENERATED from x\n',
-                 '.cursor/commands/harness-retired.md': '---\n---\n<!-- AUTOGENERATED from x -->\n'}
-        mine = self.root / '.claude/agents/mine.md'
+        header = 'AUTOGENERATED from `.agents/{}` — DO NOT EDIT. Edit that file'
+        role, command = header.format('subagents/retired/SUBAGENT.md'), header.format('commands/retired.md')
+        stale = {'.claude/agents/retired.md': '---\nname: retired\n---\n<!-- ' + role + ' -->\n',
+                 '.claude/commands/retired.md': '---\ndescription: x\n---\n\n<!-- ' + command + ' -->\n',
+                 '.gemini/commands/retired.toml': '# ' + command + '\n',
+                 '.cursor/commands/harness-retired.md': '---\ndescription: x\n---\n<!-- ' + command + ' -->\n',
+                 # As the templates wrote them until 2026-11-24
+                 '.claude/agents/older.md': '---\nname: older\n---\n# older — sub-agent\n\n> AUTOGENERATED FROM .agents/agentic.json'
+                                            ' — DO NOT EDIT. Regenerate with: ./.agents/bootstrap.sh claude-code\n',
+                 '.gemini/commands/older.toml': '# AUTOGENERATED FROM .agents/agentic.json — DO NOT EDIT.\n'}
+        written = {'.claude/agents/mine.md': '# my own agent\n',
+                   '.claude/agents/careful.md': '---\nname: careful\n---\nNever edit a file that says AUTOGENERATED.\n',
+                   '.claude/commands/quoting.md': 'Look for `<!-- ' + command + ' -->` first.\n',
+                   '.cursor/commands/explains.md': 'Files marked AUTOGENERATED from the manifest are rewritten.\n'}
         for relative, text in stale.items():
             (self.root / relative).write_text(text)
-        mine.write_text('# my own agent\n')
+        for relative, text in written.items():
+            (self.root / relative).write_text(text)
         try:
             drift = subprocess.run([str(bootstrap), '--check'], cwd=str(self.root), env=clean_env(),
                                    text=True, capture_output=True)
             self.assertNotEqual(drift.returncode, 0)
-            self.assertIn('no longer in .agents/agentic.json', drift.stdout)
+            self.assertEqual(sorted(line.split(' (')[0].rsplit('/', 1)[1] for line in drift.stdout.splitlines()
+                                    if 'no longer in .agents/agentic.json' in line),
+                             ['harness-retired.md', 'older.md', 'older.toml', 'retired.md', 'retired.md', 'retired.toml'])
             for cli in ('claude-code', 'gemini-cli', 'cursor'):
                 self.run_tool(bootstrap, cli, cwd=self.root)
             for relative in stale:
                 self.assertFalse((self.root / relative).exists(), relative)
-            self.assertEqual(mine.read_text(), '# my own agent\n')
+            for relative, text in written.items():
+                self.assertEqual((self.root / relative).read_text(), text, relative)
             self.assertTrue((self.root / '.claude/agents/fixture-engineer.md').is_file())
         finally:
-            for relative in list(stale) + ['.claude/agents/mine.md']:
+            for relative in [*stale, *written]:
                 path = self.root / relative
                 if path.exists():
                     path.unlink()

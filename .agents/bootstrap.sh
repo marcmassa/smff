@@ -1,90 +1,99 @@
 #!/bin/bash
-# bootstrap.sh — Generate the native config adapter for your CLI from .agents/agentic.json
-#
-# Workflow:
-#   ./.agents/bootstrap.sh <cli>                 # Render the native config for <cli>
-#   ./.agents/bootstrap.sh --all                 # Render all adapters (prompts for non-opencode CLIs)
-#   ./.agents/bootstrap.sh --all --yes           # Render all adapters without prompting
-#   ./.agents/bootstrap.sh --check               # Re-render to a temp file and diff; exit 1 if drift
-#   ./.agents/bootstrap.sh detect                # Detect available CLIs and project stack
-#   ./.agents/bootstrap.sh export <dest>         # Copy the portable template into <dest>
-#   ./.agents/bootstrap.sh spec-digest <dir>     # Deterministic requirements+design digest
-#   ./.agents/bootstrap.sh spec-dirs [--migrate [--everywhere]] [--root DIR]  # Legacy specs/<name>/ -> specs/<ID>-<name>/ (dry run without --migrate)
-#   ./.agents/bootstrap.sh workflow-validate ... # Validate a transition without mutation
-#   ./.agents/bootstrap.sh workflow-transition ...# Validated, journaled state transition
-#   ./.agents/bootstrap.sh workflow-init ...     # Create the work record for a feature
-#   ./.agents/bootstrap.sh workflow-approve ...  # Record a declared human spec decision
-#   ./.agents/bootstrap.sh workflow-scope-change ... # Record a human-authorized scope change
-#   ./.agents/bootstrap.sh workflow-evidence ... # Add requirement evidence for HEAD
-#   ./.agents/bootstrap.sh workflow-run-checks ...# Run check.sh and record the observed result
-#   ./.agents/bootstrap.sh workflow-review ...   # Record the independent closing review
-#   ./.agents/bootstrap.sh workflow-recover ...  # Human-confirmed failed-hook recovery
-#   ./.agents/bootstrap.sh workflow-rollback ... # Undo an interrupted two-file mutation
-#   ./.agents/bootstrap.sh workflow-check        # Validate policy and all work records
-#   ./.agents/bootstrap.sh version               # Framework and format versions; installed inventory status
-#   ./.agents/bootstrap.sh inventory-adopt <dir> # Give a legacy install an inventory, judged against an export in <dir>
-#   ./.agents/bootstrap.sh update-plan <project>  # Non-mutating per-file update plan for an installed project
-#   ./.agents/bootstrap.sh update-apply <project> --plan <digest>  # Apply a reviewed plan, with backup
-#   ./.agents/bootstrap.sh update-restore <project>               # Undo the last update
-#   ./.agents/bootstrap.sh update-keep <project> <path>...        # Make conflicting paths project-owned
-#   ./.agents/bootstrap.sh update-accept <project> <path>...      # Resolve conflicts with the release version (backed up)
-#   ./.agents/bootstrap.sh update-remove <project> [--plan <digest>]  # Remove unchanged framework files by inventory
-#   ./.agents/bootstrap.sh update-adopt <project>                 # Inventory for a legacy install
-#   ./.agents/bootstrap.sh capabilities [--write|--check]  # Adapter capability matrix (docs/compatibility.md)
-#   ./.agents/bootstrap.sh pilot-validate <file>     # Validate a pilot report (docs/pilots/)
-#   ./.agents/bootstrap.sh release-readiness <version> [--write]  # Offline readiness report; never publishes
-#   ./.agents/bootstrap.sh brief                 # Compact session brief (use instead of reading state files)
-#   ./.agents/bootstrap.sh archive-log <file>    # Move an oversized progress log to progress/archive/
-#   ./.agents/bootstrap.sh on-edit [--file F | --changed | --hook-input]   # Checks for what was just edited (advisory)
-#   ./.agents/bootstrap.sh phase-checks          # Checks declared for the end of a phase
-#   ./.agents/bootstrap.sh suggest-checks        # Staged checks to declare for the stack found here
-#   ./.agents/bootstrap.sh phase-brief [--feature-id ID] [--phase N] [--workdir WORKTREE]   # One phase, self-contained, for a sub-agent
-#   ./.agents/bootstrap.sh next-phase [--feature-id ID] [--workdir WORKTREE] [--json] [--no-brief]   # Build loop: validate the phase just finished, then build, fix or done
-#   ./.agents/bootstrap.sh spec-check --feature-id ID   # Order for an independent check of a spec before spec_ready
-#   ./.agents/bootstrap.sh approvals [--feature-id ID ...] [--questions]   # Digest of the specs awaiting approval
-#   ./.agents/bootstrap.sh trace [--feature-id ID] [--workdir DIR] [--base REF] [--write [--force]]   # R<n> ↔ test table from the feature's test names
-#   ./.agents/bootstrap.sh emit <name> [--feature-id ID] [--prop k=v ...]   # Opt-in flow telemetry event (docs/telemetry.md); a no-op when off
-#   ./.agents/bootstrap.sh on-run-end [--hook-input]   # End of an agent run: refresh stale context digests, then on_run_end hooks; exit 0
-#   ./.agents/bootstrap.sh digest --all | --file PATH [--check]   # Digests of progress logs in progress/digest/ (docs/context-digest.md)
-#   ./.agents/bootstrap.sh review-brief [--feature-id ID] [--workdir DIR] [--lens a,b | --lenses]   # Order for an independent review
-#   ./.agents/bootstrap.sh review-copy [--to DIR] [--from WORKTREE] [--feature-id ID]   # Copy of the project's own files for the reviewer to break
-#   ./.agents/bootstrap.sh detect --clis         # Observe CLI evidence (generated adapters, host hints)
-#   ./.agents/bootstrap.sh clean [cli...] | --all # Delete generated adapters of CLIs not in target_clis
-#
-# Scaffold lifecycle (project shaping):
-#   ./.agents/bootstrap.sh init                  # Show /init workflow + current scaffold-lifecycle state
-#   ./.agents/bootstrap.sh init --validate       # Objective completion gate (exits 0 if /init is complete)
-#   ./.agents/bootstrap.sh init --plan           # Propose the init --apply command for this project (writes nothing)
-#   ./.agents/bootstrap.sh init --apply --clis <cli>[,<cli>] [--implementer <lang>=<glob>]... [--add <scaffold>]...  # Shape the manifest in one step
-#   ./.agents/bootstrap.sh profile               # Report: active set + matching template examples
-#   ./.agents/bootstrap.sh add-agent <name>      # Promote a template example to the active manifest
-#   ./.agents/bootstrap.sh add-agent --all-matched  # Promote all examples that match this project
-#   ./.agents/bootstrap.sh remove-examples       # Drop template scaffolds from the manifest (final stage)
-#   ./.agents/bootstrap.sh add-steering <name>    # Add a steering file and register in agentic.json
-#   ./.agents/bootstrap.sh remove-steering <name> # Remove a steering entry from agentic.json
-#   ./.agents/bootstrap.sh --list-steering        # List current steering files
-#   ./.agents/bootstrap.sh add-hook                # Add a lifecycle hook (--event, --script, --on-failure)
-#   ./.agents/bootstrap.sh remove-hook             # Remove a hook entry from agentic.json
-#   ./.agents/bootstrap.sh --list-hooks            # List registered hooks
-#
-# Housekeeping:
-#   ./.agents/bootstrap.sh --list-adapters       # List adapters in .agents/adapters/
-#   ./.agents/bootstrap.sh --list-orphans        # List canonical subagents on disk but missing from agentic.json
-#   ./.agents/bootstrap.sh --list-examples       # List template example sub-agents
-#   ./.agents/bootstrap.sh prune                 # Delete orphaned canonical subagent directories
-#   ./.agents/bootstrap.sh --help                # Show this help
+# SMFF command dispatcher. See .agents/lib/help.txt for usage.
 
+# With POSIXLY_CORRECT in the environment, Bash 3.2 does not even read `< <(`.
+set +o posix
 set -uo pipefail
+# Inside a person's session: a word or another exit code could change how it works. Nor do its children hold the output.
+[ "${1:-}" != on-agent ] || exec >/dev/null 2>&1
 
+# A hook runs in each turn of a session: until `on-agent` is served, this starts no process that bash can do without.
+[[ "${BASH_SOURCE[0]}" = */* ]] && BOOTSTRAP_LIB="${BASH_SOURCE[0]%/*}/lib" || BOOTSTRAP_LIB=lib
 if [ -n "${ROOT_DIR:-}" ]; then
-    ROOT_DIR="$(cd "$ROOT_DIR" && pwd)"
+    ROOT_DIR="$(cd "$ROOT_DIR" && pwd && echo .)" && ROOT_DIR="${ROOT_DIR%??}" # its name can end with a line break
+    BOOTSTRAP_LIB="$(cd "$BOOTSTRAP_LIB" && pwd && echo .)" && BOOTSTRAP_LIB="${BOOTSTRAP_LIB%??}"
+elif [ "${1:-}" = on-agent ]; then
+    CDPATH= cd -- "$BOOTSTRAP_LIB/../.." || exit 0
+    ROOT_DIR="$PWD"
+    BOOTSTRAP_LIB="$ROOT_DIR/.agents/lib"
 else
-    ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+    ROOT_DIR="$(cd "$BOOTSTRAP_LIB/../.." && pwd && echo .)" && ROOT_DIR="${ROOT_DIR%??}"
+    BOOTSTRAP_LIB="$ROOT_DIR/.agents/lib"
 fi
 RENDERER="$ROOT_DIR/.agents/adapters/_common/render.py"
 ADAPTERS_DIR="$ROOT_DIR/.agents/adapters"
 
-BOOTSTRAP_LIB="$(cd "$(dirname "${BASH_SOURCE[0]}")/lib" && pwd)"
+# An update leaves a launcher that was already there as a conflict, and a cut one leaves half. Only the files of the
+# inventory are used, but in a checkout of SMFF, which has the crate `smff` and no inventory. The launcher cannot look at
+# itself, so this does not ask it for the digest.
+run_program() {
+    # An order to take a program has only these four, in any order. It does not use what the project asks for.
+    local name sum sums inventory= space='[[:space:]]*' order= ran=run needed=".agents/program/run.sh .agents/program/source"
+    [[ ! "${1:-}" =~ ^--(take|source|target|digest)(=|$) ]] || {
+        order=1 ran=taken needed=".agents/program/run.sh .agents/lib/bootstrap-program.sh"
+    }
+    local source="$ROOT_DIR/.agents/program/source" installed="$ROOT_DIR/.harness/installed.json"
+    if [ -e "$installed" ] || [ ! -e "$ROOT_DIR/rs/smff/Cargo.toml" ]; then
+        sums="$({ cd "$ROOT_DIR" && if command -v sha256sum >/dev/null; then sha256sum $needed; elif command -v openssl >/dev/null; then
+            openssl dgst -sha256 -r $needed; else shasum -a 256 $needed; fi; } 2>/dev/null)"
+        [ ! -r "$installed" ] || inventory="$(< "$installed")"
+        for name in $needed; do
+            [[ $'\n'"$sums" =~ $'\n'([0-9a-f]{64})\ [\ *]"$name" ]] && sum="${BASH_REMATCH[1]}" || sum=
+            [[ "$sum" =~ ^[0-9a-f]{64}$ ]] || [ ! -r "$ROOT_DIR/$name" ] || {
+                echo "No program was $ran: the SHA-256 of $name cannot be worked out (sha256sum, openssl or shasum)" >&2
+                exit 2
+            }
+            [[ -n "$sum" && "$inventory" =~ \""$name"\"$space:$space\{[^{}]*\"sha256\"$space:$space\"$sum\" ]] || {
+                echo "No program was $ran: $name is not the one that SMFF installed. In your SMFF checkout, look at it with ./.agents/bootstrap.sh update-plan <project>" >&2
+                exit 2
+            }
+        done
+    elif [ -z "$order" ] && [ "${1:-}" != on-agent ] && [ -e "$source" ] && ! (cd "$ROOT_DIR" && . rs/source.sh && names=$(source_files) && [ -z "$(find $names -newer "$source")" ]); then
+        echo "The source of this checkout changed after its last build, and this is the program of before. Build it: ./rs/build.sh" >&2
+    fi
+    if [ -n "$order" ]; then
+        source "$ROOT_DIR/.agents/lib/bootstrap-program.sh" && take_program "$@"
+        echo "No program was taken: .agents/lib/bootstrap-program.sh is missing or broken. In your SMFF checkout, run update-plan <project>" >&2
+        exit 2
+    fi
+    . "$ROOT_DIR/.agents/program/run.sh" && launch "$ROOT_DIR" "$@"
+}
+
+# The line of the hook, by the program or, with the files of before in an update that was cut, by the Python. One that a
+# person kept is in no catalogue: it is not called.
+tell_agent() {
+    if [ -e "$BOOTSTRAP_LIB/agent_events.py" ] && [[ "$(< "$BOOTSTRAP_LIB/../schemas/modules.json")" = *.agents/lib/agent_events.py* ]]; then
+        exec python3 "$BOOTSTRAP_LIB/optional.py" --report insight agent_events "$@" --root "$ROOT_DIR"
+    fi
+    run_program on-agent "$@" --root "$ROOT_DIR"
+}
+
+# These need nothing of what comes after, nor Python.
+case "${1:-}" in
+    program) run_program "${@:2}" ;;
+    on-agent)
+        shift
+        [ -n "$ROOT_DIR" ] || exit 0
+        { : <&0; } && [ ! -t 0 ] || exec </dev/null
+        exec 3<&0
+        # The program has its own limit. What hangs all the same is stopped before the CLI has to do it. It has a group of its own, so
+        # its end reaches all that it started, and never the group of the CLI nor the terminal.
+        {
+            read -r pid
+            trap 'kill -KILL -- "-$pid"' HUP INT TERM
+            read -r -t 2 || kill -KILL -- "-$pid"
+        } < <(
+            set -m
+            tell_agent "$@" <&3 3<&- >/dev/null &
+            set +m
+            echo $!
+            wait
+            echo
+        )
+        exit 0
+        ;;
+esac
+
 source "$BOOTSTRAP_LIB/bootstrap-common.sh"
 source "$BOOTSTRAP_LIB/bootstrap-extensions.sh"
 source "$BOOTSTRAP_LIB/bootstrap-lifecycle.sh"
@@ -92,9 +101,25 @@ source "$BOOTSTRAP_LIB/bootstrap-configuration.sh"
 source "$BOOTSTRAP_LIB/bootstrap-content.sh"
 source "$BOOTSTRAP_LIB/bootstrap-render.sh"
 
+case "${1:-help}" in
+    --help|-h|help|on-run-end) ;;  # the last one runs inside a person's session: never an error
+    *) python3 -c 'import sys; sys.exit(sys.version_info < (3, 10))' 2>/dev/null || {
+        echo "SMFF needs Python 3.10 or later, first in PATH; $(command -v python3 || echo python3) is $(python3 --version 2>/dev/null || echo missing)" >&2
+        [ "$1" = on-edit ] && exit 0  # after each edit of an agent: said, never an error
+        exit 2
+    }
+        ;;
+esac
+
+# A command of a module that is not installed says so before anything else runs. Only a name the catalogue
+# holds is asked about, so a core command never is.
+if grep -qF -- "\"${1:-help}\"" "$BOOTSTRAP_LIB/../schemas/modules.json" 2>/dev/null; then
+    python3 "$BOOTSTRAP_LIB/optional.py" --command "$1" || exit $?
+fi
+
 # An unknown manifest or inventory format is refused before any command can change files.
 case "${1:-help}" in
-    --help|-h|help|version|brief|phase-brief|next-phase|review-brief|review-copy|spec-check|approvals|trace|emit|on-edit|on-run-end|digest|phase-checks|suggest-checks) ;;
+    --help|-h|help|version|brief|phase-brief|next-phase|review-brief|review-copy|spec-check|approvals|trace|emit|on-edit|on-run-end|digest|report|panel|order|changes|phase-checks|suggest-checks|verify|integrate) ;;
     *) python3 "$BOOTSTRAP_LIB/inventory.py" --root "$ROOT_DIR" --check || exit 1 ;;
 esac
 
@@ -142,38 +167,72 @@ case "${1:-help}" in
             echo "Usage: ./.agents/bootstrap.sh inventory-adopt <exported-release-dir>" >&2
             exit 1
         fi
-        python3 "$BOOTSTRAP_LIB/inventory.py" --root "$ROOT_DIR" --adopt "$1"
+        python3 "$BOOTSTRAP_LIB/install_record.py" adopt "$ROOT_DIR" "$1"
         exit $?
         ;;
     export)
         shift
-        if [ -z "${1:-}" ]; then
-            echo "Usage: ./.agents/bootstrap.sh export <dest>" >&2
+        dest=""; bad=0; unset modules
+        while [ $# -gt 0 ]; do
+            case "$1" in
+                --modules) [ $# -gt 1 ] && [ -z "${modules+set}" ] || { bad=1; break; }; modules="$2"; shift ;;
+                -*)        bad=1 ;;
+                *)         [ -z "$dest" ] || bad=1; dest="$1" ;;
+            esac
+            shift
+        done
+        if [ "$bad" -eq 1 ] || [ -z "$dest" ]; then
+            echo "Usage: ./.agents/bootstrap.sh export <dest> [--modules <name>[,<name>...] | --modules none]" >&2
             exit 1
         fi
+        python3 "$BOOTSTRAP_LIB/optional.py" --names ${modules+"$modules"} || exit $?
+        # Every step works on a copy in a temporary folder. The last one alone writes in the destination.
+        work=""; trap '[ -z "$work" ] || rm -rf "$work"' EXIT
+        work="$(python3 "$RENDERER" --export-begin "$dest" --root "$ROOT_DIR")" || exit $?
+        set -- "$work/project"
         python3 "$RENDERER" --export "$1" --root "$ROOT_DIR" || exit $?
         # Small consumer guides and the shared hook policy accompany the gateway.
-        for rel in docs/compatibility.md docs/maintenance.md docs/team-policy.md docs/workflow-contract.md docs/trusted-review.md docs/team-policy/example.json docs/framework-map.md docs/framework-overview.md docs/framework-workflow.md docs/framework-customization.md docs/quality-checks.md docs/telemetry.md docs/context-digest.md .githooks/pre-commit .githooks/token_limit.py .githooks/README.md; do
+        for rel in docs/compatibility.md docs/maintenance.md docs/team-policy.md docs/workflow-contract.md docs/trusted-review.md docs/team-policy/example.json docs/framework-{map,overview,workflow,customization}.md docs/quality-checks.md docs/check-plan.md docs/factory.md docs/telemetry.md docs/context-digest.md docs/panel.md docs/orders.md docs/create.md docs/changes.md .githooks/pre-commit .githooks/token_limit.py .githooks/README.md; do
             if [ -f "$ROOT_DIR/$rel" ]; then
                 mkdir -p "$1/$(dirname "$rel")" || exit $?
                 cp -p "$ROOT_DIR/$rel" "$1/$rel" || exit $?
             fi
         done
-        # This repository ignores its own framework specs; a consumer's specs must be committable.
+        # A project tracks its specs and the program version it requests.
         if [ -f "$1/.gitignore" ]; then
-            sed -E '/^!?\/specs\//d' "$1/.gitignore" > "$1/.gitignore.export" || exit $?
+            sed -E '/^!?\/specs\//d; /^\/\.agents\/program\/source$/d' "$1/.gitignore" > "$1/.gitignore.export" || exit $?
             mv "$1/.gitignore.export" "$1/.gitignore" || exit $?
         fi
-        # A consumer starts unreviewed: the maintainer's acceptance is never exported.
-        if [ -f "$ROOT_DIR/docs/team-policy/scenarios.json" ]; then
+        # A consumer starts unreviewed: the maintainer's acceptance is never exported. A project without `team` can
+        # still have the file, kept as a conflict: it is left out.
+        if [ -f "$ROOT_DIR/docs/team-policy/scenarios.json" ] &&
+            python3 "$BOOTSTRAP_LIB/optional.py" --names team 2>/dev/null; then
             mkdir -p "$1/docs/team-policy" || exit $?
             python3 "$BOOTSTRAP_LIB/team_policy.py" --sanitize-scenarios \
                 "$ROOT_DIR/docs/team-policy/scenarios.json" "$1/docs/team-policy/scenarios.json" || exit $?
         fi
         # Synced skills are machine-local (git-ignored): a release ships only the sync tooling.
         find "$1/.agents/skills" -mindepth 1 -maxdepth 1 ! -name 'README.md' ! -name 'sync-skills.sh' -exec rm -rf {} + 2>/dev/null || true
+        # Before the inventory, so that it lists only what this project has. --select changes only a folder with this
+        # mark, and takes it away.
+        : > "$1/.harness-export" || exit $?
+        selected="$(python3 "$BOOTSTRAP_LIB/optional.py" --select "$1" ${modules+"$modules"})" || exit $?
+        # An installed copy already passed on its request. Only a checkout hashes source.
+        if [ -d "$1/.agents/program" ] && [ ! -f "$ROOT_DIR/.harness/installed.json" ]; then
+            (cd "$ROOT_DIR" && bash rs/source.sh) > "$1/.agents/program/source" || {
+                echo "The digest of the source in rs/ cannot be worked out: nothing was exported. If the file named above is not of the source, move it out of rs/" >&2
+                exit 1
+            }
+            # Another clone cannot build a source without a commit. An ignored file counts too: it is in the digest.
+            if [ -e "$ROOT_DIR/.git" ] && (cd "$ROOT_DIR" && git status --porcelain --ignored --untracked-files=normal -- rs $(cat rs/inputs)) |
+                grep -vE '^!! rs/target/$|[ /]\.DS_Store$' >/dev/null; then
+                echo uncommitted >> "$1/.agents/program/source"
+            fi
+        fi
         # Record what was installed: version, formats, and a baseline digest per owned path.
-        python3 "$BOOTSTRAP_LIB/inventory.py" --root "$1" --create >/dev/null || exit $?
+        python3 "$BOOTSTRAP_LIB/install_record.py" create "$1" >/dev/null || exit $?
+        python3 "$RENDERER" --export-install "$1" "$dest" --root "$ROOT_DIR" || exit $?
+        [ -z "$selected" ] || printf '%s\n' "$selected"
         exit 0
         ;;
     spec-digest)
@@ -183,11 +242,6 @@ case "${1:-help}" in
             exit 1
         fi
         python3 "$BOOTSTRAP_LIB/workflow_cli.py" --root "$ROOT_DIR" digest --spec-dir "$1"
-        exit $?
-        ;;
-    spec-dirs)
-        shift
-        python3 "$BOOTSTRAP_LIB/spec_migrate.py" --root "$ROOT_DIR" "$@"
         exit $?
         ;;
     brief)
@@ -205,20 +259,39 @@ case "${1:-help}" in
         python3 "$BOOTSTRAP_LIB/trace.py" --root "$ROOT_DIR" "$@"
         exit $?
         ;;
+    verify|integrate)
+        module="$1"
+        shift
+        python3 "$BOOTSTRAP_LIB/$module.py" --root "$ROOT_DIR" "$@"
+        exit $?
+        ;;
     emit)
         shift
-        python3 "$BOOTSTRAP_LIB/telemetry.py" emit "$@" --root "$ROOT_DIR"
+        python3 "$BOOTSTRAP_LIB/optional.py" --report insight emit "$@" --root "$ROOT_DIR"
         exit $?
         ;;
     on-run-end)
         shift
-        python3 "$BOOTSTRAP_LIB/digest.py" run-end --root "$ROOT_DIR" "$@"
+        python3 "$BOOTSTRAP_LIB/run_end.py" --root "$ROOT_DIR" "$@"
         exit 0
         ;;
     digest)
         shift
         python3 "$BOOTSTRAP_LIB/digest.py" refresh --root "$ROOT_DIR" "$@"
         exit $?
+        ;;
+    report)
+        shift
+        python3 "$BOOTSTRAP_LIB/reports.py" --root "$ROOT_DIR" "$@"
+        exit $?
+        ;;
+    changes)
+        run_program changes --root "$ROOT_DIR" "${@:2}"
+        ;;
+    panel|order|create)
+        file="${1/order/orders}"
+        shift
+        exec python3 "$BOOTSTRAP_LIB/$file.py" --root "$ROOT_DIR" "$@"
         ;;
     spec-check|approvals)
         kind=check; [ "$1" = approvals ] && kind=approvals

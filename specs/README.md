@@ -37,8 +37,8 @@ specs/
 
 The directory is named `<ID>-<name>` from the feature's `id` and `name` fields in `feature_list.json`
 (`FEAT-010` + `web-foundation` → `specs/FEAT-010-web-foundation/`), so a spec is found by its ID or its
-name. A project created before this rule may still hold `specs/<name>/`: the tools read it until
-`./.agents/bootstrap.sh spec-dirs --migrate` renames it (without `--migrate`, a dry run).
+name. A project created before this rule may still hold `specs/<name>/`: the tools read it
+while the new folder does not exist.
 
 ## Traceability rules
 

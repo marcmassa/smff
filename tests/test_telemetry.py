@@ -15,6 +15,7 @@ ROOT = Path(__file__).resolve().parents[1]
 LIB = ROOT / '.agents' / 'lib'
 sys.path.insert(0, str(LIB))
 
+import events  # noqa: E402
 import telemetry  # noqa: E402
 
 TASKS = '## Phase 1 — Intake\n\n- [x] **T1** — Store _(R1)_\n\n## Phase 2 — Worker\n\n- [ ] **T2** — Queue _(R1)_\n'
@@ -23,6 +24,7 @@ TASKS = '## Phase 1 — Intake\n\n- [x] **T1** — Store _(R1)_\n\n## Phase 2 �
 class Collector(http.server.BaseHTTPRequestHandler):
     def do_POST(self):
         body = self.rfile.read(int(self.headers.get('Content-Length', 0)))
+        self.server.raw.append((self.path, self.headers.get('Content-Type'), body.decode()))
         self.server.received.append((self.path, json.loads(body)))
         self.send_response(200)
         self.end_headers()
@@ -32,10 +34,12 @@ class Collector(http.server.BaseHTTPRequestHandler):
         pass
 
 
-class TelemetryTest(unittest.TestCase):
+class FlowTest(unittest.TestCase):
+    """A small project whose telemetry goes to a server of this test."""
+
     def setUp(self):
         self.server = http.server.HTTPServer(('127.0.0.1', 0), Collector)
-        self.server.received = []
+        self.server.received, self.server.raw = [], []
         threading.Thread(target=self.server.serve_forever, daemon=True).start()
         self.addCleanup(self.server.server_close)
         self.addCleanup(self.server.shutdown)
@@ -45,7 +49,9 @@ class TelemetryTest(unittest.TestCase):
         self.root = Path(temp.name)
         self.env = {key: value for key, value in os.environ.items()
                     if not key.startswith(('GIT_', 'CODEX_', 'HARNESS_', 'POSTHOG_')) and key not in ('CLAUDECODE', 'GEMINI_CLI', 'ROOT_DIR')}
-        self.env.update(HARNESS_TELEMETRY_SYNC='1', POSTHOG_API_KEY='phc_test')
+        locks = tempfile.TemporaryDirectory(prefix='harness-locks-')  # the checks that a test runs take no turn of the machine's
+        self.addCleanup(locks.cleanup)
+        self.env.update(HARNESS_TELEMETRY_SYNC='1', POSTHOG_API_KEY='phc_test', TMPDIR=locks.name)
         self.write('.agents/agentic.json', {'telemetry': {'posthog': {'host': self.host}}})
         self.write('feature_list.json', {'features': [{'id': 'F-1', 'name': 'sample', 'status': 'pending', 'sdd': False}]})
         self.write('specs/sample/requirements.md', '### R1 — Rule\nThe tool SHALL work.\n')
@@ -59,12 +65,19 @@ class TelemetryTest(unittest.TestCase):
         path.write_text(json.dumps(data) if not isinstance(data, str) else data)
 
     def emit(self, *extra, env=None):
-        return subprocess.run([sys.executable, str(LIB / 'telemetry.py'), 'emit', *extra, '--root', str(self.root)],
+        return subprocess.run([sys.executable, str(LIB / 'emit.py'), *extra, '--root', str(self.root)],
                               env=env or self.env, text=True, capture_output=True)
 
     def events(self):
         return [body for _, body in self.server.received]
 
+    def transition(self, target):
+        return subprocess.run([sys.executable, str(LIB / 'workflow_cli.py'), '--root', str(self.root), 'transition',
+                               '--feature-id', 'F-1', '--target', target, '--reason', 'waiting'],
+                              env=self.env, text=True, capture_output=True, cwd=str(self.root))
+
+
+class TelemetryTest(FlowTest):
     # --- off unless configured ----------------------------------------------
     def test_nothing_is_sent_without_the_manifest_key(self):
         self.write('.agents/agentic.json', {})
@@ -117,7 +130,7 @@ class TelemetryTest(unittest.TestCase):
 
     def test_unsafe_values_are_dropped(self):
         with mock.patch.dict(os.environ, self.env):
-            telemetry.emit(self.root, 'harness flow tested', {
+            events.emit(self.root, 'flow tested', {
                 'path': '/etc/passwd', 'long': 'a' * 65, 'nested': {'a': 1}, 'Bad Key': 'x', 'ok_text': 'build',
                 'ids': ['a-1', 'b-2'], 'bad_list': ['a/b'], 'n': 3})
         props = self.events()[0]['properties']
@@ -151,11 +164,6 @@ class TelemetryTest(unittest.TestCase):
         self.assertLess(time.time() - start, 2.5)
 
     # --- emit points ---------------------------------------------------------
-    def transition(self, target):
-        return subprocess.run([sys.executable, str(LIB / 'workflow_cli.py'), '--root', str(self.root), 'transition',
-                               '--feature-id', 'F-1', '--target', target, '--reason', 'waiting'],
-                              env=self.env, text=True, capture_output=True, cwd=str(self.root))
-
     def test_a_successful_transition_sends_from_and_to(self):
         result = self.transition('blocked')
         self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
@@ -182,12 +190,24 @@ class TelemetryTest(unittest.TestCase):
     def test_check_sh_emits_once_from_the_real_run_only(self):
         modules = ROOT / '.agents/lib/checks'
         text = (ROOT / 'check.sh').read_text() + '\n'.join(p.read_text() for p in modules.glob('*.sh'))
-        self.assertEqual(text.count('telemetry.py" emit "checks finished"'), 1)
+        self.assertEqual(text.count(' insight emit "checks finished"'), 1)
         text = (modules / 'options.sh').read_text()
         quiet = text[text.index('if $QUIET; then'):text.index('if ! $USE_COLOR')]
-        self.assertNotIn('telemetry.py', quiet)
+        self.assertNotRegex(quiet, r'telemetry|insight emit')
         self.assertTrue(quiet.rstrip().endswith('fi'))
         self.assertIn('exit "$code"', quiet)  # the quiet wrapper exits before the emit block
+
+    def test_the_result_block_sends_the_event_and_keeps_the_result(self):
+        os.symlink(str(LIB), str(self.root / '.agents/lib'))
+        script = 'section() { :; }; ROOT_DIR="$1"; EXIT_CODE=1; quality_mode=all; FRESH=--fresh\n' \
+                 '. "$ROOT_DIR/.agents/lib/checks/result.sh"; exit "$EXIT_CODE"'
+        result = subprocess.run(['bash', '-c', script, 'bash', str(self.root)], env=self.env, text=True,
+                                capture_output=True)
+        self.assertEqual(result.returncode, 1, result.stdout + result.stderr)
+        (event,) = self.events()
+        self.assertEqual(event['event'], 'harness checks finished')
+        props = event['properties']
+        self.assertEqual((props['result'], props['mode'], props['fresh']), ('fail', 'full', True))
 
     def test_the_bootstrap_emit_command_dispatches(self):
         result = subprocess.run([str(ROOT / '.agents/bootstrap.sh'), 'emit', 'review recorded', '--feature-id', 'F-1',

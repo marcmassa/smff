@@ -4,8 +4,8 @@
 The inventory (.harness/installed.json) records which framework release a
 project installed, the format versions it uses, and a baseline SHA-256 for
 every path the framework owns. Updates, cleanup, and removal work from that
-list, never from whole directories. Nothing here changes a project file other
-than the inventory itself.
+list, never from whole directories. Nothing here changes a file: the inventory
+begins in install_record.py.
 """
 import argparse
 import hashlib
@@ -21,14 +21,6 @@ INVENTORY = '.harness/installed.json'
 VERSION = re.compile(r'^\d+\.\d+\.\d+$')
 LEGACY = 'legacy'
 SKIPPED_DIRECTORIES = {'.git', '.harness', '__pycache__', 'node_modules'}
-# Created once at install and owned by the project afterwards; an update never replaces them.
-SEED_FILES = {'feature_list.json', 'DESIGN.md', 'README.md', 'LICENSE', 'SECURITY.md',
-              '.gitignore', '.agents/agentic.json'}
-SEED_PREFIXES = ('progress/', 'steering/', 'examples/',
-                 # Scaffolds a project replaces with its own roles and hooks during /init.
-                 '.agents/subagents/architect-qa/', '.agents/subagents/harness/', '.agents/subagents/spec-author/',
-                 '.agents/subagents/implementer/', '.agents/subagents/reviewer/',
-                 '.agents/subagents/templates/', 'hooks/on-')
 
 
 def declared():
@@ -79,18 +71,6 @@ def plain_path(relative):
     return path.as_posix()
 
 
-def ownership(relative):
-    if relative in SEED_FILES or relative.startswith(SEED_PREFIXES):
-        return 'seed'
-    # Synced skills come from the registry (sync-skills.sh), not from a framework release.
-    if relative.startswith('.agents/skills/') and relative.count('/') > 2:
-        return 'seed'
-    if relative.startswith('specs/') and relative != 'specs/README.md' \
-            and not relative.startswith('specs/templates/'):
-        return 'seed'
-    return 'framework'
-
-
 def digest(path):
     return hashlib.sha256(path.read_bytes()).hexdigest()
 
@@ -108,38 +88,6 @@ def payload(root):
                 continue
             found.append(path.relative_to(root).as_posix())
     return sorted(found)
-
-
-def _document(framework_version, files, adopted=None):
-    formats = declared()['formats']
-    document = {'format_version': formats['inventory']['current'],
-                'framework_version': framework_version,
-                'manifest_format': formats['manifest']['current'],
-                'work_record_format': formats['work_record']['current'],
-                'files': files}
-    if adopted is not None:
-        document['adopted'] = adopted
-    return document
-
-
-def _write(root, document):
-    target = Path(root) / INVENTORY
-    if target.parent.is_symlink() or target.is_symlink():
-        raise ValueError('.harness must not be a symlink')
-    target.parent.mkdir(exist_ok=True)
-    target.write_text(json.dumps(document, indent=2, sort_keys=True) + '\n', encoding='utf-8')
-
-
-def create(root):
-    """Record a fresh install: every installed file, its owner class, and its baseline digest."""
-    root = Path(root).resolve()
-    if (root / INVENTORY).exists():
-        raise ValueError(INVENTORY + ' already exists; an install is recorded once')
-    files = {relative: {'sha256': digest(root / relative), 'ownership': ownership(relative)}
-             for relative in payload(root)}
-    _write(root, _document(declared()['framework_version'], files))
-    return {'created': INVENTORY, 'framework_version': declared()['framework_version'],
-            'files': len(files)}
 
 
 def load(root):
@@ -187,55 +135,10 @@ def status(root):
         if path.is_symlink() or not path.is_file():
             result['missing'].append(relative)
         elif entry['sha256'] is None:
-            result['uncertain'].append(relative)
+            result['modified' if entry['ownership'] == 'seed' else 'uncertain'].append(relative)
         else:
             result['unchanged' if digest(path) == entry['sha256'] else 'modified'].append(relative)
     return document, result
-
-
-def adopt(root, release_root, known=None):
-    """Give an install that predates inventories one, judged against a known release tree.
-
-    A file identical to the release is owned with that baseline. `known` maps a
-    path to the digests of its earlier published versions: a file equal to one
-    of them is an untouched older release, owned with its current digest, and
-    updates may replace it. Any other file cannot be told apart from a local
-    edit, so it is recorded as uncertain (no baseline) and every later update
-    treats it as a conflict. Starter files and files the release does not ship
-    are not recorded: they stay the project's.
-    """
-    root, release_root = Path(root).resolve(), Path(release_root).resolve()
-    if (root / INVENTORY).exists():
-        raise ValueError(INVENTORY + ' already exists; adoption applies only to installs without one')
-    release = load(release_root)
-    if release is None:
-        raise ValueError('the release tree has no {}; pass a directory produced by '
-                         './.agents/bootstrap.sh export'.format(INVENTORY))
-    if not declared()['update_from'].get('legacy_adoption'):
-        raise ValueError('this framework release does not support legacy adoption')
-    files, matched, earlier, uncertain = {}, 0, 0, 0
-    for relative, entry in sorted(release['files'].items()):
-        path = root / relative
-        if path.is_symlink() or not path.is_file():
-            continue
-        current = digest(path)
-        if entry['ownership'] == 'seed':
-            pass  # the project's own file from the start; its content is not judged
-        elif current == entry['sha256']:
-            matched += 1
-        elif current in (known or {}).get(relative, ()):
-            earlier += 1
-        else:
-            uncertain += 1
-            current = None
-        files[relative] = {'sha256': current, 'ownership': entry['ownership']}
-    if not files:
-        raise ValueError('no file of this project matches the release; is this a Harness SDD install?')
-    _write(root, _document(LEGACY, files, adopted={
-        'compared_with': release['framework_version'], 'matched': matched,
-        'earlier_release': earlier, 'uncertain': uncertain}))
-    return {'created': INVENTORY, 'framework_version': LEGACY, 'matched': matched,
-            'earlier_release': earlier, 'uncertain': uncertain}
 
 
 def describe(root):
@@ -263,17 +166,11 @@ def main(argv=None):
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('--root', default='.')
     action = parser.add_mutually_exclusive_group(required=True)
-    action.add_argument('--create', action='store_true')
-    action.add_argument('--adopt', metavar='RELEASE_TREE')
     action.add_argument('--check', action='store_true', help='validate format versions; read-only')
     action.add_argument('--describe', action='store_true')
     args = parser.parse_args(argv)
     try:
-        if args.create:
-            print(json.dumps(create(args.root), sort_keys=True))
-        elif args.adopt:
-            print(json.dumps(adopt(args.root, args.adopt), sort_keys=True))
-        elif args.check:
+        if args.check:
             check_manifest(args.root)
             load(args.root)
         else:

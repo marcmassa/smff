@@ -10,6 +10,7 @@ import unittest
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / '.agents/lib'))
 
+import install_record  # noqa: E402
 import inventory  # noqa: E402
 
 BOOTSTRAP = ROOT / '.agents/bootstrap.sh'
@@ -94,8 +95,8 @@ class ExportInventoryTests(InventoryTest):
         for seed in ('feature_list.json', '.agents/agentic.json', 'DESIGN.md', 'progress/current.md'):
             self.assertEqual(files[seed]['ownership'], 'seed', seed)
         self.assertEqual(files['check.sh']['sha256'], inventory.digest(self.root / 'check.sh'))
-        self.assertEqual(inventory.ownership('.agents/skills/some-skill/SKILL.md'), 'seed')
-        self.assertEqual(inventory.ownership('.agents/skills/sync-skills.sh'), 'framework')
+        self.assertEqual(install_record.ownership('.agents/skills/some-skill/SKILL.md'), 'seed')
+        self.assertEqual(install_record.ownership('.agents/skills/sync-skills.sh'), 'framework')
 
     def test_export_is_deterministic_and_carries_no_maintainer_history(self):
         second = Path(self.shared.name) / 'release-again'
@@ -121,7 +122,7 @@ class ExportInventoryTests(InventoryTest):
     def test_install_is_recorded_once(self):
         self.install()
         with self.assertRaisesRegex(ValueError, 'already exists'):
-            inventory.create(self.root)
+            install_record.create(self.root)
 
 
 class UnknownVersionTests(InventoryTest):
@@ -210,16 +211,16 @@ class LegacyAdoptionTests(InventoryTest):
     def test_adoption_needs_a_release_tree_and_never_replaces_an_inventory(self):
         self.legacy()
         with self.assertRaisesRegex(ValueError, 'has no .harness/installed.json'):
-            inventory.adopt(self.root, ROOT)
-        inventory.adopt(self.root, self.exported)
+            install_record.adopt(self.root, ROOT)
+        install_record.adopt(self.root, self.exported)
         with self.assertRaisesRegex(ValueError, 'already exists'):
-            inventory.adopt(self.root, self.exported)
+            install_record.adopt(self.root, self.exported)
 
     def test_adoption_of_an_unrelated_directory_is_refused(self):
         self.root.mkdir(parents=True)
         (self.root / 'unrelated.txt').write_text('x')
         with self.assertRaisesRegex(ValueError, 'no file of this project matches'):
-            inventory.adopt(self.root, self.exported)
+            install_record.adopt(self.root, self.exported)
 
 
 if __name__ == '__main__':

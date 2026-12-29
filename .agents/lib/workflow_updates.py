@@ -1,21 +1,28 @@
-"""Record-only workflow operations: approval, scope, evidence, checks, review, recovery.
+"""Operations on the work record: creation, approval, scope, evidence, checks, review, recovery.
 
-Each one applies its change to the record as it is on disk under the workflow
-lock (workflow_io.update_record), so concurrent commands cannot lose updates.
+A project has work records only under a team policy. Each change applies to the record as it is
+on disk under the workflow lock (workflow_io.update_record), so concurrent commands cannot lose
+updates.
 """
 from pathlib import Path
 import subprocess
 
-from approval import (PENDING, REPOSITORY_UNAVAILABLE, digest_from_spec_dir,  # noqa: F401
-                      task_structure_digest)
-from classification import require_human_decision
+from approval import task_structure_digest
+from approval_managed import PENDING
+from classification import (require_human_decision, require_lightweight_history, require_new_record,
+                            validate_classification)
 from evidence import requirement_ids, validate_evidence_item
+import git_candidate
 import git_state
-from team_policy import authorize, load_active_policy, validate_exception, validate_repository_review
+import ownership
+import safe_fs
+from spec_paths import gate_spec_dir
+from team_policy import (HIGH_RISK, authorize, load_active_policy, validate_exception,
+                         validate_repository_review)
 from workflow import find_feature, spec_directory, spec_state
-from workflow_io import (FEATURE_LIST, UNMANAGED, load_state_text, managed, read_record_text,
-                         update_record, workflow_lock, write_state_json)
-from workflow_store import rollback_incomplete
+from workflow_io import UNMANAGED, _allowed_journal_path, create_exclusive, managed, update_record, validate_record
+from workflow_state import _recovery, read_record_text, record_relative
+from workflow_store import JOURNAL, parse_json, render_json, workflow_lock
 
 
 def _require_in_progress(feature):
@@ -23,18 +30,68 @@ def _require_in_progress(feature):
         raise ValueError('closing evidence requires an in_progress feature')
 
 
-def record_approval(root, feature_id, reviewer, role, evidence_ref, pull_request=None):
+def create_record(root, feature_id, owner, branch, worktree, dependencies=(), lightweight=None):
+    """Register work before it starts; a deleted record is restored, never re-registered."""
+    with workflow_lock(root):
+        root_path, _text, data, policy = managed(root)
+        feature = find_feature(data, feature_id)
+        relative = record_relative(feature)
+        full = feature.get('sdd') is not False
+        status = feature.get('status')
+        if full and lightweight:
+            raise ValueError('sdd features use the full route; lightweight fields do not apply')
+        if full and status not in ('pending', 'spec_ready'):
+            raise ValueError('a full SDD record is created before implementation (pending or '
+                             'spec_ready); {} is {}'.format(feature_id, status))
+        if safe_fs.exists(root_path, relative):
+            raise ValueError('work record already exists; existing owner was not replaced')
+        require_new_record(root_path, relative, feature)
+        ownership.check_dependencies({item.get('id') for item in data['features']}, feature['id'],
+                                     list(dependencies))
+        revision = git_state.head(root_path)
+        record = {'format_version': 1, 'feature_id': feature['id'], 'status': status,
+                  'owner': owner, 'claim': ownership.new_claim(owner, revision),
+                  'branch': branch, 'worktree': worktree,
+                  'dependencies': list(dependencies), 'revision': revision,
+                  'risk': 'full' if full else 'lightweight',
+                  'spec_dir': gate_spec_dir(root_path, feature) if full else None,
+                  'approval': None, 'handoff': None, 'evidence': []}
+        if not full:
+            record['lightweight'] = _lightweight_intake(root_path, policy, feature, status,
+                                                        lightweight)
+        validate_record(record)
+        try:
+            create_exclusive(root_path, relative, render_json(record))
+        except FileExistsError:
+            raise ValueError('work record already exists; existing owner was not replaced')
+    return {'created': relative, 'risk': record['risk']}
+
+
+def _lightweight_intake(root_path, policy, feature, status, lightweight):
+    if not lightweight:
+        raise ValueError('non-sdd work requires scope, rationale, author role, and a human '
+                         'classification decision')
+    if status != 'pending':
+        raise ValueError('lightweight classification is recorded before work starts; {} is {}'
+                         .format(feature['id'], status))
+    classification = {'decision': 'lightweight', 'authorized_by': lightweight.get('classified_by'),
+                      'evidence_ref': lightweight.get('classification_ref'),
+                      'risk_flags_declared_false': sorted(HIGH_RISK)}
+    intake = {'scope': lightweight.get('scope'), 'risk_rationale': lightweight.get('risk_rationale'),
+              'author_role': lightweight.get('author_role'),
+              'risk_flags': {flag: False for flag in sorted(HIGH_RISK)},
+              'classification': classification}
+    validate_classification(policy, intake)
+    require_lightweight_history(root_path, feature)
+    return intake
+
+
+def record_approval(root, feature_id, reviewer, role, evidence_ref, pull_request=None, read=None):
     """Store a declared human decision bound to current spec bytes. Not authentication.
 
     In repository mode the decision names the pull request whose provider review
     the trusted verifier will check; until then it is pending-trusted-verification.
     """
-    with workflow_lock(root):
-        root_path, text, data = load_state_text(root)
-        if load_active_policy(root_path) is None:
-            return _approve_unmanaged(root_path, text, data, feature_id, reviewer, evidence_ref,
-                                      pull_request)
-
     def mutate(root_path, feature, policy, record):
         if record['risk'] != 'full':
             raise ValueError('lightweight work has no spec approval')
@@ -44,9 +101,7 @@ def record_approval(root, feature_id, reviewer, role, evidence_ref, pull_request
         if not isinstance(reviewer, str) or not reviewer.strip():
             raise ValueError('approval reviewer is required')
         spec_dir = spec_directory(root_path, feature)
-        decision = {'spec_digest': digest_from_spec_dir(spec_dir),
-                    'task_digest': task_structure_digest((spec_dir / 'tasks.md').read_bytes()),
-                    'review_mode': policy['review_mode'], 'reviewer': reviewer, 'role': role,
+        decision = {**spec_state(spec_dir, read), 'review_mode': policy['review_mode'], 'reviewer': reviewer, 'role': role,
                     'evidence_ref': evidence_ref, 'approved_revision': git_state.head(root_path),
                     'assurance': 'declared-local-decision'}
         if policy['review_mode'] == 'repository':
@@ -64,26 +119,6 @@ def record_approval(root, feature_id, reviewer, role, evidence_ref, pull_request
         return {'approved': feature_id, 'spec_digest': decision['spec_digest'],
                 'assurance': decision['assurance']}
     return update_record(root, feature_id, mutate)
-
-
-def _approve_unmanaged(root_path, text, data, feature_id, reviewer, evidence_ref, pull_request):
-    """Without a policy there are no roles: bind the declared decision to the spec bytes."""
-    feature = find_feature(data, feature_id)
-    if feature.get('sdd') is False:
-        raise ValueError('non-sdd work has no spec approval')
-    if feature.get('status') not in ('spec_ready', 'in_progress', 'blocked', 'done'):
-        raise ValueError('approval requires a spec_ready, in_progress, blocked, or done feature')
-    if pull_request is not None:
-        raise ValueError('--pull-request applies only to repository review mode')
-    for value in (reviewer, evidence_ref):
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError('approval requires a declared reviewer and evidence reference')
-    feature['spec_approval'] = dict(spec_state(spec_directory(root_path, feature)),
-                                    reviewer=reviewer, evidence_ref=evidence_ref,
-                                    assurance='declared-unmanaged-no-roles')
-    write_state_json(root_path, FEATURE_LIST, text, data)
-    return {'approved': feature_id, 'spec_digest': feature['spec_approval']['spec_digest'],
-            'assurance': 'declared-unmanaged-no-roles'}
 
 
 def record_scope_change(root, feature_id, reason, authorized_by, affected_controls, reapproval):
@@ -152,7 +187,7 @@ def run_checks(root, feature_id):
     _require_in_progress(feature)
     if read_record_text(root_path, feature)[1] is None:
         raise ValueError('no work record for {}; run workflow-init first'.format(feature_id))
-    dirty = git_state.candidate_paths_dirty(root_path)
+    dirty = git_candidate.candidate_paths_dirty(root_path)
     if dirty:
         raise ValueError('commit the candidate before checks: ' + ', '.join(sorted(dirty)[:10]))
     revision = git_state.head(root_path)
@@ -163,7 +198,7 @@ def run_checks(root, feature_id):
 
     def mutate(root_path, feature, policy, record):
         _require_in_progress(feature)
-        if git_state.head(root_path) != revision or git_state.candidate_paths_dirty(root_path):
+        if git_state.head(root_path) != revision or git_candidate.candidate_paths_dirty(root_path):
             raise ValueError('candidate changed while checks were running; nothing recorded')
         record['checks'] = [check for check in record.get('checks') or []
                             if check.get('id') != 'check.sh'] + [entry]
@@ -189,19 +224,8 @@ def record_review(root, feature_id, reviewer, role, decision, evidence_ref, acce
     return update_record(root, feature_id, mutate)
 
 
-def _recovery(event, authorized_by, evidence_ref, assurance):
-    return {'event': event, 'authorized_by': authorized_by, 'evidence_ref': evidence_ref,
-            'decision': 'human-confirmed-no-automatic-rerun', 'assurance': assurance}
-
-
 def recover_hook(root, feature_id, event, authorized_by, evidence_ref):
     """Record a human decision to continue; side effects are deliberately not rerun."""
-    with workflow_lock(root):
-        root_path, text, data = load_state_text(root)
-        if load_active_policy(root_path) is None:
-            return _recover_unmanaged(root_path, text, data, feature_id, event, authorized_by,
-                                      evidence_ref)
-
     def mutate(root_path, feature, policy, record):
         require_human_decision(policy, 'scope', authorized_by, evidence_ref)
         pending = record.get('pending_hook')
@@ -214,20 +238,46 @@ def recover_hook(root, feature_id, event, authorized_by, evidence_ref):
     return update_record(root, feature_id, mutate)
 
 
-def _recover_unmanaged(root_path, text, data, feature_id, event, authorized_by, evidence_ref):
-    """Without a policy there are no roles; the decision is recorded as declared text."""
-    feature = find_feature(data, feature_id)
-    pending = feature.get('pending_hook')
-    if not isinstance(pending, dict) or pending.get('event') != event:
-        raise ValueError('matching failed hook event is not pending')
-    for value in (authorized_by, evidence_ref):
-        if not isinstance(value, str) or not value.strip():
-            raise ValueError('recovery requires a declared authorizer and evidence reference')
-    feature.pop('pending_hook')
-    feature['last_hook_recovery'] = _recovery(event, authorized_by, evidence_ref,
-                                              'declared-unmanaged-no-roles')
-    write_state_json(root_path, FEATURE_LIST, text, data)
-    return {'recovered': event, 'side_effects': 'not-rerun', 'assurance': 'declared-unmanaged-no-roles'}
+def _journal_entries(text):
+    journal = parse_json(text, JOURNAL)
+    if not isinstance(journal, dict) or journal.get('format_version') != 1:
+        raise ValueError('unsupported or malformed transition journal; resolve it manually')
+    entries = journal.get('files')
+    if not isinstance(entries, list) or not entries or not isinstance(journal.get('feature_id'), str):
+        raise ValueError('unsupported or malformed transition journal; resolve it manually')
+    seen = set()
+    for entry in entries:
+        relative = entry.get('path') if isinstance(entry, dict) else None
+        if not isinstance(relative, str) or not _allowed_journal_path(relative):
+            raise ValueError('transition journal names a path outside workflow state')
+        if relative in seen:
+            raise ValueError('transition journal names a file twice')
+        seen.add(relative)
+        for side in ('before', 'after'):
+            if not isinstance(entry.get(side), str):
+                raise ValueError('transition journal entry is incomplete')
+            if not isinstance(parse_json(entry[side], '{} {} text'.format(relative, side)), dict):
+                raise ValueError('transition journal {} text of {} is not an object'.format(
+                    side, relative))
+    return journal, entries
+
+
+def rollback_incomplete(root):
+    """Restore pre-mutation contents; refuse if anything changed beyond the journal."""
+    with workflow_lock(root):
+        if not safe_fs.exists(root, JOURNAL):
+            raise ValueError('no incomplete workflow mutation is recorded')
+        text = safe_fs.read_text(root, JOURNAL)
+        journal, entries = _journal_entries(text)
+        for entry in entries:
+            current = safe_fs.read_text(root, entry['path'])
+            if current not in (entry['before'], entry['after']):
+                raise ValueError('{} changed after the interrupted mutation; resolve it manually'
+                                 .format(entry['path']))
+        for entry in entries:
+            safe_fs.write_text(root, entry['path'], entry['before'])
+        safe_fs.unlink(root, JOURNAL)
+    return {'rolled_back': journal['feature_id'], 'attempted_target': journal.get('target')}
 
 
 def rollback_mutation(root, authorized_by, evidence_ref):

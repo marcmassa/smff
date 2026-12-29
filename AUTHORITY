@@ -1,12 +1,13 @@
 # Authority
 
 This document certifies the authority of the author over the
-**Harness SDD Template** project.
+**SMFF — Small Modular Factory Framework** project (formerly **Harness SDD Template**).
 
 ## Project
 
-- **Name:** Harness SDD Template
-- **Repository:** https://github.com/marcmassa/harness-sdd-template
+- **Name:** SMFF — Small Modular Factory Framework
+- **Former name:** Harness SDD Template (renamed 2026-12-21; same project and repository)
+- **Repository:** https://github.com/marcmassa/smff
 - **Purpose:** Template for adopting Harness Engineering + Spec Driven
   Development (SDD) in any software project, CLI-agnostic
   (opencode, gemini-cli, claude-code, etc...).
@@ -19,8 +20,8 @@ This document certifies the authority of the author over the
 
 ## Authority Statement
 
-The author of this project is the sole copyright holder of the
-**Harness SDD Template** and all of its contents, including but not
+The author of this project is the sole copyright holder of
+**SMFF** (formerly the **Harness SDD Template**) and all of its contents, including but not
 limited to:
 
 - The canonical manifest at `.agents/agentic.json`.
@@ -60,9 +61,10 @@ The only obligations of the MIT License are:
 
 ## Trademarks
 
-The names "Harness Engineering", "Harness SDD", and the project name
-"Harness SDD Template" are descriptive of the methodology and the
-project itself and are not registered trademarks of the author. They
+The names "SMFF", "Small Modular Factory Framework", "Harness Engineering",
+"Harness SDD", and the former project name "Harness SDD Template" are
+descriptive of the methodology and the project itself and are not
+registered trademarks of the author. They
 may be used by anyone to refer to this project, the methodology, or
 any derivative work, provided the MIT License terms are respected.
 
@@ -92,7 +94,7 @@ discretion:
 
 For licensing questions, contribution guidelines, or any other
 inquiry related to the authority over this project, open an issue at
-https://github.com/marcmassa/harness-sdd-template/issues.
+https://github.com/marcmassa/smff/issues.
 
 ---
 

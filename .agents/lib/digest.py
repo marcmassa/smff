@@ -22,9 +22,9 @@ from pathlib import Path, PurePosixPath
 import re
 import subprocess
 import sys
-import time
 
 from digest_extract import extract
+import run_end as run_end_event
 
 VERSION = 2
 FOLDER = 'progress/digest'
@@ -268,22 +268,6 @@ def refresh(root, cfg, only=None, check=False):
     return done
 
 
-def _fire(root):
-    """The project's own on_run_end hooks; the runner skips its built-in digest step."""
-    try:
-        hooks = json.loads((Path(root) / '.agents/agentic.json').read_text(encoding='utf-8')).get('hooks') or []
-    except (OSError, ValueError, AttributeError):
-        return None
-    if not any(isinstance(hook, dict) and hook.get('event') == 'on_run_end' for hook in hooks):
-        return None
-    runner = Path(root) / 'hooks/run-hooks.sh'
-    result = subprocess.run([str(runner), 'on_run_end'], cwd=str(root), stdin=subprocess.DEVNULL,
-                            env=dict(os.environ, HARNESS_RUN_END_DIGESTED='1'), stdout=subprocess.PIPE,
-                            stderr=subprocess.STDOUT, universal_newlines=True)
-    return None if result.returncode == 0 else 'on_run_end hooks failed: ' + (
-        result.stdout.strip().splitlines() or ['exit {}'.format(result.returncode)])[-1]
-
-
 def run_end(root, fire=True, quiet=False):
     """Refresh the digests whose source changed. Never raises; at most one line, on standard error."""
     notes = []
@@ -294,28 +278,10 @@ def run_end(root, fire=True, quiet=False):
     except Exception as error:  # noqa: BLE001 - the end of a run is never failed by its digest
         notes.append('context digest: {}'.format(error))
     if fire:
-        try:
-            failed = _fire(root)
-        except OSError as error:
-            failed = 'on_run_end hooks: {}'.format(error)
-        notes += [failed] if failed else []
-    if notes and not quiet:
-        line = 'digest: ' + '; '.join(notes)
-        print(line if len(line) <= 240 else line[:239] + '…', file=sys.stderr)
+        notes += run_end_event.fire(root)
+    if not quiet:
+        run_end_event.say(notes)
     return 0
-
-
-def _drain(stream, seconds=0.2):
-    """Take what the CLI sends (the event carries nothing a digest needs) without waiting on an open stream."""
-    import select
-    end = time.monotonic() + seconds
-    try:
-        while not stream.isatty():
-            left = end - time.monotonic()
-            if left <= 0 or not select.select([stream], [], [], left)[0] or not os.read(stream.fileno(), 65536):
-                return
-    except (OSError, ValueError):
-        return
 
 
 def main(argv=None):
@@ -335,7 +301,7 @@ def main(argv=None):
     args = parser.parse_args(argv)
     if args.action == 'run-end':
         if args.hook_input:
-            _drain(sys.stdin)
+            run_end_event.drain(sys.stdin)
         return run_end(args.root, fire=not args.no_hooks)
     try:
         if args.action is None:

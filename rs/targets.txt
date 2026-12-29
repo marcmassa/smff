@@ -1,0 +1,3 @@
+# Where the program was run, so `build.sh --pack` offers it: the target, how Rust calls it, the day, and the computer.
+aarch64-darwin aarch64-apple-darwin 2026-12-28 an Apple M2 Pro with macOS 27.3
+aarch64-linux aarch64-unknown-linux-musl 2026-12-28 Debian 12 in a container of that Mac, with a kernel of Linux of its own

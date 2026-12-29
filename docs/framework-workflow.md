@@ -7,7 +7,7 @@
 | Pillar | Meaning | Implementation |
 |---|---|---|
 | **1. The Repo IS the System** | All info an agent needs is in the repo, not in the dev's mind | `AGENTS.md`, `feature_list.json`, `specs/`, `progress/`, `docs/` |
-| **2. Spec Driven Development** | No code is written until requirements are specified, designed, and approved by a human | `specs/<ID>-<name>/{requirements,design,tasks}.md` with R<n> ↔ test traceability |
+| **2. Spec Driven Development** | For SDD features, no code is written until requirements are specified, designed, and approved by a human | `specs/<ID>-<name>/{requirements,design,tasks}.md` with R<n> ↔ test traceability |
 | **3. Operational Memory on Disk** | Session state, decisions, and backlog live in files, not in the chat | `progress/{current,progress,backlog,decisions,handoff}.md` |
 | **4. Executable Verification** | A script (`check.sh`) validates builds, tests, spec integrity, and harness rules | `check.sh` — the gateway for declaring a task as `done` |
 | **5. Customizable Agent Behavior** | Steering files customize per-role directives; lifecycle hooks automate SDD transition points | `agentic.json#steering[]` and `#hooks[]`, managed via `bootstrap.sh add-steering` / `add-hook` |
@@ -21,7 +21,7 @@ Once the framework is installed, the day-to-day workflow follows the SDD state m
 ```
                       ┌──────────────────────────────────────────┐
                       │           feature_list.json              │
-                      │  (one feature at a time, sdd:true/false) │
+                      │  (SDD feature, sdd:true)                 │
                       └──────────────────────────────────────────┘
                                         │
                                         ▼
@@ -48,8 +48,9 @@ Once the framework is installed, the day-to-day workflow follows the SDD state m
                                │  (implementing)  │
                                └────────┬─────────┘
                                         │ implementer follows tasks.md
-                                        │ reviewer validates R<n>↔test traceability
                                         │ check.sh passes
+                                        │ reviewer validates R<n>↔test traceability
+                                        │ default gates require review and merge in Git
                                         ▼
                                ┌─────────────────┐
                                │     done         │
@@ -61,8 +62,13 @@ Once the framework is installed, the day-to-day workflow follows the SDD state m
 
 ## Template Installation Lifecycle
 
-The short path is one command, which performs the three stages below for the
-sub-agents and runs the completion gate:
+An agent installs SMFF by following [`.agents/INSTALL.md`](../.agents/INSTALL.md): from the questions for the
+person to `./check.sh` in green, in an empty folder or in a repository with code. This section explains the step
+of that page that shapes the sub-agents.
+
+On a fresh manifest the short path is one command, which performs the three
+stages below for the sub-agents, runs the gate and says how much text is left
+to write. If the project has a `PROJECT.md`, agree on it first:
 
 ```bash
 ./.agents/bootstrap.sh init --apply --clis claude-code --implementer 'python=**/*.py'
@@ -123,9 +129,9 @@ When you copy this framework into a project, the sub-agents ship as **scaffolds*
    │  STAGE 3 — REMOVE                                                    │
    │  $ ./.agents/bootstrap.sh remove-examples --yes                     │
    │                                                                     │
-    │  Drops all _template_*_examples[] and _template_lifecycle from       │
+    │  Drops _template_subagents_examples[] and _template_lifecycle from   │
     │  .agents/agentic.json. Entries already promoted to subagents[],     │
-    │  steering[], hooks[] are NOT affected. Re-renders all adapters.     │
+    │  steering[], hooks[] stay. Re-renders the selected adapters.        │
     └────────────────────────────────────┬────────────────────────────────┘
                                         │
                                         ▼
@@ -133,37 +139,39 @@ When you copy this framework into a project, the sub-agents ship as **scaffolds*
     │  FINAL — project-only manifest                                      │
     │                                                                     │
     │  subagents[] / steering[] / hooks[] = the project's definitions.    │
-    │  No _template_* residue, no placeholder entries, no leftover        │
-   │  scaffold metadata. Just the project, shaped by the project.        │
+    │  Steering and hook examples stay in the manifest.                   │
+   │  Only active entries are rendered.                                  │
    └─────────────────────────────────────────────────────────────────────┘
 ```
 
 The intent is documented **inside the manifest itself** at `agentic.json#_template_lifecycle` — the lifecycle is part of the project's source of truth, not external documentation that can drift.
 
-The completion gate (`bootstrap.sh init --validate`) catches the common agent mistakes observed during real-world testing:
+`bootstrap.sh init --validate` checks the shape of the manifest and catches the common agent mistakes observed during real-world testing:
 - Scaffold metadata leaked into `subagents[]` (`_lifecycle`, `_intent`, `category`)
-- Description copied verbatim from the scaffold (not customized)
+- Invalid role mode (must be `primary` or `subagent`)
 - Scaffolds not dropped (`_template_subagents_examples[]` still present)
 - `role_file` pointing to a non-existent file
 - Required fields missing (`name`, `mode`, `description`, `role_file`, `permission`)
 
-The agent MUST loop until `--validate` exits 0. Do not declare `/init` done otherwise.
+It does not see text still to write. The install is complete when `./.agents/bootstrap.sh init --pending` and
+`./check.sh` both exit 0; do not declare `/init` done before.
 
 ---
 
-## Template Structure
+## Structure of a Project
 
 ```
-harness-sdd-template/
+<your project>/
 ├── AGENTS.md                  # Navigation map for agents (read this first)
-├── README.md                  # This file
+├── PROJECT.md                 # The agreed project brief
+├── README.md                  # What the project is
 ├── DESIGN.md                  # High-level architecture (fill in for your project)
-├── SECURITY.md                # Security policy
 ├── check.sh                   # Verification gateway (lint, test, spec integrity, ...)
-├── feature_list.json          # Source of truth for features (one at a time)
+├── feature_list.json          # Features and rules.maxConcurrent (default 1)
 │
 ├── .agents/                   # Framework internals
 │   ├── agentic.json           #   Canonical manifest (source of truth)
+│   ├── INSTALL.md             #   How an agent installs SMFF in a project
 │   ├── BOOTSTRAP.md           #   LLM fallback for unknown CLIs
 │   ├── bootstrap.sh           #   Renderer dispatcher
 │   ├── adapters/              #   CLI adapter templates (opencode, gemini-cli, claude-code, cursor, codex, ...)
@@ -185,15 +193,12 @@ harness-sdd-template/
 │   ├── README.md              #   How to write a spec
 │   └── templates/             #   EARS templates (requirements, design, tasks)
 │
-├── progress/                  # Operational memory on disk
-│   ├── current.md             #   Live session state
-│   ├── progress.md            #   Append-only history
-│   ├── backlog.md             #   Deferred items
-│   ├── decisions.md           #   Architecture Decision Records
-│   └── handoff.md             #   Hand-off notes between sessions
-│
-└── examples/                  # Reference implementations
-    └── add-user-api/          #   End-to-end SDD example (stack-agnostic REST API feature)
+└── progress/                  # Operational memory on disk
+    ├── current.md             #   Live session state
+    ├── progress.md            #   Append-only history
+    ├── backlog.md             #   Deferred items
+    ├── decisions.md           #   Architecture Decision Records
+    └── handoff.md             #   Hand-off notes between sessions
 ```
 
 The canonical source of truth is `.agents/agentic.json`. Every CLI-specific config
@@ -212,10 +217,12 @@ their own after cloning.
 | `/spec` | Create the spec for the first `pending` feature with `"sdd": true`. |
 | `/approve` | Approve a `spec_ready` feature and flip it to `in_progress`. |
 | `/implement` | Execute `tasks.md` for the feature in `in_progress`. |
-| `/done` | Run the reviewer, verify R↔test traceability, mark `done` if green. |
+| `/fix` | If `.agents/lib/verify.py` exists, fix a defect and verify its merge. |
+| `/done` | Checks, independent review, merge into the main line, and `done` with those proofs by default. |
 | `/check` | Shortcut to `./check.sh`. |
 
-These commands call the shared gates in [the workflow contract](workflow-contract.md), including optional team-policy enforcement.
+In Cursor their names begin with `harness-`. Codex and Antigravity have no such commands: ask the agent to follow `.agents/commands/<name>.md`.
+The SDD commands call the shared gates in [the workflow contract](workflow-contract.md), including optional team-policy enforcement.
 
 ---
 

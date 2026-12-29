@@ -1,4 +1,4 @@
-# ── CLI Adapter Parity & Placeholders Tests (FEAT-002) ───────
+# ── CLI Adapter Parity & Placeholders Tests ───────
 section "CLI Adapter Tests"
 if [ -f "$ROOT_DIR/tests/run-suites.sh" ]; then
 	bash "$ROOT_DIR/tests/run-suites.sh" || EXIT_CODE=1

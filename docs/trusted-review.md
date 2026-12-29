@@ -5,11 +5,14 @@ pull-request review that a trusted CI job verifies. Local commands never
 produce `provider-verified`. Only `.agents/lib/trusted_verify.py`, running in
 `.github/workflows/trusted-review.yml`, can produce it, and only that job's
 result on the pull request decides the merge when an active ruleset requires
-this workflow by source identity.
+this workflow by source identity. An installation does not bring that file, which
+only works on GitHub: copy it from the source of SMFF (step 2 of
+[Deploying it](#deploying-it-maintainer)).
 
-This page describes the configuration as written. Nothing here claims that a
-real deployment, provider call, or required check has been exercised. That
-remains external evidence for the maintainer to record.
+**What has been tried, and what has not.** Run by hand, the verifier read the real reviews of a pull request and rejected it,
+as it should. In GitHub Actions the job ran once to its end, with the answer `not-required`. It has never
+accepted a real approval (`provider-verified`), nor has a ruleset that requires it been tried. No group of people has used
+the module `team` together. The source of SMFF keeps the record with those of the release.
 
 ## Trust boundary
 
@@ -48,7 +51,8 @@ that is not the default branch.
    pull-request author, must currently approve exactly the head commit. Any
    allowed reviewer whose latest state is changes requested blocks.
 4. For each feature whose spec, work record, or `feature_list.json` entry the
-   pull request changes, at `in_progress` or `done`:
+   pull request changes, at `in_progress` or `done`, the candidate has a matching work record. Lightweight
+   work needs nothing more than the code review. For full SDD:
    - the candidate record has a repository-mode approval naming
      `pull_request` and `reviewer`;
    - the spec digest and the task-structure digest, computed from the
@@ -57,10 +61,10 @@ that is not the default branch.
    - the named reviewer currently approves a commit on that pull request whose
      own blobs hash to the same digest. An earlier spec pull request may
      supply this, as the design allows for newer implementation revisions.
-5. For `done`, the record's closure revision is an ancestor of the head and
+5. For full SDD at `done`, the record's closure revision is an ancestor of the head and
    differs from it only in `progress/` and `feature_list.json`. Tasks are
-   complete, evidence resolves to test symbols in that revision's blobs, and a
-   passing `check.sh` entry exists for it.
+   complete, automated evidence names tests that exist in that revision, manual evidence has a human
+   reviewer who is not the owner, and a passing `check.sh` entry exists for the revision.
 
 Passing yields `provider-verified`, bound to the head SHA, in the job log and
 step summary. With `review_mode: "local"` on the default branch, the job reports
@@ -72,7 +76,8 @@ step summary. With `review_mode: "local"` on the default branch, the job reports
    `repository_review` with `provider: "github"`, `repository: "owner/name"`,
    `base_branch` (the default branch), and `allowed_reviewers` (GitHub logins).
    The roles in `authority` remain local, declared labels.
-2. Deploy `.github/workflows/trusted-review.yml` to the default branch.
+2. Copy `.github/workflows/trusted-review.yml` from the source of SMFF to the
+   same path here, and bring it to the default branch.
    The checkout action is pinned to a commit. Protect the workflow, verifier,
    and policy paths through CODEOWNERS and require their owners' reviews.
 3. Create an active organization or enterprise ruleset targeting the default
@@ -92,16 +97,15 @@ step summary. With `review_mode: "local"` on the default branch, the job reports
    does not trigger on review submission, and reviews submitted through
    `pull_request_review` would run pull-request workflow code instead.
 5. Record repository approvals locally with
-   `workflow-approve --reviewer <login> --pull-request <n>`. They stay
-   `pending-trusted-verification` until the job verifies them.
+   `workflow-approve --feature-id <ID> --reviewer <login> --role <role> --evidence-ref <ref> --pull-request <n>`.
+   Local records stay `pending-trusted-verification` even after the job verifies them.
 
 ## How closure consumes the result
 
 In repository mode, closure is a pull request that carries the `done`
 transition (status, evidence, observed checks, closing review). Locally,
-`workflow-transition --target done` runs every local gate. The result is
-labeled `pending-trusted-verification`, and `workflow-check` repeats that
-label for each such record. The closure takes effect only when that pull
+`workflow-transition --feature-id <ID> --target done` checks the local gates.
+For full SDD, `workflow-check` counts approvals labeled `pending-trusted-verification`. The closure takes effect only when that pull
 request merges into the protected default branch, where the required workflow must verify the head. The local label
 continues to describe a pending result. Deployment validation must exercise
 the ruleset against a failed and a successful candidate.
@@ -121,30 +125,3 @@ the ruleset against a failed and a successful candidate.
   `validate` matrix in `ci.yml` reruns it in CI.
 - Only GitHub is supported. Other hosts use local mode, which is explicitly
   weaker.
-
-## Evidence so far
-
-Recorded 2026-11-16 against `marcmassa/harness-sdd-template`.
-
-| What | How | Result |
-|---|---|---|
-| Real provider data and real fetch | `trusted_verify.py --trusted-ci` run from a scratch clone with a repository-mode policy, the CI environment set by hand, against pull request #4 | Context accepted; pull request and reviews read from the REST API; `refs/pull/4/head` fetched and equal to the API head; rejected because no allowed reviewer other than the author had approved the head |
-| Stale head, rejected token, missing pull request | Same setup, one input changed each time | `rejected`, `provider-unavailable` (HTTP 401), `provider-unavailable` (HTTP 404); the token never appears in output |
-| No token, not in GitHub Actions | Same setup | `missing-trusted-context`, exit 2 |
-| Workflow source | Draft pull request #5 opened against a non-default base branch that carries the workflow | GitHub did not start the workflow: `pull_request_target` uses the default branch's file only |
-| First run in GitHub Actions | Pull request #6 against `main`, run 43827430983 | Triggered by `pull_request_target`; token permissions were `Contents: read`, `Metadata: read`, `PullRequests: read`; the job checked out the `main` commit `295d138`, not the pull request commit `997e14c`; the check `harness-sdd trusted review` is attached to the pull request; result `not-required`, because this repository has no repository-mode policy |
-
-Not yet observed:
-
-- A rejection or a verification inside GitHub Actions: the one observed run
-  ended at `not-required`, before any provider call.
-- The `provider-verified` result with real data. It needs an approving review
-  from an allowed reviewer who is not the pull request author, so a second
-  account.
-- How a ruleset binds the required check to this workflow.
-
-The setup that produced the first three rows is not the trusted job: the
-environment was set by a person. It shows that the code handles real provider
-responses. The privilege boundary in Actions (read-only token, trusted base
-checkout) is shown by the run on pull request #6.
-

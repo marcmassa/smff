@@ -1,6 +1,7 @@
 #!/bin/bash
 # tests/test_portable_template.sh — FEAT-006 portable template
 set -uo pipefail
+. "$(dirname "$0")/isolated.sh"
 
 if [ -n "${PORTABLE_TEST_RUNNING:-}" ]; then
     exit 0
@@ -63,7 +64,7 @@ else
 fi
 
 echo "--- R23/R24 SECURITY.md ---"
-if grep -q "Harness SDD Template" SECURITY.md && ! grep -q "5.1.x" SECURITY.md && ! grep -q "4.0.x" SECURITY.md; then
+if grep -q "SMFF" SECURITY.md && ! grep -q "5.1.x" SECURITY.md && ! grep -q "4.0.x" SECURITY.md; then
     pass "SECURITY.md names the project and drops boilerplate versions"
 else
     fail "SECURITY.md is not the portable policy"
@@ -132,55 +133,53 @@ else
     fail "GEMINI.md still hardcodes the harness default"
 fi
 
-echo "--- R18 export refuses a non-empty destination ---"
+# R18 of FEAT-006 is superseded by FEAT-012 R8: only a file in the place of one it writes refuses.
+echo "--- R18 export refuses a destination with a file in the way ---"
 refuse_dest=$(mktemp -d)
-echo keep > "$refuse_dest/keep.txt"
-before=$(cat "$refuse_dest/keep.txt")
+echo keep > "$refuse_dest/AGENTS.md"
 if ./.agents/bootstrap.sh export "$refuse_dest" >/dev/null; then
-    fail "export accepted a non-empty destination"
+    fail "export accepted a destination with a file in the way"
 else
-    if [ "$(cat "$refuse_dest/keep.txt")" = "$before" ]; then
-        pass "export refused a non-empty destination"
+    if [ "$(cat "$refuse_dest/AGENTS.md")" = "keep" ] && [ "$(ls -A "$refuse_dest")" = "AGENTS.md" ]; then
+        pass "export refused a destination with a file in the way"
     else
         fail "export wrote into a refused destination"
     fi
 fi
 rm -rf "$refuse_dest"
 
+# R19 and R21 of FEAT-006 are superseded by FEAT-012 R5: SMFF's own documents stay out, and no feature is an example.
 echo "--- R19-R22/R26 export payload and green check ---"
 export_dest=$(mktemp -d)
 rmdir "$export_dest"
 if ./.agents/bootstrap.sh export "$export_dest"; then
     missing=0
-    for f in AGENTS.md docs/framework-map.md DESIGN.md README.md LICENSE SECURITY.md check.sh docs/sdd.md .gitignore .agents/agentic.json specs/README.md hooks/run-hooks.sh steering; do
+    for f in AGENTS.md docs/framework-map.md PROJECT.md DESIGN.md README.md .agents/LICENSE check.sh docs/sdd.md .gitignore .agents/agentic.json specs/README.md hooks/run-hooks.sh steering; do
         if [ ! -e "$export_dest/$f" ]; then
             echo "  missing $f"
             missing=1
         fi
     done
-    if [ -d "$export_dest/specs/templates" ] && [ -d "$export_dest/examples" ]; then
-        :
-    else
-        missing=1
-    fi
+    [ -d "$export_dest/specs/templates" ] || missing=1
     if [ "$missing" -eq 0 ]; then pass "export payload present"; else fail "export payload incomplete"; fi
     if [ -e "$export_dest/.git" ] || [ -e "$export_dest/.env" ] || [ -e "$export_dest/AUTHORITY" ] || [ -d "$export_dest/tests" ] || [ -e "$export_dest/opencode.json" ] || [ -e "$export_dest/GEMINI.md" ] || [ -d "$export_dest/.claude" ] || [ -d "$export_dest/.agents/subagents/templates" ] || [ -d "$export_dest/specs/portable-template" ] || [ -d "$export_dest/specs/FEAT-006-portable-template" ]; then
         fail "export copied framework history"
     else
         pass "export omitted framework history"
     fi
+    if [ -e "$export_dest/LICENSE" ] || [ -e "$export_dest/SECURITY.md" ] || [ -e "$export_dest/examples" ] || cmp -s README.md "$export_dest/README.md" || cmp -s DESIGN.md "$export_dest/DESIGN.md"; then
+        fail "export copied the documents of SMFF"
+    else
+        pass "export omitted the documents of SMFF"
+    fi
     python3 - "$export_dest/feature_list.json" << 'PY'
 import json, sys
 m = json.load(open(sys.argv[1]))
-ids = [f["id"] for f in m["features"]]
-assert len(m["features"]) == 1, ids
-assert m["features"][0]["status"] == "pending"
-assert m["features"][0]["sdd"] is True
-for banned in ("FEAT-002", "FEAT-003", "FEAT-004", "FEAT-005", "FEAT-006"):
-    assert banned not in ids
+assert m["features"] == [], m["features"]
+assert m["project"].startswith("smff:write "), m["project"]
 print("ok")
 PY
-    if [ $? -eq 0 ]; then pass "exported feature list is a single pending example"; else fail "exported feature list"; fi
+    if [ $? -eq 0 ]; then pass "exported feature list has no feature and a place for the name"; else fail "exported feature list"; fi
     if grep -q "^# Current Session State" "$export_dest/progress/current.md" && ! grep -q "FEAT-006" "$export_dest/progress/current.md"; then
         pass "exported progress is a template"
     else
@@ -267,7 +266,7 @@ fi
 echo "--- R27/R28 adopted tree reaches INITIALIZED ---"
 adopt_dest=$(mktemp -d)
 rmdir "$adopt_dest"
-if ./.agents/bootstrap.sh export "$adopt_dest"; then
+if ./.agents/bootstrap.sh export "$adopt_dest" && python3 tests/install_support.py "$adopt_dest"; then
     (cd "$adopt_dest" && ./.agents/bootstrap.sh add-agent implementer --yes >/tmp/portable-add-agent.txt)
     if grep -q "^agent: implementer$" "$adopt_dest/.agents/subagents/implementer/SOUL.md"; then
         pass "add-agent scaffolded SOUL.md"

@@ -1,49 +1,51 @@
 #!/usr/bin/env bash
 # Runs the framework suites for check.sh, with bounded concurrency. Register a new suite in SUITES.
-#   HARNESS_CHECK_SERIAL=1 overrides HARNESS_CHECK_JOBS (default 2).
+#   HARNESS_CHECK_SERIAL=1 overrides HARNESS_CHECK_JOBS (default 4,
+#   or half the logical CPUs when that is fewer: the share check_resources.py lets a run use).
 set -uo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
-SUITES="test_cli_adapter_parity test_agent_template_placeholders test_steering test_hooks test_soul_md test_portable_template test_target_clis test_plugin_adapters test_token_limit test_m1 test_team_policy test_m3 test_session_brief test_work_brief test_staged_checks test_hook_runner test_inventory test_update test_capability_matrix test_docs_contract test_m5_e2e test_m4 test_release test_init_apply test_telemetry test_digest test_trace test_spec_dirs"
+SUITES="test_cli_adapter_parity test_rust test_ported test_rs_kernel test_rs_records test_rs_modules test_rs_inventory test_rs_events test_rs_log test_changes test_changes_state test_take test_twins test_switch test_on_agent test_program test_program_store test_program_history test_program_build test_program_planted test_program_projects test_program_update test_rs_base test_agent_template_placeholders test_steering test_hooks test_soul_md test_portable_template test_target_clis test_plugin_adapters test_token_limit test_m1 test_team_policy test_m3 test_session_brief test_work_brief test_staged_checks test_check_plan test_hook_runner test_inventory test_update test_update_render test_capability_matrix test_docs_contract test_m5_e2e test_m4 test_release test_init_apply test_telemetry test_panel test_panel_actions test_panel_decide test_panel_update test_panel_orders test_orders test_create test_digest test_trace test_proofs test_proofs_flow test_proofs_end test_spec_dirs test_modules test_install test_install_complete test_install_existing test_install_settings test_install_git test_install_e2e"
+# The longest start first, so that none is left alone at the end. A name that is no suite is left out.
+SLOW_SUITES="test_panel_decide test_panel_actions test_update test_update_render test_proofs test_proofs_flow test_proofs_end test_panel_update test_panel test_orders test_create test_panel_orders test_telemetry test_modules test_install_settings test_init_apply test_m5_e2e test_program_projects test_program_update test_program_store test_rust test_rs_base test_program_build test_program_planted test_ported test_rs_kernel test_rs_records test_rs_modules test_rs_inventory test_rs_events test_rs_log test_changes test_changes_state test_take test_twins test_switch test_on_agent test_install_git test_staged_checks test_install_complete"
 # These render adapters into the repository root, so they share one lane.
 ROOT_SUITES=" test_cli_adapter_parity test_steering test_hooks test_portable_template test_target_clis test_plugin_adapters "
 
-jobs=${HARNESS_CHECK_JOBS-2}
+cpus=$(getconf _NPROCESSORS_ONLN 2>/dev/null)
+case "$cpus" in ""|0*|*[!0-9]*) cpus=4 ;; esac  # a word here would end Bash 3.2 with exit 0
+half=$((cpus / 2))
+jobs=${HARNESS_CHECK_JOBS-$((half < 1 ? 1 : half > 4 ? 4 : half))}
 if [ "${HARNESS_CHECK_SERIAL:-0}" = "1" ]; then jobs=1; fi
 case "$jobs" in
 	[1-9]|[12][0-9]|3[0-2]) ;;
 	*) echo "HARNESS_CHECK_JOBS must be an integer from 1 to 32" >&2; exit 2 ;;
 esac
 logs=$(mktemp -d) || exit 2
-trap 'rm -rf "$logs"' EXIT
+trap '[ -n "${kept:-}" ] || rm -rf "$logs"' EXIT
 run_suite() {
 	bash "$ROOT_DIR/tests/$1.sh" >"$logs/$1.log" 2>&1
 	echo $? >"$logs/$1.rc"
 }
 exists() { [ -f "$ROOT_DIR/tests/$1.sh" ]; }
 
-if [ "$jobs" -eq 1 ]; then
-	for t in $SUITES; do
-		exists "$t" && run_suite "$t"
+# Every lane takes the next suite that nobody took: `mkdir` lets only one of them have it.
+run_free() {
+	for t in $1; do
+		exists "$t" && mkdir "$logs/$t.taken" 2>/dev/null && run_suite "$t"
 	done
+}
+# One lane owns the root: it runs those suites first, and then helps with the others.
+free=""
+for t in $SLOW_SUITES $SUITES; do
+	case " $SUITES " in *" $t "*) ;; *) continue ;; esac
+	case "$ROOT_SUITES" in *" $t "*) ;; *) free="$free $t" ;; esac
+done
+if [ "$jobs" -eq 1 ]; then
+	run_free "$SUITES"
 else
-	(
-		for t in $SUITES; do
-			case "$ROOT_SUITES" in *" $t "*) exists "$t" && run_suite "$t" ;; esac
-		done
-	) &
-	# One lane owns the root. Split the rest into fixed workers for Bash 3.2.
-	for ((slot=0; slot < jobs - 1; slot++)); do
-		(
-			index=0
-			for t in $SUITES; do
-				case "$ROOT_SUITES" in *" $t "*) continue ;; esac
-				if (( index % (jobs - 1) == slot )) && exists "$t"; then
-					run_suite "$t"
-				fi
-				index=$((index + 1))
-			done
-		) &
+	(run_free "$ROOT_SUITES"; run_free "$free") &
+	for ((lane=1; lane < jobs; lane++)); do
+		run_free "$free" &
 	done
 	wait
 fi
@@ -55,8 +57,10 @@ for t in $SUITES; do
 		status=1
 	elif [ "$(cat "$logs/$t.rc" 2>/dev/null)" = "0" ]; then
 		echo "  [PASS] ${t}"
+		grep '^SKIPPED: ' "$logs/$t.log" | sort -u | sed 's/^/        /'
 	else
-		echo "  [FAIL] ${t} (bash tests/${t}.sh to reproduce); last lines:"
+		echo "  [FAIL] ${t} (bash tests/${t}.sh to reproduce); whole log: $logs/${t}.log"
+		kept=1
 		tail -n 15 "$logs/$t.log" 2>/dev/null | sed 's/^/        /'
 		status=1
 	fi
@@ -66,5 +70,6 @@ for path in "$ROOT_DIR"/tests/test_*.sh; do
 	name=$(basename "$path" .sh)
 	case "$name" in *[!a-z0-9_]*) continue ;; esac
 	case " $SUITES " in *" $name "*) ;; *) echo "  [FAIL] tests/${name}.sh is not registered in tests/run-suites.sh"; status=1 ;; esac
+	grep -q '^\. .*/isolated\.sh"$' "$path" || { echo "  [FAIL] tests/${name}.sh does not source tests/isolated.sh"; status=1; }
 done
 exit "$status"

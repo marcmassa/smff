@@ -3,59 +3,43 @@
 
 Run from the framework source against a project:
 
-    plan     non-mutating per-file plan from the project's inventory
-    apply    applies exactly the plan whose digest is given; backs up first
-    restore  undoes the last applied or interrupted update
+    plan     per-file plan, changing nothing, from the project's inventory
+    apply    applies exactly the plan whose digest is given, or nothing; backs up first
+    restore  undoes the last applied or interrupted update, or the one of --id with what was accepted after it
     keep     marks conflicting paths as project-owned (never updated again)
-    accept   resolves named conflicts by taking the release version, with backup
-    adopt    gives a legacy project an inventory (see inventory.py)
-    remove   removes unchanged framework files by inventory (see removal.py)
+    accept   takes the release version of named conflicts, with backup
+    adopt    gives a legacy project an inventory
+    remove   removes unchanged framework files by inventory
 
 Three-way rule: a file is replaced only if it still equals its installed
 baseline. A locally changed, deleted, or uncertain file is a conflict and is
 left alone; the incoming version is saved beside the backup for manual merge.
-Files outside the inventory are never touched. Standard library only.
+Files outside the inventory are never touched, but for the generated ones with
+--render (update_render.py), and the manifest changes only with --modules
+(update_modules.py).
 """
 import argparse
 import hashlib
 import json
 import os
 from pathlib import Path
-import shutil
+import signal
 import subprocess
 import sys
 import tempfile
 
 import git_state
+import install_record
 import inventory
 from inventory import INVENTORY, LEGACY, digest, plain_path, version_key
+from optional import CATALOGUE, MANIFEST
+import update_journal
+from update_files import MUTATING, next_inventory, sealed
+from update_journal import BACKUPS, Changed, _blocked, _state, _write_json, refuse_interrupted, restore_update, run
+import update_modules
+from update_text import SOURCE, render_plan, switch
 
-BACKUPS = '.harness/backups'
-MUTATING = ('add', 'replace', 'remove')
-
-
-def _blocked(root, relative):
-    """Reason a path must not be read or written: a symlink on the way, or a non-file."""
-    current = Path(root)
-    parts = Path(plain_path(relative)).parts
-    for index, part in enumerate(parts):
-        current = current / part
-        if current.is_symlink():
-            return 'symlink in path'
-        if index < len(parts) - 1 and current.exists() and not current.is_dir():
-            return 'parent is not a directory'
-    if current.exists() and not current.is_file():
-        return 'not a regular file'
-    return None
-
-
-def _state(root, relative):
-    """(digest or None when absent, blocking reason or None)."""
-    reason = _blocked(root, relative)
-    if reason:
-        return None, reason
-    path = Path(root) / relative
-    return (digest(path) if path.is_file() else None), None
+CHANGED = 3  # the exit code when the project or the release is no longer as it was shown
 
 
 def _decide(relative, installed, incoming, current):
@@ -69,7 +53,7 @@ def _decide(relative, installed, incoming, current):
             return 'remove', 'no longer shipped'
         return 'conflict', 'no longer shipped, but changed locally'
     if incoming['ownership'] == 'seed' or (installed and installed['ownership'] == 'seed'):
-        # Starter files belong to a fresh install; an update never adds or replaces them.
+        # Starter files are of a fresh install; an update never adds or replaces them.
         return 'keep', 'project-owned or starter file'
     if current == incoming['sha256']:
         return 'current', 'already up to date'
@@ -77,15 +61,16 @@ def _decide(relative, installed, incoming, current):
         return ('add', 'new file') if installed is None else ('conflict', 'deleted locally')
     if installed is None:
         return 'conflict', 'a file of the project occupies this path'
+    if current == (installed['sha256'] or installed.get('accepted')):
+        return 'replace', 'unchanged since install' if installed['sha256'] else 'accepted: it replaces yours, with a copy'
     if installed['sha256'] is None:
-        return 'conflict', 'uncertain baseline (legacy adoption)'
-    if current == installed['sha256']:
-        return 'replace', 'unchanged since install'
+        return 'conflict', 'changed after it was accepted' if 'accepted' in installed else 'uncertain baseline (legacy adoption)'
     return 'conflict', 'changed locally'
 
 
-def plan_update(root, release):
-    """Compute the plan. Reads only."""
+def plan_update(root, release, render=False, modules=None):
+    """Compute the plan. Reads only. With `render`, its `render` has the CLIs to render and their edited files. With `modules`, a list of
+    names, it is the plan of a project with that list, and its `modules` says what comes and leaves."""
     root, release = Path(root).resolve(), Path(release).resolve()
     installed = inventory.load(root)
     if installed is None:
@@ -99,226 +84,139 @@ def plan_update(root, release):
         if version_key(source) > version_key(target):
             raise ValueError('refusing to downgrade from {} to {}'.format(source, target))
         if version_key(source) < version_key(minimum):
-            raise ValueError('installed {} is older than the supported minimum {}'.format(
-                source, minimum))
-    pending = [path.name for path in sorted((root / BACKUPS).glob('*')) if _journal_state(path) == 'started'] \
-        if (root / BACKUPS).is_dir() and not (root / BACKUPS).is_symlink() else []
-    if pending:
-        raise ValueError('interrupted update {} must be restored first (update-restore)'.format(
-            pending[0]))
+            raise ValueError('installed {} is older than the supported minimum {}'.format(source, minimum))
+    refuse_interrupted(root)
+    names = None if modules is None else update_modules.chosen(root, release, modules)
+    left_out = update_modules.left_out(root, release, set(installed['files']) | set(incoming['files']), names)
+    shipped = {path: entry for path, entry in incoming['files'].items() if path not in left_out}
     actions = []
-    for relative in sorted(set(installed['files']) | set(incoming['files'])):
+    for relative in sorted(set(installed['files']) | set(shipped)):
         current, blocked = _state(root, relative)
-        new = incoming['files'].get(relative)
+        new = shipped.get(relative)
         if new is not None and _blocked(release, relative):
             raise ValueError('release file is not a regular file: ' + relative)
-        if blocked:
+        if blocked and (new or 'seed' not in installed['files'][relative].values()):
             action, reason = 'conflict', blocked
         else:
             action, reason = _decide(relative, installed['files'].get(relative), new, current)
+            if relative in left_out and action in ('remove', 'conflict'):
+                stays = action == 'conflict' or not update_modules.moved(root, relative, left_out[relative])
+                reason = ('module {} not selected' if stays else 'not needed here: the module {} has it now').format(left_out[relative])
         actions.append({'path': relative, 'action': action, 'reason': reason, 'current': current,
                         'new': new['sha256'] if new else None})
     body = {'from': source, 'to': target, 'actions': actions}
-    body['plan_digest'] = hashlib.sha256(
-        json.dumps(body, sort_keys=True).encode('utf-8')).hexdigest()
-    return body
+    if names is not None:
+        body['modules'] = update_modules.change(root, release, names, actions)
+        before, after = _state(root, MANIFEST)[0], hashlib.sha256(update_modules.rewritten(root, release, body['modules'])).hexdigest()
+        if before != after:
+            actions[:] = sorted([item for item in actions if item['path'] != MANIFEST] + [
+                {'path': MANIFEST, 'action': 'replace', 'reason': 'its modules and their commands', 'current': before, 'new': after}],
+                key=lambda item: item['path'])
+    if render:
+        import update_render  # it loads the whole renderer
+        body['render'] = update_render.plan(root)
+    return sealed(body)
 
 
-def _journal_state(folder):
-    try:
-        return json.loads((folder / 'journal.json').read_text(encoding='utf-8')).get('state')
-    except (OSError, ValueError):
-        return None
+def notes(root, release, plan):
+    """What the person must know and the actions of a plan do not say, a line each. They are not part of it, nor of its digest."""
+    import update_render
+    commands = plan.get('modules', {'commands': {'add': (), 'take': ()}})['commands']
+    _left, refused, said = switch(root, release, plan)
+    return (['note: update-apply will refuse this: ' + refused] if refused else []) + said + update_modules.notes(root, release, plan) + (
+        update_render.left(root, plan['render']['clis']) if 'render' in plan else
+        update_render.notes(root, plan['actions'], [*commands['add'], *commands['take']]))
 
 
-def _write_json(path, value):
-    temporary = path.with_name(path.name + '.tmp')
-    temporary.write_text(json.dumps(value, indent=2, sort_keys=True) + '\n', encoding='utf-8')
-    os.replace(str(temporary), str(path))
-
-
-def _copy(source, target):
-    target.parent.mkdir(parents=True, exist_ok=True)
-    temporary = target.with_name(target.name + '.harness-update')
-    shutil.copy2(str(source), str(temporary))
-    os.replace(str(temporary), str(target))
-
-
-def _mutate(root, release, item):
-    """Apply one action after rechecking that the file is still what the plan saw."""
-    current, blocked = _state(root, item['path'])
-    if blocked or current != item['current']:
-        raise ValueError('{} changed after planning; nothing more was applied'.format(item['path']))
-    if item['action'] == 'remove':
-        (root / item['path']).unlink()
-    else:
-        _copy(release / item['path'], root / item['path'])
-
-
-def _next_inventory(installed, incoming, plan):
-    files = {}
-    for item in plan['actions']:
-        relative, action = item['path'], item['action']
-        if action in ('add', 'replace', 'current'):
-            files[relative] = dict(incoming['files'][relative])
-        elif action in ('keep', 'conflict') and relative in installed['files']:
-            files[relative] = dict(installed['files'][relative])
-    document = dict(incoming, files=files)
-    conflicts = [item['path'] for item in plan['actions'] if item['action'] == 'conflict']
-    if conflicts:
-        document['conflicts'] = conflicts
-    return document
-
-
-def apply_update(root, release, plan_digest):
-    """Apply the reviewed plan, or nothing if the project changed since it was reviewed."""
+def apply_update(root, release, plan_digest, render=False, modules=None):
+    """Apply the reviewed plan, or nothing if the project changed since it was reviewed or something fails."""
     root, release = Path(root).resolve(), Path(release).resolve()
-    plan = plan_update(root, release)
-    if plan['plan_digest'] != plan_digest:
-        raise ValueError('the project or the release changed since the plan was reviewed; '
-                         'run update-plan again')
-    if _blocked(root, BACKUPS + '/x'):
-        raise ValueError('.harness must not contain symlinks')
-    identifier = '{}-{}'.format(plan['to'], plan_digest[:12])
-    folder = root / BACKUPS / identifier
-    if folder.exists():
-        raise ValueError('update {} was already applied'.format(identifier))
-    work = [item for item in plan['actions'] if item['action'] in MUTATING]
-    conflicts = [item for item in plan['actions'] if item['action'] == 'conflict']
-    folder.mkdir(parents=True)
-    # Back up everything first, then record intent, then change files.
-    shutil.copy2(str(root / INVENTORY), str(folder / 'installed.json'))
-    for item in work:
-        if item['current'] is not None:
-            _copy(root / item['path'], folder / 'before' / item['path'])
-    for item in conflicts:
-        if item['new'] is not None:
-            _copy(release / item['path'], folder / 'incoming' / item['path'])
-    journal = {'id': identifier, 'state': 'started', 'from': plan['from'], 'to': plan['to'],
-               'actions': [{'path': item['path'], 'action': item['action'],
-                            'before': item['current'], 'after': item['new']} for item in work],
-               'conflicts': [{'path': item['path'], 'reason': item['reason']} for item in conflicts]}
-    _write_json(folder / 'journal.json', journal)
-    for item in work:
-        _mutate(root, release, item)
-    _write_json(root / INVENTORY, _next_inventory(inventory.load(root), inventory.load(release), plan))
-    journal['state'] = 'complete'
-    _write_json(folder / 'journal.json', journal)
-    return journal
-
-
-def restore_update(root, overwrite_edits=False):
-    """Return the project to its state before the most recent applied or interrupted update."""
-    root = Path(root).resolve()
-    base = root / BACKUPS
-    if _blocked(root, BACKUPS + '/x') or not base.is_dir():
-        raise ValueError('no update to restore')
-    candidates = [path for path in sorted(base.iterdir(), key=lambda p: p.stat().st_mtime)
-                  if _journal_state(path) in ('started', 'complete')]
-    if not candidates:
-        raise ValueError('no update to restore')
-    folder = candidates[-1]
-    journal = json.loads((folder / 'journal.json').read_text(encoding='utf-8'))
-    steps, edited = [], []
-    for item in journal['actions']:
-        plain_path(item['path'])
-        current, blocked = _state(root, item['path'])
-        if blocked:
-            edited.append(item['path'])
-        elif current == item['before']:
-            continue  # this step never ran, or was already undone
-        elif current == item['after'] or overwrite_edits:
-            steps.append(item)
-        else:
-            edited.append(item['path'])
-    if edited and not overwrite_edits:
-        raise ValueError('edited after the update, restore would overwrite: {}. Rerun with '
-                         '--overwrite-edits to discard those edits.'.format(', '.join(edited)))
-    for item in steps:
-        if item['before'] is None:
-            if (root / item['path']).is_file():
-                (root / item['path']).unlink()
-        else:
-            _copy(folder / 'before' / item['path'], root / item['path'])
-    _copy(folder / 'installed.json', root / INVENTORY)
-    journal['state'] = 'restored'
-    _write_json(folder / 'journal.json', journal)
-    serial = 1
-    while (base / '{}.restored-{}'.format(folder.name, serial)).exists():
-        serial += 1
-    folder.rename(base / '{}.restored-{}'.format(folder.name, serial))
-    return {'restored': journal['id'], 'files': len(steps)}
+    with update_journal._turn(root) as turn:
+        plan, step = plan_update(root, release, render, modules), None
+        if plan['plan_digest'] != plan_digest:
+            raise Changed('the project or the release changed since the plan was reviewed; run update-plan again, with --render and --modules if update-apply has them')
+        refused = switch(root, release, plan)[1]
+        if refused:
+            raise ValueError(refused)
+        if render:
+            import update_render
+            step = update_render.Render(root, plan['render'])
+        head, made = {'id': '{}-{}'.format(plan['to'], plan_digest[:12]), 'from': plan['from'], 'to': plan['to']}, {}
+        if modules is not None:
+            head['modules'] = plan['modules']
+            made[MANIFEST] = update_modules.rewritten(root, release, plan['modules'])
+        said = notes(root, release, plan)
+        journal = run(root, release, head,
+                      [item for item in plan['actions'] if item['action'] in MUTATING],
+                      next_inventory(inventory.load(root), inventory.load(release), plan), turn,
+                      [item for item in plan['actions'] if item['action'] == 'conflict'], step, made)
+    journal['notes'] = said
+    return dict(journal, rendered={'clis': step.clis, 'changed': step.changed, 'replaced': step.replaced},
+                version=step.version) if step else journal
 
 
 def keep(root, paths):
     """Hand conflicting paths to the project: updates will never propose them again."""
     root = Path(root).resolve()
-    document = inventory.load(root)
-    if document is None:
-        raise ValueError('the project has no ' + INVENTORY)
-    for relative in paths:
-        if plain_path(relative) not in document['files']:
-            raise ValueError(relative + ' is not in the inventory')
-        document['files'][relative]['ownership'] = 'seed'
-    if 'conflicts' in document:
-        document['conflicts'] = [path for path in document['conflicts'] if path not in paths]
-    _write_json(root / INVENTORY, document)
-    return {'project_owned': sorted(paths)}
+    with update_journal._turn(root):
+        document = inventory.load(root)
+        if document is None:
+            raise ValueError('the project has no ' + INVENTORY)
+        refuse_interrupted(root)  # undoing it would return an inventory without this
+        for relative in paths:
+            if plain_path(relative) not in document['files']:
+                if relative not in document.get('conflicts', ()):
+                    raise ValueError(relative + ' is not in the inventory')
+                document['files'][relative] = {'sha256': None}  # the project's own file, where the release has one
+            document['files'][relative]['ownership'] = 'seed'
+        if 'conflicts' in document:
+            document['conflicts'] = [path for path in document['conflicts'] if path not in paths]
+        _write_json(root / INVENTORY, document)
+    said = ['note: {} is not here, and no update will bring it: copy it from the SMFF checkout if it is needed'.format(path)
+            for path in paths if not os.path.lexists(str(root / path))]
+    return dict({'project_owned': sorted(paths)}, **{'notes': said} if said else {})
 
 
-def accept(root, release, paths):
-    """Resolve named conflicts by installing the release version; restore can undo it."""
+def accept(root, release, paths, current=None):
+    """Resolve named conflicts, or files of SMFF that were kept, by installing the release version; restore can undo it. With
+    `current`, only one, whose file in the project still has that digest, or is `absent`."""
     root, release = Path(root).resolve(), Path(release).resolve()
-    plan = plan_update(root, release)
-    by_path = {item['path']: item for item in plan['actions']}
-    chosen = []
-    for relative in paths:
-        item = by_path.get(plain_path(relative))
-        if item is None or item['action'] != 'conflict' or item['new'] is None:
-            raise ValueError('{} is not a conflict with an incoming version'.format(relative))
-        if _blocked(root, relative):
-            raise ValueError('{} cannot be replaced: {}'.format(relative, _blocked(root, relative)))
-        chosen.append(item)
-    if not chosen:
-        raise ValueError('name at least one conflicting path')
-    names = sorted(item['path'] for item in chosen)
-    identifier = 'accept-' + hashlib.sha256(json.dumps(
-        [plan['plan_digest'], names]).encode('utf-8')).hexdigest()[:12]
-    folder = root / BACKUPS / identifier
-    if _blocked(root, BACKUPS + '/x') or folder.exists():
-        raise ValueError('cannot create the backup for ' + identifier)
-    folder.mkdir(parents=True)
-    shutil.copy2(str(root / INVENTORY), str(folder / 'installed.json'))
-    for item in chosen:
-        if item['current'] is not None:
-            _copy(root / item['path'], folder / 'before' / item['path'])
-    journal = {'id': identifier, 'state': 'started', 'from': plan['from'], 'to': plan['to'],
-               'conflicts': [], 'actions': [{'path': item['path'], 'action': 'replace',
-                                             'before': item['current'], 'after': item['new']}
-                                            for item in chosen]}
-    _write_json(folder / 'journal.json', journal)
-    document, incoming = inventory.load(root), inventory.load(release)
-    for item in chosen:
-        _mutate(root, release, item)
-        document['files'][item['path']] = dict(incoming['files'][item['path']])
-    if 'conflicts' in document:
-        document['conflicts'] = [path for path in document['conflicts'] if path not in names]
-    _write_json(root / INVENTORY, document)
-    journal['state'] = 'complete'
-    _write_json(folder / 'journal.json', journal)
-    return {'accepted': names, 'backup': '{}/{}'.format(BACKUPS, identifier)}
-
-
-def render_plan(plan):
-    lines = ['update {} -> {}'.format(plan['from'], plan['to'])]
-    counts = {}
-    for item in plan['actions']:
-        counts[item['action']] = counts.get(item['action'], 0) + 1
-        if item['action'] in MUTATING + ('conflict',):
-            lines.append('  {:<8} {}  ({})'.format(item['action'], item['path'], item['reason']))
-    lines.append('summary: ' + ', '.join('{} {}'.format(counts[name], name) for name in sorted(counts)))
-    lines.append('plan digest: ' + plan['plan_digest'])
-    return '\n'.join(lines)
+    if current is not None and len(paths) != 1:
+        raise ValueError('--current is for one file')
+    with update_journal._turn(root) as turn:
+        plan = plan_update(root, release)
+        by_path = {item['path']: item for item in plan['actions']}
+        chosen, document, incoming = [], inventory.load(root), inventory.load(release)
+        for relative in paths:
+            item = by_path.get(plain_path(relative))
+            kept = item and item['action'] == 'keep' and incoming['files'].get(relative, {}).get('ownership') == 'framework'
+            if item is None or not kept and item['action'] != 'conflict' or item['new'] is None:
+                raise ValueError('{} is not a conflict with an incoming version'.format(relative))
+            if current not in (None, item['current'] or 'absent'):
+                raise Changed('{} is no longer as it was shown: nothing was changed. Look at it again'.format(relative))
+            if _blocked(root, relative):
+                raise ValueError('{} cannot be replaced: {}'.format(relative, _blocked(root, relative)))
+            chosen.append(item)
+        if not chosen:
+            raise ValueError('name at least one conflicting path')
+        names = sorted(item['path'] for item in chosen)
+        identifier = 'accept-' + hashlib.sha256(json.dumps([plan['plan_digest'], names]).encode('utf-8')).hexdigest()[:12]
+        for relative in names:
+            document['files'][relative] = dict(incoming['files'][relative])
+        left, _refused, said = switch(root, release, plan)
+        said = said if SOURCE in names else []
+        for item in [one for one in chosen if left and one['path'] == CATALOGUE and one['current']]:
+            document['files'][CATALOGUE].update(sha256=None, accepted=item['current'])  # alone, it would ask a program for what is still in Python
+            said.append('note: {} stays as it is until update-apply, which changes it with the rest; no copy of yours was made yet'.format(CATALOGUE))
+            chosen.remove(item)
+        if 'conflicts' in document:
+            document['conflicts'] = [path for path in document['conflicts'] if path not in names]
+        import update_render
+        chosen = [dict(item, action='replace') for item in chosen]
+        said += update_render.notes(root, chosen, way='Run')
+        journal = run(root, release, {'id': identifier, 'from': plan['from'], 'to': plan['to']}, chosen, document, turn)
+        said += update_modules.lacking(root, release, names)
+    return dict({'accepted': names, 'backup': '{}/{}'.format(BACKUPS, journal['id'])}, **{'notes': said} if said else {})
 
 
 def known_versions(source, release):
@@ -326,8 +224,7 @@ def known_versions(source, release):
     known = {}
     try:
         for relative in inventory.load(release)['files']:
-            known[relative] = {hashlib.sha256(content).hexdigest()
-                               for _commit, content in git_state.historical_versions(source, relative)}
+            known[relative] = {hashlib.sha256(content).hexdigest() for _commit, content in git_state.historical_versions(source, relative)}
     except ValueError:
         return {}
     return known
@@ -335,9 +232,8 @@ def known_versions(source, release):
 
 def build_release(source, folder):
     """Export the framework source into folder; the export is the release being installed."""
-    result = subprocess.run([str(Path(source) / '.agents/bootstrap.sh'), 'export', str(folder)],
-                            stdout=subprocess.PIPE, stderr=subprocess.STDOUT, universal_newlines=True,
-                            env={k: v for k, v in os.environ.items() if k != 'ROOT_DIR'})
+    result = subprocess.run([str(Path(source) / '.agents/bootstrap.sh'), 'export', str(folder)], stdout=subprocess.PIPE, stderr=subprocess.STDOUT,
+                            universal_newlines=True, env={k: v for k, v in os.environ.items() if k != 'ROOT_DIR'})
     if result.returncode:
         raise ValueError('could not export the framework release: ' + result.stdout[-500:])
     return Path(folder)
@@ -353,47 +249,79 @@ def main(argv=None):
     parser.add_argument('--plan', dest='plan_digest')
     parser.add_argument('--json', action='store_true')
     parser.add_argument('--overwrite-edits', action='store_true')
+    parser.add_argument('--render', action='store_true', help='plan, apply: render each agent CLI that the project has')
+    parser.add_argument('--modules', help='plan, apply: change the modules of the project to these, with a comma between them, or `none`')
+    parser.add_argument('--id', help='restore: the update to undo, with what was accepted after it')
+    parser.add_argument('--through', help='restore: only if this is the last one that it undoes')
+    parser.add_argument('--current', help='accept: only if the file of the project has this digest (SHA-256), or is `absent`')
     args = parser.parse_args(argv)
     try:
+        if args.render and args.operation not in ('plan', 'apply') or args.id is not None and args.operation != 'restore':
+            raise ValueError('--render is for update-plan and update-apply, and --id for update-restore')
+        if args.through is not None and args.operation != 'restore' or args.current is not None and args.operation != 'accept':
+            raise ValueError('--through is for update-restore, and --current for update-accept')
+        if args.modules is not None and args.operation not in ('plan', 'apply'):
+            raise ValueError('--modules is for update-plan and update-apply')
+        modules = update_modules.named(args.modules)
         project = Path(args.project).resolve()
         if not project.is_dir():
             raise ValueError('project directory not found: ' + args.project)
         if args.operation == 'restore':
-            print(json.dumps(restore_update(project, args.overwrite_edits), sort_keys=True))
+            try:
+                print(json.dumps(restore_update(project, args.overwrite_edits, args.id, args.through), sort_keys=True))
+            except OSError as error:
+                raise ValueError('{}. Some files may be back and others not: run update-restore again'.format(error))
             return 0
         if args.operation == 'keep':
             print(json.dumps(keep(project, args.paths), sort_keys=True))
             return 0
         if args.operation == 'remove':
-            import removal  # removal imports this module's helpers
+            import removal
             if args.plan_digest:
                 print(json.dumps(removal.apply_removal(project, args.plan_digest), sort_keys=True))
             else:
                 print(removal.render_plan(removal.plan_removal(project)))
             return 0
         with tempfile.TemporaryDirectory(prefix='harness-release-') as temporary:
-            release = Path(args.release) if args.release else build_release(
-                args.source, Path(temporary) / 'release')
+            release = Path(args.release) if args.release else build_release(args.source, Path(temporary) / 'release')
             if args.operation == 'accept':
-                print(json.dumps(accept(project, release, args.paths), sort_keys=True))
+                print(json.dumps(accept(project, release, args.paths, args.current), sort_keys=True))
             elif args.operation == 'adopt':
                 known = known_versions(Path(args.source).resolve(), release) if args.source else {}
-                print(json.dumps(inventory.adopt(project, release, known), sort_keys=True))
+                print(json.dumps(install_record.adopt(project, release, known), sort_keys=True))
             elif args.operation == 'plan':
-                plan = plan_update(project, release)
-                print(json.dumps(plan, sort_keys=True) if args.json else render_plan(plan))
+                plan = plan_update(project, release, args.render, modules)
+                said = notes(project, release, plan)
+                print(json.dumps(dict(plan, notes=said) if said else plan, sort_keys=True) if args.json
+                      else render_plan(plan, said))
             else:
                 if not args.plan_digest:
                     raise ValueError('apply needs --plan <digest> from a reviewed update-plan')
-                journal = apply_update(project, release, args.plan_digest)
-                print(json.dumps({'applied': journal['id'], 'changed': len(journal['actions']),
-                                  'conflicts': [c['path'] for c in journal['conflicts']],
-                                  'backup': '{}/{}'.format(BACKUPS, journal['id'])}, sort_keys=True))
+                journal = apply_update(project, release, args.plan_digest, args.render, modules)
+                said = {'applied': journal['id'], 'changed': len(journal['actions']),
+                        'conflicts': [c['path'] for c in journal['conflicts']],
+                        'backup': '{}/{}'.format(BACKUPS, journal['id'])}
+                said.update({name: journal[name] for name in ('modules', 'rendered', 'version', 'notes') if journal.get(name)})
+                print(json.dumps(said, sort_keys=True))
     except (ValueError, OSError, KeyError) as error:
         print('[FAIL] update: {}'.format(error), file=sys.stderr)
-        return 1
+        return CHANGED if isinstance(error, Changed) else 1
     return 0
 
 
+def interrupted(_number, _frame):
+    """What the person stops is undone, but once an update is whole it is said."""
+    if not update_journal.DONE:
+        raise KeyboardInterrupt
+
+
 if __name__ == '__main__':
-    sys.exit(main())
+    if signal.getsignal(signal.SIGINT) is signal.default_int_handler:  # and not ignored
+        signal.signal(signal.SIGINT, interrupted)
+    try:
+        code = main()
+        if update_journal.DONE:
+            signal.signal(signal.SIGINT, signal.SIG_IGN)  # while Python ends its handler is no longer there
+    except KeyboardInterrupt:
+        code = 130
+    sys.exit(code)

@@ -123,6 +123,13 @@ class WorkBriefTest(RepositoryTest):
                    ('requirements.md', 'design.md', 'tasks.md'))
         self.assertLess(len(work_brief.phase_brief(self.root)) * 8, spec)
 
+    def test_nothing_is_built_of_a_blocked_feature_and_it_can_still_be_read(self):
+        self.write('feature_list.json', json.dumps({'features': [{'id': 'F-1', 'name': 'sample', 'status': 'blocked'}]}))
+        for ask in (lambda: work_brief.phase_brief(self.root, 'F-1', '1'), lambda: build_loop.next_phase(self.root, 'sample', brief=False)):
+            self.assertRaisesRegex(ValueError, '^F-1 is blocked: ', ask)
+        self.assertIn('R3', work_brief.review_brief(self.root, 'F-1'))
+        self.assertIn('# Specs (1)', spec_check.approvals(self.root, ['F-1']))
+
     def test_nothing_to_brief_and_ambiguous_features_fail_clearly(self):
         self.write('specs/sample/tasks.md', TASKS.replace('[ ]', '[x]'))
         with self.assertRaisesRegex(ValueError, 'every task is checked'):
@@ -136,7 +143,8 @@ class WorkBriefTest(RepositoryTest):
         self.write('progress/impl_sample.md', '# notes\n')
         brief = work_brief.review_brief(self.root, 'F-1', '/scratch/copy')
         for expected in ('R1 — Accept', 'R4 — Unused here', 'Requirements (4)', 'Work only inside `/scratch/copy`',
-                         'progress/impl_sample.md', 'by mutation', 'APPROVE or CHANGES REQUIRED', 'steering/c.md'):
+                         'progress/impl_sample.md', 'by mutation', 'APPROVE or CHANGES REQUIRED', 'steering/c.md',
+                         'smallest correction', 'did not examine'):
             self.assertIn(expected, brief)
         self.assertNotIn('SHALL', brief, 'titles only: the reviewer reads the requirements in the file')
         self.assertNotIn('Work only inside', work_brief.review_brief(self.root, 'F-1'))
@@ -147,7 +155,9 @@ class WorkBriefTest(RepositoryTest):
             self.assertEqual(work_brief.main(['phase', '--root', str(self.root), '--phase', '2']), 0)
             self.assertEqual(work_brief.main(['review', '--root', str(self.root)]), 0)
             self.assertEqual(work_brief.main(['phase', '--root', str(self.root), '--feature-id', 'F-9']), 1)
-        self.assertEqual(before, sorted(str(path) for path in self.root.rglob('*')))
+        log = self.root / '.harness'  # where the activity log is in a project without git: the review started
+        self.assertEqual(sorted(before + [str(log), str(log / 'activity.jsonl')]),
+                         sorted(str(path) for path in self.root.rglob('*')))
         shown = self.command(ROOT / '.agents/bootstrap.sh', 'phase-brief', '--help', cwd=ROOT).stdout
         self.assertIn('--phase', shown)
 
@@ -208,6 +218,18 @@ class NextPhaseTest(WorkBriefTest):
         self.write('specs/sample/tasks.md', words)
         self.assertEqual(build_loop.next_phase(self.root)['state'], 'build', 'only a closure heading is skipped')
 
+    def test_delivery_can_be_work_or_a_real_close(self):
+        built = TASKS.replace('- [ ] **T4**', '- [x] **T4**').replace('Document traceability', 'Write the page')
+        for title in ('Delivery', 'Entrega', 'Delivery and recovery', 'Entrega y recuperación'):
+            with self.subTest(title=title):
+                self.write('specs/sample/tasks.md', built.replace('## Closure', '## Phase 3 — ' + title))
+                step = build_loop.next_phase(self.root, checks=False)
+                if title in ('Delivery', 'Entrega'):
+                    self.assertEqual((step['state'], step['closure']), ('done', ['T5']))
+                else:
+                    self.assertEqual(step['state'], 'build')
+                    self.assertEqual((step['phase'], step['open_tasks']), (3, ['T5']))
+
     def test_delivery_tasks_inside_a_work_phase_are_left_to_the_delivery(self):
         self.declare(exits(0))
         mixed = TASKS.replace('## Closure', '## Phase 3 — Decisions and closure').replace(
@@ -222,6 +244,13 @@ class NextPhaseTest(WorkBriefTest):
         self.write('specs/sample/tasks.md', mixed.replace('- [ ] **T4**', '- [x] **T4**').replace('- [ ] **T5**', '- [x] **T5**'))
         step = build_loop.next_phase(self.root)
         self.assertEqual((step['state'], step['closure']), ('done', ['T6', 'T7']))
+
+    def test_a_task_that_changes_what_the_check_does_is_built_in_its_phase(self):
+        for text in ('`./check.sh` and `brief` show what is left', 'The message of `./check.sh` when it runs twice'):
+            self.assertFalse(work_brief.closing('Phase 3 — Complete or not', text), text)
+        for text in ('Run M1 tests and ./check.sh', 'Re-render adapters and run `./check.sh`', 'Ejecutar `./check.sh`',
+                     'Pasar todas las pruebas y después `./check.sh`'):
+            self.assertTrue(work_brief.closing('Phase 3 — Complete or not', text), text)
 
     def test_the_checks_run_where_the_code_is_and_the_brief_points_back_to_the_spec(self):
         import tempfile

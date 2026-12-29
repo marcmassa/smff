@@ -1,7 +1,7 @@
 # ── Feature list validation ───────────────────────
 section "Feature List Validation"
 if [ -f "feature_list.json" ]; then
-	if python3 -c "import json; json.load(open('feature_list.json'))" 2>/dev/null; then
+	if python3 -I -c "import json; json.load(open('feature_list.json'))" 2>/dev/null; then
 		pass "feature_list.json is valid JSON"
 	else
 		fail "feature_list.json is NOT valid JSON"

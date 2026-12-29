@@ -7,4 +7,4 @@ applies_to:
 
 # implementer-patterns
 
-<!-- TODO: customize this steering file for the project -->
+<!-- smff:write The patterns that whoever writes the code follows here, each with an example; or delete this file -->

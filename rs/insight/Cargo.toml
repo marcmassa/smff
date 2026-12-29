@@ -1,0 +1,12 @@
+[package]
+name = "insight"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+log = { path = "../log" }
+
+[lints]
+workspace = true

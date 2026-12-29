@@ -16,7 +16,7 @@ done
 
 if [ -f ".agents/agentic.json" ]; then
 	pass "Exists .agents/agentic.json (canonical manifest)"
-	if python3 -c "import json; json.load(open('.agents/agentic.json'))" 2>/dev/null; then
+	if python3 -I -c "import json; json.load(open('.agents/agentic.json'))" 2>/dev/null; then
 		pass ".agents/agentic.json is valid JSON"
 	else
 		fail ".agents/agentic.json is NOT valid JSON"

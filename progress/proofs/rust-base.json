@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "feature_id": "FEAT-021",
+  "since": "e32a7df2d8a9dd6124891a14c5b634130724d3d2",
+  "review": {
+    "decision": "approved",
+    "reviewer": "Claude agent (independent review)",
+    "evidence_ref": "progress/impl_rust-base.md, Final review: two major findings, corrected with their tests in 78c478a; first security review corrected in 7ef2dbe",
+    "reason": "",
+    "branch": "feat/rust-base",
+    "revision": "5fd79ebb160e2dc6be6b0d3b3aa4e82f89587e91",
+    "code": "3fce7844c86ad882233e48946e7966b9b85e3afedb3b549e7ea270f361511a93",
+    "only_records": false,
+    "at": "2026-12-28T00:35:17Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "8b2d5e9fca7b871fa992c27c4443e10f386460e6",
+      "into": "main",
+      "commits_after_it": 0
+    },
+    "checks": {
+      "commit": "8b2d5e9fca7b871fa992c27c4443e10f386460e6",
+      "at": "2026-12-28T00:34:49Z",
+      "full": true
+    },
+    "not_in_the_main_line": "the worktree codex-rust (feat/panel-rust-3, not committed: panel-rs/GAP.md, panel-rs/README.md, panel-rs/examples/probe.rs and 16 more); the worktree rust-complete (feat/rust-complete, not committed: rs/Cargo.lock, rs/Cargo.toml, rs/smff/Cargo.toml and 101 more); the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree codex-build (feat/build-live); the worktree codex-rust-lists (feat/panel-rust-lists); the worktree codex-rust-review (spec/rust-base, not committed: specs/FEAT-021-rust-base/feat-015-amendment.md, specs/FEAT-021-rust-base/panel-rs-README.txt, specs/FEAT-023-rust-complete/map.md); wip/changes-python",
+    "project_checks": 0,
+    "not_required": []
+  }
+}

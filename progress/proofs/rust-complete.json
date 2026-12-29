@@ -1,0 +1,36 @@
+{
+  "format_version": 1,
+  "feature_id": "FEAT-023",
+  "since": "bfc3b8952cc5675d37d42f1614a085705f5c6d80",
+  "review": {
+    "decision": "approved",
+    "reviewer": "Claude Code (agent a3b3abaeb6fcdc63d, that built nothing of it)",
+    "evidence_ref": "progress/impl_rust-complete.md: independent review of 2026-12-28, at 16c2d67; its four points corrected in ae5a46d",
+    "reason": "",
+    "left_out": [
+      "tests/test_twins.sh"
+    ],
+    "branch": "feat/rust-complete",
+    "revision": "ae5a46d8507f6a9b7536d002d86bccb0886d3f4c",
+    "code": "2587a42a21a2715d12a91a32f16d78cd3b85ae06a94bce1f7f1c07041adfc813",
+    "only_records": false,
+    "at": "2026-12-28T12:28:22Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "7d7cd892736b321a99a82e11b2f211b6562f4b3f",
+      "into": "main",
+      "commits_after_it": 0
+    },
+    "checks": {
+      "commit": "7d7cd892736b321a99a82e11b2f211b6562f4b3f",
+      "at": "2026-12-28T12:28:04Z",
+      "full": true
+    },
+    "not_in_the_main_line": "the worktree changes-review (no branch, at 687b7c99e8ba); the worktree smff-changes (feat/changes); the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree codex-rust (feat/panel-rust-3); the worktree retire (chore/retire-old-parts, not committed: .agents/lib/order_processes.py, .agents/lib/orders.py, .agents/lib/session_brief.py and 5 more); the worktree stable-release (feat/hybrid-team-stable-release); the worktree rust-gates (feat/rust-gates); the worktree codex-build (feat/build-live); the worktree codex-rust-lists (feat/panel-rust-lists); the worktree codex-rust-review (spec/rust-base, not committed: specs/FEAT-021-rust-base/feat-015-amendment.md, specs/FEAT-021-rust-base/panel-rs-README.txt, specs/FEAT-023-rust-complete/map.md)",
+    "project_checks": 0,
+    "not_required": []
+  }
+}

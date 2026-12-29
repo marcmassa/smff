@@ -1,0 +1,20 @@
+[package]
+name = "changes"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+
+[features]
+# Only the tests build the example that answers for each function.
+probe = []
+
+[[example]]
+name = "probe"
+path = "tests/probe/probe.rs"
+required-features = ["probe"]
+
+[lints]
+workspace = true

@@ -1,0 +1,97 @@
+/* The architecture, and what appears over a view */
+.marks small, .steps small, .module small, .core small, .moments p { color: var(--ink-2) }
+.moments h2 { font-size: 21px; font-weight: 650; letter-spacing: -.016em; margin: 14px 0 12px }
+#tip { position: fixed; z-index: 12; left: var(--x); top: var(--y); translate: -50%; max-width: min(320px, 100vw - 16px); padding: 8px 11px; border-radius: 9px; border: var(--edge); background: var(--panel); font-size: 13px; pointer-events: none }
+#tip :is(b, span) { display: block }
+.marks { display: grid; gap: 7px }
+.marks li { display: flex; gap: 8px }
+.marks .icon { margin-top: 3px }
+.marks small { display: block }
+
+/* The core with its modules around: --u is the side of the core, and each side is the root of a size */
+:is(.dock, .shelf) { --u: min(300px, 42cqw) }
+.dock { display: grid; justify-content: center; align-items: center; justify-items: center; gap: 10px; padding: 8px }
+.core { display: grid; width: var(--u); height: var(--u); border-radius: 18px; background: var(--panel); overflow: hidden }
+.core b, .module b { display: block; font-weight: 600 }
+.layers { display: none }
+.layers > span { flex: var(--p); min-height: 0; display: flex; justify-content: space-between; align-items: center; padding: 0 14px; font-size: 13px }
+.layers > span + span { border-top: 2px solid var(--page) }
+.whole-core { display: grid; place-content: center; height: 100%; text-align: center }
+.dock ul { padding: 0; display: flex; flex-wrap: wrap; justify-content: center; gap: 14px 22px }
+.module { gap: 10px; font-size: 13px }
+.module small { display: block; font-size: 12px; white-space: nowrap }
+.tile { flex: none; width: calc(var(--s) * var(--u)); height: calc(var(--s) * var(--u)); border-radius: 14px; font-size: 20px }
+.tile::before { border-radius: inherit; background: var(--ink) }
+.tile::after { content: ""; position: absolute; inset: min(0px, (100% - 24px) / 2) }
+.tile .icon { color: var(--panel) }
+.module > span { cursor: pointer }
+:is(.out, .unsized) .tile { border: 1.5px dashed var(--other) }
+:is(.out, .unsized) .tile::before { background: none }
+.unsized .tile { width: 44px; height: 44px }
+:is(.out, .unsized) .icon { color: var(--ink-2) }
+.dock [aria-pressed=true] { outline: var(--ring); outline-offset: 2px }
+.codes { display: flex; flex-wrap: wrap; gap: 5px }
+@container (min-width: 560px) {
+  .layers { display: flex; flex-direction: column; height: var(--u) }
+  .whole-core { display: none }
+}
+@container (min-width: 1000px) {
+  :is(.dock, .shelf) { --u: min(330px, 28cqw) }
+  .dock { grid-template: "t t t" auto "l c r" auto "m m m" auto / minmax(0, 1fr) auto minmax(0, 1fr) }
+  .dock :is(.left, .right) small { white-space: normal }
+  .core { grid-area: c }
+  .dock .top { grid-area: t }
+  .dock .bottom { grid-area: m }
+  .dock :is(.left, .right) { flex-flow: column }
+  .dock .left { grid-area: l; justify-self: end; align-items: end }
+  .dock .right { grid-area: r; justify-self: start }
+  .left .module { flex-direction: row-reverse; text-align: right }
+}
+
+/* A module that is carried, and the places that take it */
+[data-carry] { cursor: grab; user-select: none; -webkit-user-select: none }
+.carrying { cursor: grabbing }
+.carrying .tile { scale: .92 }
+.tile { transition: scale .3s var(--spring) }
+.shelf { display: grid; gap: 10px; margin-top: 18px; padding: 14px 18px; border: 1.5px dashed var(--line); border-radius: 16px }
+.shelf ul { display: flex; flex-wrap: wrap; align-items: center; gap: 14px 22px }
+.shelf.aim { position: sticky; bottom: 12px; z-index: 2; border-color: var(--track); background: var(--page) }
+.dock { border-radius: 24px }
+.shelf.over { border: 1.5px solid var(--accent) }
+.dock.aim { outline: 1.5px dashed var(--track) }
+.dock.over { outline: 1.5px solid var(--accent) }
+.ghost { position: fixed; z-index: 12; left: var(--x); top: var(--y); translate: 14px 14px; display: flex; align-items: center; gap: 8px; max-width: 320px; padding: 9px 14px; border: var(--edge); border-radius: 12px; background: var(--panel); pointer-events: none }
+.ghost span { color: var(--accent) }
+.aside :is(.chips, .remark) { margin-top: 12px }
+.aside .pill:hover { color: var(--accent) }
+
+/* The moments */
+.acting { display: grid; gap: 20px; margin-top: 14px }
+.acting > * { min-width: 0 }
+.net { container-type: size; height: 380px; border-radius: 16px; background: var(--panel) }
+.who-is, .tie { position: absolute; left: calc(var(--x1) * 1%); top: calc(var(--y1) * 1%) }
+.who-is { width: 96px; margin: -22px 0 0 -48px; gap: 3px; text-align: center; font-size: 12.5px; line-height: 1.2; color: var(--ink-2) }
+.who-is .disc { background: var(--page) }
+.who-is b { padding: 0 3px; border-radius: 4px; font-weight: 500; background: var(--panel) }
+.in { color: var(--ink) }
+.in .disc { background: var(--feature-wash) }
+.who-is.on .disc { outline: var(--ring) }
+.tie { --dx: calc((var(--x2) - var(--x1)) * 1cqw); --dy: calc((var(--y2) - var(--y1)) * 1cqh); width: hypot(var(--dx), var(--dy)); height: 2px; transform-origin: 0 50%; rotate: atan2(var(--dy), var(--dx)) }
+.tie::before { background: var(--track) }
+.tie.on::before { background: var(--accent) }
+.tie.on::after { content: ""; position: absolute; left: calc(50% - 5px); top: -4px; width: 8px; height: 8px; border: solid var(--accent); border-width: 2.5px 2.5px 0 0; rotate: 45deg }
+.steps button { display: grid; grid: auto / 20px minmax(0, 1fr); gap: 8px; width: 100%; padding: 9px 12px; border-radius: 10px }
+.steps [aria-current] { background: var(--panel) }
+.steps i { font-style: normal; font-weight: 600 }
+.steps small { display: block }
+.steps + .chip { margin: 8px 0 }
+.moments p { display: flex; gap: 8px; margin-top: 8px; font-size: 13px }
+.moments p .icon { margin-top: 3px }
+@media (min-width: 900px) {
+  .acting { grid-template-columns: minmax(0, 1fr) 330px }
+}
+@media (max-width: 700px) {
+  .net { height: 480px }
+  .who-is, .tie { left: calc(var(--y1) * 1%); top: calc(var(--x1) * 1%) }
+  .tie { --dx: calc((var(--y2) - var(--y1)) * 1cqw); --dy: calc((var(--x2) - var(--x1)) * 1cqh) }
+}

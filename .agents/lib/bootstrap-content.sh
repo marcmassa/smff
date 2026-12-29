@@ -8,23 +8,24 @@ auto_scaffold_content() {
 
     # Detect project stack for intelligent scaffolding
     local stack_labels
-    stack_labels=$(python3 "$RENDERER" --detect-stack --root "$ROOT_DIR" 2>/dev/null | python3 -c "import json,sys; print(','.join(json.load(sys.stdin)))" 2>/dev/null || echo "")
+    stack_labels=$(python3 "$RENDERER" --detect-stack --root "$ROOT_DIR" 2>/dev/null | python3 -I -c "import json,sys; print(','.join(json.load(sys.stdin)))" 2>/dev/null || echo "")
 
     # --- Steering ---
     local n_active_steer
-    n_active_steer=$(python3 -c "import json; m=json.load(open('$manifest')); print(len(m.get('steering',[])))" 2>/dev/null || echo "0")
-    if [ "${n_active_steer:-0}" -eq 0 ] && [ -d "$ADAPTERS_DIR" ]; then
+    n_active_steer=$(python3 -I -c "import json, sys; m=json.load(open(sys.argv[1])); print(len(m.get('steering',[])))" "$manifest" 2>/dev/null || echo "0")
+    # A new project got these files from `export`: one that is not there was deleted on purpose.
+    if [ "${n_active_steer:-0}" -eq 0 ] && [ -d "$ADAPTERS_DIR" ] && [ ! -f "$ROOT_DIR/PROJECT.md" ]; then
         local n_steer_scaffolds
-        n_steer_scaffolds=$(python3 -c "import json; m=json.load(open('$manifest')); print(len(m.get('_template_steering_examples',[])))" 2>/dev/null || echo "0")
+        n_steer_scaffolds=$(python3 -I -c "import json, sys; m=json.load(open(sys.argv[1])); print(len(m.get('_template_steering_examples',[])))" "$manifest" 2>/dev/null || echo "0")
         if [ "${n_steer_scaffolds:-0}" -gt 0 ]; then
             mkdir -p "$ROOT_DIR/steering"
-            python3 -c "
-import json, os
-manifest_path = '$manifest'
-stack = set('$stack_labels'.split(',')) if '$stack_labels' else set()
+            python3 -I -c "
+import json, os, sys
+manifest_path = sys.argv[1]
+stack = set(sys.argv[2].split(',')) if sys.argv[2] else set()
 with open(manifest_path) as f:
     m = json.load(f)
-steering_dir = '$ROOT_DIR/steering'
+steering_dir = sys.argv[3]
 created = []
 for ex in m.get('_template_steering_examples', []):
     name = ex.get('name', '')
@@ -61,16 +62,16 @@ applies_to:
         created.append(fname)
 if created:
     print(f'Created missing steering examples: {\", \".join(created)}')
-" 2>/dev/null
+" "$manifest" "$stack_labels" "$ROOT_DIR/steering" 2>/dev/null
         fi
     fi
 
     # --- Hooks ---
     local n_active_hooks
-    n_active_hooks=$(python3 -c "import json; m=json.load(open('$manifest')); print(len(m.get('hooks',[])))" 2>/dev/null || echo "0")
+    n_active_hooks=$(python3 -I -c "import json, sys; m=json.load(open(sys.argv[1])); print(len(m.get('hooks',[])))" "$manifest" 2>/dev/null || echo "0")
     if [ "${n_active_hooks:-0}" -eq 0 ] && [ -d "$ADAPTERS_DIR" ]; then
         local n_hook_scaffolds
-        n_hook_scaffolds=$(python3 -c "import json; m=json.load(open('$manifest')); print(len(m.get('_template_hooks_examples',[])))" 2>/dev/null || echo "0")
+        n_hook_scaffolds=$(python3 -I -c "import json, sys; m=json.load(open(sys.argv[1])); print(len(m.get('_template_hooks_examples',[])))" "$manifest" 2>/dev/null || echo "0")
         if [ "${n_hook_scaffolds:-0}" -gt 0 ]; then
             mkdir -p "$ROOT_DIR/hooks"
             if [ ! -f "$ROOT_DIR/hooks/run-hooks.sh" ]; then
@@ -79,12 +80,12 @@ if created:
                 chmod +x "$ROOT_DIR/hooks/run-hooks.sh"
                 echo "Auto-created hooks/run-hooks.sh"
             fi
-            python3 -c "
-import json, os
-manifest_path = '$manifest'
+            python3 -I -c "
+import json, os, sys
+manifest_path = sys.argv[1]
 with open(manifest_path) as f:
     m = json.load(f)
-hooks_dir = '$ROOT_DIR/hooks'
+hooks_dir = sys.argv[2]
 created = []
 for ex in m.get('_template_hooks_examples', []):
     fname = os.path.basename(ex['script'])
@@ -95,13 +96,13 @@ for ex in m.get('_template_hooks_examples', []):
         with open(fpath, 'w') as sf:
             sf.write(f'''#!/bin/bash
 # Hook: {event} — {desc}
-echo \"Hook {event} triggered (feature=\${FEATURE_ID:-?} \${FEATURE_NAME:-?})\"
+echo \"Hook {event} triggered (feature=\${{FEATURE_ID:-?}} \${{FEATURE_NAME:-?}})\"
 ''')
         os.chmod(fpath, 0o755)
         created.append(fname)
 if created:
     print(f'Created missing hook examples: {\", \".join(created)}')
-" 2>/dev/null
+" "$manifest" "$ROOT_DIR/hooks" 2>/dev/null
         fi
     fi
 }

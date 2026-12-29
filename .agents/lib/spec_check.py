@@ -7,6 +7,7 @@ from pathlib import Path
 import re
 import sys
 
+import events
 from session_brief import _features, _read, _short
 from work_brief import _feature, _spec_dir, _steering, cited, closing, phases, requirements
 
@@ -60,7 +61,7 @@ def approvals(root, ids=(), questions=False):
         [f for f in features if f.get('status') == 'spec_ready']
     if not chosen:
         return 'No spec awaits approval.'
-    lines = ['# Specs awaiting approval ({})'.format(len(chosen)), '',
+    lines = ['# Specs{} ({})'.format(' awaiting approval' * all(f.get('status') == 'spec_ready' for f in chosen), len(chosen)), '',
              '| Feature | Name | R | Tasks | Phases (light, largest) | Questions | Assumptions | Mentions |',
              '|---|---|---|---|---|---|---|---|']
     found, gaps = [], []
@@ -137,7 +138,9 @@ def main(argv=None):
         if args.kind == 'approvals':
             print(approvals(args.root, args.feature_id, args.questions))
         else:
-            print(spec_check_brief(args.root, args.feature_id[-1] if args.feature_id else None))
+            wanted = args.feature_id[-1] if args.feature_id else None
+            print(spec_check_brief(args.root, wanted))
+            events.emit(args.root, 'spec checked', log={'feature': _feature(Path(args.root), wanted).get('id')})
     except (ValueError, OSError) as error:
         print('[FAIL] {}: {}'.format('approvals' if args.kind == 'approvals' else 'spec-check', error),
               file=sys.stderr)

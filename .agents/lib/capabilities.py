@@ -12,15 +12,16 @@ from pathlib import Path
 import sys
 
 LIB = Path(__file__).resolve().parent
-SOURCE = LIB.parent / 'schemas/capabilities.json'
+SOURCE = '.agents/schemas/capabilities.json'
 DOCUMENT = 'docs/compatibility.md'
 TITLES = {'instructions': 'Instructions', 'roles': 'Roles', 'commands': 'Commands',
           'edit_permissions': 'Edit permissions', 'lifecycle_hooks': 'Lifecycle hooks',
-          'skills': 'Skills', 'run_end': 'Run-end digest'}
+          'skills': 'Skills', 'run_end': 'Run-end digest',
+          'agent_activity': 'Sessions and sub-agents'}
 
 
-def load():
-    data = json.loads(SOURCE.read_text(encoding='utf-8'))
+def load(root=LIB.parent.parent):
+    data = json.loads((Path(root) / SOURCE).read_text(encoding='utf-8'))
     if data.get('format_version') != 1:
         raise ValueError('unsupported capabilities format_version')
     for name, adapter in data['adapters'].items():
@@ -41,7 +42,8 @@ def render(data=None):
              '> Generated from `.agents/schemas/capabilities.json` by',
              '> `./.agents/bootstrap.sh capabilities --write`. Edit the JSON, not this file.', '',
              'What each CLI adapter delivers, and how strongly. The matrix separates what a',
-             'CLI is configured to do from what an agent is only asked to do.', '',
+             'CLI is configured to do from what an agent is only asked to do. The tests named as',
+             'evidence are in the source of SMFF, not in an installed project.', '',
              '## Enforcement levels', '']
     lines += ['- **{}**: {}'.format(level, text) for level, text in data['levels'].items()]
     lines += ['', '## Matrix', '', '| | ' + ' | '.join('`{}`'.format(name) for name in names) + ' |',

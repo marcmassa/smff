@@ -1,6 +1,6 @@
 ---
 name: templates
-description: "Maintainer of the Harness SDD framework itself: manifest, renderer and adapters, bootstrap commands, check.sh, and the update tooling. Use only inside the framework repository."
+description: "Maintainer of SMFF itself: manifest, renderer and adapters, bootstrap commands, check.sh, and the update tooling. Use only inside the framework repository."
 mode: subagent
 ---
 

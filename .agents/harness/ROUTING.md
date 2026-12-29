@@ -1,4 +1,4 @@
-# Agent Routing Decision Tree — Harness SDD
+# Agent Routing Decision Tree — SMFF
 
 ## Decision Tree
 
@@ -72,7 +72,7 @@ START: New Task Received
 
 ## Subagent Definitions
 
-> **Note:** The sub-agents listed in the decision tree (`cloud-architect`, `platform-engineer`, `tester-agent`, `security-reviewer`, `escriba`, `quality-agent`) are **illustrative**. The four canonical sub-agents that ship with this template live in `.agents/subagents/{harness,spec-author,implementer,reviewer}/`.
+> **Note:** The sub-agents listed in the decision tree (`cloud-architect`, `platform-engineer`, `tester-agent`, `security-reviewer`, `escriba`, `quality-agent`) are **illustrative**. The default roles are `architect-qa` and `implementer`; `harness`, `spec-author` and `reviewer` are optional. The cards of all five are in `.agents/subagents/`.
 >
 > The framework also supports **steering files** (`steering/`) to customize agent behavior per role and **lifecycle hooks** (`hooks/`) to inject automation at SDD transition points. Both are declared in `agentic.json` and managed via `bootstrap.sh`.
 >
@@ -110,4 +110,4 @@ specific knowledge or specialized workflows without creating a new full sub-agen
 | **Testing** | test, coverage, terratest, pytest, verification | `tester-agent` (illustrative) | `quality-agent` (illustrative) |
 | **Security / Compliance** | security, policy, compliance, soc2, hipaa, network policy | `security-reviewer` (illustrative) | `quality-agent` (illustrative) |
 | **Documentation** | docs, readme, progress, handoff, runbook | `escriba` (illustrative) | `quality-agent` (illustrative) |
-| **General** | Any other task | `harness` (default orchestrator) | (depends on specifics) |
+| **General** | Any other task | the main agent of your CLI (`harness` if declared) | (depends on specifics) |

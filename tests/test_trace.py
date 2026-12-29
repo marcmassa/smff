@@ -76,6 +76,20 @@ class TraceTest(RepositoryTest):
         with self.assertRaises(ValueError):
             trace.trace(self.root)
 
+    def test_a_branch_without_commits_of_its_own_is_not_called_merged(self):
+        self.git('checkout', '-q', '-f', 'main')
+        self.git('checkout', '-q', '-b', 'fresh')
+        (self.root / 'web/view.test.ts').write_text('')
+        self.write('tests/test_new.py', 'def test_r6_new():\n    pass\n')
+        report, missing = trace.trace(self.root)
+        self.assertEqual(missing, [1, 2, 3, 4, 5])
+        self.assertIn('tests/test_new.py::test_r6_new', report, 'the work that is not committed counts')
+        (self.root / 'tests/test_new.py').unlink()
+        (self.root / 'web/view.test.ts').unlink()
+        self.write('progress/notes.md', 'a record is not the work\n')
+        with self.assertRaisesRegex(ValueError, 'HEAD has no commit that main lacks'):
+            trace.trace(self.root)
+
     def head(self):
         return subprocess.run(['git', 'rev-parse', 'HEAD'], cwd=str(self.root), check=True, capture_output=True,
                               text=True, env=self.env).stdout.strip()

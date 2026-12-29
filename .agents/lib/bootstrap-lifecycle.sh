@@ -32,13 +32,17 @@ init_apply() {
             echo "$log" >&2
             return 1
         fi
+        # What the person must hear of: a file moved or left, and a warning. The rest is noise when it went well.
+        [ ! -f "$ROOT_DIR/PROJECT.md" ] || printf '%s\n' "$log" | grep -E '^ *(moved|WARN(ING)?): |^kept: .*\((changed|it cannot)' || true
     done
-    if log=$(python3 "$RENDERER" --validate-init --root "$ROOT_DIR" 2>&1); then
-        echo "init: COMPLETE. Run ./check.sh --quiet, then restart your CLI to load the adapter."
-    else
+    if ! log=$(python3 "$RENDERER" --validate-init --root "$ROOT_DIR" 2>&1); then
         echo "init: NOT complete:" >&2
         echo "$log" >&2
         return 1
+    elif log=$(python3 "$BOOTSTRAP_LIB/pending.py" --root "$ROOT_DIR" --new 2>&1); then
+        echo "init: COMPLETE. Run ./check.sh --quiet, then restart your CLI to load the adapter."
+    else
+        echo "init: ADAPTING, ${log##*init: }. ./.agents/bootstrap.sh init --pending lists them; ./check.sh fails until none is left."
     fi
 }
 
@@ -49,6 +53,11 @@ init_show() {
     fi
     if [ "${1:-}" = "--plan" ]; then
         python3 "$RENDERER" --init-plan --root "$ROOT_DIR"
+        return $?
+    fi
+    if [ "${1:-}" = "--pending" ]; then
+        shift
+        python3 "$BOOTSTRAP_LIB/pending.py" --root "$ROOT_DIR" "$@"
         return $?
     fi
     if [ "${1:-}" = "--apply" ]; then
@@ -82,7 +91,7 @@ init_show() {
         local rc=$?
         echo "=== /init — VALIDATION (objective completion gate) ==="
         echo ""
-        echo "$report" | python3 -c "
+        echo "$report" | python3 -I -c "
 import json, sys
 try:
     data = sys.stdin.read()
@@ -115,13 +124,13 @@ except Exception as ex:
     fi
 
     local n_active
-    n_active=$(python3 -c "import json; m=json.load(open('$manifest')); print(len(m.get('subagents', [])))")
+    n_active=$(python3 -I -c "import json, sys; m=json.load(open(sys.argv[1])); print(len(m.get('subagents', [])))" "$manifest")
     local n_scaffolds
-    n_scaffolds=$(python3 -c "import json; m=json.load(open('$manifest')); print(len(m.get('_template_subagents_examples', [])))")
+    n_scaffolds=$(python3 -I -c "import json, sys; m=json.load(open(sys.argv[1])); print(len(m.get('_template_subagents_examples', [])))" "$manifest")
     local n_steering_scaffolds
-    n_steering_scaffolds=$(python3 -c "import json; m=json.load(open('$manifest')); print(len(m.get('_template_steering_examples', [])))")
+    n_steering_scaffolds=$(python3 -I -c "import json, sys; m=json.load(open(sys.argv[1])); print(len(m.get('_template_steering_examples', [])))" "$manifest")
     local n_hooks_scaffolds
-    n_hooks_scaffolds=$(python3 -c "import json; m=json.load(open('$manifest')); print(len(m.get('_template_hooks_examples', [])))")
+    n_hooks_scaffolds=$(python3 -I -c "import json, sys; m=json.load(open(sys.argv[1])); print(len(m.get('_template_hooks_examples', [])))" "$manifest")
     local total_scaffolds=$((n_scaffolds + n_steering_scaffolds + n_hooks_scaffolds))
 
     local validate="0"
@@ -143,7 +152,7 @@ except Exception as ex:
         local report
         report=$(python3 "$RENDERER" --validate-init --root "$ROOT_DIR" 2>&1)
         local rc=$?
-        echo "$report" | python3 -c "
+        echo "$report" | python3 -I -c "
 import json, sys
 try:
     data = sys.stdin.read()
@@ -198,55 +207,55 @@ except Exception as ex:
     echo ""
     echo "  Active sub-agents (subagents[]):"
     if [ "${n_active:-0}" -gt 0 ]; then
-        python3 -c "
-import json
-m = json.load(open('$manifest'))
+        python3 -I -c "
+import json, sys
+m = json.load(open(sys.argv[1]))
 for a in m.get('subagents', []):
     desc = a.get('description', '')[:60]
     print(f'    - {a[\"name\"]:<24} {desc}')
-"
+" "$manifest"
     else
         echo "    (none)"
     fi
     echo ""
     echo "  Scaffold examples (_template_subagents_examples[]):"
     if [ "${n_scaffolds:-0}" -gt 0 ]; then
-        python3 -c "
-import json
-m = json.load(open('$manifest'))
+        python3 -I -c "
+import json, sys
+m = json.load(open(sys.argv[1]))
 for a in m.get('_template_subagents_examples', []):
     cat = a.get('category', '?')
     intent = a.get('_intent', '').split('.')[0][:60]
     print(f'    - {a[\"name\"]:<24} [{cat}]  {intent}')
-"
+" "$manifest"
     else
         echo "    (none)"
     fi
     echo ""
     echo "  Steering scaffolds (_template_steering_examples[]):"
     if [ "${n_steering_scaffolds:-0}" -gt 0 ]; then
-        python3 -c "
-import json
-m = json.load(open('$manifest'))
+        python3 -I -c "
+import json, sys
+m = json.load(open(sys.argv[1]))
 for a in m.get('_template_steering_examples', []):
     applies = a.get('applies_to', ['*'])
     intent = a.get('_intent', '').split('.')[0][:60]
     print(f'    - {a[\"name\"]:<24} applies_to={applies}  {intent}')
-"
+" "$manifest"
     else
         echo "    (none)"
     fi
     echo ""
     echo "  Hook scaffolds (_template_hooks_examples[]):"
     if [ "${n_hooks_scaffolds:-0}" -gt 0 ]; then
-        python3 -c "
-import json
-m = json.load(open('$manifest'))
+        python3 -I -c "
+import json, sys
+m = json.load(open(sys.argv[1]))
 for a in m.get('_template_hooks_examples', []):
     failure = a.get('on_failure', 'warn')
     intent = a.get('_intent', '').split('.')[0][:60]
     print(f'    - {a[\"event\"]:<28} on_failure={failure}  {intent}')
-"
+" "$manifest"
     else
         echo "    (none)"
     fi

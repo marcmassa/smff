@@ -6,6 +6,8 @@ from pathlib import Path
 import re
 import sys
 
+from workflow_store import repository_path
+
 ACTIONS = {'scope', 'spec_approval', 'implementation', 'technical_review', 'merge', 'publication'}
 HUMAN_ONLY = {'scope', 'spec_approval', 'merge', 'publication'}
 HIGH_RISK = {'public_contract', 'permissions', 'state_migration', 'approval_model'}
@@ -71,18 +73,6 @@ def validate_repository_review(config):
         isinstance(item, str) and LOGIN.match(item) for item in allowed),
         'repository review requires allowed_reviewers (provider logins)')
     return config
-
-
-def repository_path(root, configured, field):
-    """Resolve a configured path, refusing traversal and symlink escapes."""
-    require(isinstance(configured, str) and configured.strip(), field + ' must be a path')
-    base = Path(root).resolve()
-    resolved = (base / configured).resolve()
-    try:
-        resolved.relative_to(base)
-    except ValueError:
-        raise ValueError(field + ' must stay inside the repository')
-    return resolved
 
 
 def load_active_policy(root):

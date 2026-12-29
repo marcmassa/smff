@@ -1,15 +1,3 @@
-## 2026-11-09 — MAINT-001 staged token limit
-
-Installed `.githooks/pre-commit` and set local `core.hooksPath=.githooks`.
-Checks only staged blobs against 20,000 bytes (bytes/4 <= 5,000 tokens),
-exempts lockfiles/generated output, and prints splitting instructions.
-Seven isolated integration tests cover the threshold, partial staging,
-attributes, unusual filenames, generated output, and actual commit rejection.
-Registered the suite in check.sh; all nine suites pass. Existing optional
-Python-check warnings are documented for FEAT-010 M1, not hidden.
-
----
-
 # Progress Log
 
 Append-only chronological log of project progress.
@@ -22,271 +10,48 @@ Append-only chronological log of project progress.
 
 Types: `feat`, `fix`, `refactor`, `chore`, `test`, `docs`, `hardening`, `migration`
 
----
+Newest first. Older entries, up to 2026-11-09: `progress/archive/progress-20261223.md`.
 
-## 2026-10-22 | feat | FEAT-008 native-plugin-adapters — adapters nativos para Cursor y Codex | `.agents/adapters/cursor/` `.agents/adapters/codex/` `.agents/adapters/_common/render.py` `.agents/bootstrap.sh` `check.sh` `AGENTS.md` `README.md` `.agents/BOOTSTRAP.md` `tests/test_plugin_adapters.sh` `tests/test_target_clis.sh` | none
-
-**Resumen**: Los cuatro CLIs pedidos (Claude Code, Codex, Cursor, OpenCode)
-tienen integración determinista in-repo. Cursor ahora se renderiza nativamente
-(regla `.mdc` con alwaysApply + comandos namespaced `harness-*`); Codex queda
-documentado como integración nativa (AGENTS.md de entrada + `.agents/skills`
-leído por Codex a nivel REPO) sin archivos generados. `clean` pasa a
-granularidad por-path y nunca borra archivos de usuario.
-
-**Hallazgos verificados en docs oficiales (2026-10-22)**:
-- **Cursor hooks**: formato `hooks.json` confirmado, pero los 18+ eventos son
-  tool/session-scoped — ninguno equivale a una transición SDD. Por R4 NO se
-  emite `hooks.json`; el puente son los cuerpos de los comandos
-  (`hooks/run-hooks.sh <event>`). Hueco documentado en el README del adapter.
-- **Codex prompts**: deprecados y user-level (`~/.codex/prompts`, "not shared
-  through your repository"). Por R6 no se emiten.
-- **Codex skills**: Codex escanea `.agents/skills` nativamente (REPO scope,
-  CWD→repo root) — nuestra ubicación canónica exacta. Cero bridging.
-
-**Componentes implementados**:
-- **cursor adapter**: `.cursor/rules/harness-sdd.mdc` (frontmatter
-  `alwaysApply: true`, reglas duras SDD, tabla de roles con punteros a
-  SUBAGENT.md, índice de comandos), `.cursor/commands/harness-<name>.md`
-  (stub al body_file), `render_cursor` + registro en RENDERERS.
-- **codex adapter**: `render_codex` (no-op con resumen de integración),
-  registro en RENDERERS, README con el contrato nativo completo.
-- **clean**: owned paths calculados en python (globs `harness-*.md` para
-  cursor/codex); `.gemini`/`.claude` mantienen borrado de directorio completo;
-  `.cursor/`/`.codex/` nunca se borran wholesale.
-- **check_drift**: guards por-owned-path para cursor/codex (no por directorio
-  compartido — bug cazado por el test de drift-skip).
-- **detect --clis + Adapter Hygiene**: evidencias y owned set de 5 adapters.
-- **Docs**: AGENTS.md §0 tabla (+2 filas), README (línea 3 + árbol), 
-  BOOTSTRAP.md step 9, READMEs de adapter con field mapping y decisiones.
-
-**Tests**: `tests/test_plugin_adapters.sh` — 10 aserciones (render cursor,
-determinismo, codex nativo, detect, clean user-safe, drift-skip, hygiene
-stray, export payload, docs). `tests/test_target_clis.sh` actualizado: el
-fixture de CLI-desconocido pasa de `cursor` (ahora adapter prebuilt) a
-`windsurf`, preservando la cobertura R6 de FEAT-007.
-
-**Cobertura R↔T↔test**: 14/14 R<n>s cubiertos (ver `progress/impl_native-plugin-adapters.md`).
-
-**Validación**: `./check.sh` exit 0 — 8/8 suites. FEAT-008 → `done`.
-
----
-
-## 2026-10-21 | feat | FEAT-007 target-clis — CLI en uso observado, confirmado por prompt y persistido | `.agents/bootstrap.sh` `check.sh` `.agents/commands/init.md` `.agents/BOOTSTRAP.md` `README.md` `.agents/agentic.json` `tests/test_target_clis.sh` | none
-
-**Resumen**: La eleccion del CLI deja de ser implicita. `detect --clis` observa
-evidencias (adapters generados en disco + host hints), `--all` interactivo
-propone una lista y pide confirmacion por prompt (`[y/n/edit]`), la lista
-confirmada persiste en `agentic.json#target_clis`, y el render solo genera lo
-declarado. `clean` borra los adapters sobrantes de CLIs no declarados. Un
-proyecto solo-Cursor ya no acaba con `CLAUDE.md`/`.claude/` ni
-`GEMINI.md`/`.gemini/` en su arbol.
-
-**Componentes implementados**:
-- **bootstrap.sh**: `detect --clis` (JSON de evidencias, read-only), helpers
-  `get_target_clis`/`set_target_clis`, `render_all` prompt-first (declarado →
-  selectivo; interactivo sin declarar → propuesta + prompt + persistencia;
-  no interactivo sin declarar → solo opencode + hint), `clean [cli...]|--all`
-  (borra paths generados de CLIs fuera de la lista efectiva, nunca toca
-  `.agents/`, `hooks/`, `steering/`, `progress/`, `specs/`, imprime lo borrado,
-  rechaza ambigüedad con exit 1), `check_drift` solo verifica adapters cuyo
-  output existe en el arbol.
-- **check.sh**: sección Adapter Hygiene — warning (sin fallo) por cada adapter
-  generado cuyo CLI no está en `target_clis`; silenciosa si no hay lista;
-  `test_target_clis` registrado en el runner.
-- **Docs**: `/init` STEP 0 (observar → preguntar → persistir → clean);
-  `BOOTSTRAP.md` "Observe first (mandatory)" y `target_clis` en el inventario
-  del manifest; README quickstart observe+prompt y sin `--all --yes` por defecto.
-- **agentic.json**: descripcion documenta `target_clis`; el campo queda
-  ausente en el manifiesto de entrega (FRESH).
-
-**Tests**: `tests/test_target_clis.sh` — 11 aserciones: evidencia JSON sin
-mutar, render selectivo con lista declarada (cursor/opencode), no-litter
-no interactivo, clean (strays/keep/refusal/--all), stray warning con exit 0,
-export sin adapters, docs con contrato observe-first.
-
-**Cobertura R↔T↔test**: 13/13 R<n>s cubiertos (ver `progress/impl_target-clis.md`).
-
-**Validación**: `./check.sh` exit 0 — 7/7 tests. FEAT-007 → `done`.
-
----
-
-## 2026-10-19 | feat | FEAT-006 portable-template — plantilla portable: manifiesto FRESH e instalación por export | `.agents/agentic.json` `.agents/bootstrap.sh` `.agents/adapters/_common/render.py` `.agents/adapters/gemini-cli/GEMINI.md.tmpl` `check.sh` `README.md` `SECURITY.md` `hooks/*.sh` `steering/*.md` `tests/test_portable_template.sh` `tests/test_soul_md.sh` `tests/test_steering.sh` | none
-
-**Resumen**: Consolida la plantilla como artefacto portable. El manifiesto de
-entrega queda en estado FRESH (arrays activos vacíos, scaffolds conservados,
-sin `default_agent`), el render ya no reactiva scaffolds, y `./check.sh` pasa
-en un clone sin `/init`. `./.agents/bootstrap.sh export <dest>` es el camino
-de instalación soportado: copia el payload portable y resetea el estado del
-consumidor sin arrastrar la historia del framework.
-
-**Componentes implementados**:
-- **agentic.json**: `subagents[]`, `steering[]`, `hooks[]` vacíos; `default_agent`
-  eliminado; descripciones de scaffolds en inglés. `templates` ya no está activo.
-- **render.py**: `_active_default_agent` omite `default_agent` colgante (R4, R5);
-  `scaffold_subagent_soul_file` crea SOUL.md en `add-agent` (R28); `--list-renderers`
-  y `--export` nuevos; `add-agent` limpia también `category`; `export_template`
-  con allowlist, reset de `feature_list.json`/`progress/` y rechazo de destino
-  no vacío (R18–R22).
-- **bootstrap.sh**: `auto_scaffold_content` ya no escribe el manifiesto — solo
-  crea archivos de ejemplo ausentes (R6, R8); `list_adapters` une renderers
-  programáticos con `*.tmpl` (R16); `detect` etiqueta `Project stack:` (R17);
-  subcomando `export` (R18).
-- **check.sh**: terraform/tflint solo si hay `*.tf` fuera de `.git` (R14);
-  warning de SUBAGENT.md solo para nombres declarados (R15); hooks activos
-  vacíos o no ejecutables fallan (R10); steering activo con `<!-- TODO` falla
-  (R12); los validadores ya no tragan el exit code con `|| true`.
-- **Contenido**: hooks de ejemplo reales y ejecutables fuera de `hooks[]` (R9);
-  steering placeholders en inglés; SECURITY.md real (R23); GEMINI.tmpl sin
-  default hardcodeado (R29); README quickstart vía `export`.
-
-**Tests**: `tests/test_portable_template.sh` — 21 aserciones cubriendo R1–R29
-(manifiesto FRESH, detect, export payload/límites, fail-closed de hooks/steering
-activos, determinismo, adopción hasta INITIALIZED). `test_soul_md.sh` T9 ahora
-usa fixture; `test_steering.sh` añade fixture de inyección global (R30).
-
-**Cobertura R↔T↔test**: 30/30 R<n>s cubiertos (ver `progress/impl_portable-template.md`).
-
-**Validación**: `./check.sh` exit 0 — 6/6 tests, adapter consistency ✅,
-init FRESH informativo. FEAT-006 → `done`.
-
----
-
-## 2026-06-28 | feat | FEAT-005 soul-md-subagent-identity — capa de identidad por subagente | `.agents/subagents/agent-template/SOUL.md` `.agents/subagents/templates/SOUL.md` `.agents/agentic.json` `.agents/adapters/_common/render.py` `.agents/adapters/claude-code/claude-agents/_template.md.tmpl` `.agents/commands/init.md` `check.sh` `DESIGN.md` `tests/test_soul_md.sh` | none
-
-**Resumen**: Introduce SOUL.md como artefacto de primera clase del framework.
-Cada subagente tiene un `.agents/subagents/<name>/SOUL.md` que define su
-identidad, principios de decisión ante ambigüedad, límites no negociables y
-estilo. Separa la capa de identidad (SOUL.md) de las instrucciones operativas
-(SUBAGENT.md) y el contexto de proyecto (steering files).
-
-**Componentes implementados**:
-- **Scaffold template**: `agent-template/SOUL.md` con cuatro secciones canónicas
-  (Identity, Decision Principles, Boundaries, Tone & Style) y placeholders
-  descriptivos.
-- **Implementación de referencia**: `templates/SOUL.md` con contenido real del
-  subagente meta-agente del framework.
-- **agentic.json**: campo `soul` opcional en cada entrada de `subagents[]`.
-  Retrocompatible — si el campo está ausente, el renderer usa la ruta
-  convencional `.agents/subagents/<name>/SOUL.md`.
-- **render.py**: función `load_soul_content()` + enriquecimiento de subagentes
-  en `build_context()` con `soul_content` y `soul_section`. Claude template
-  inyecta `{{ item.soul_section }}`; opencode incluye soul en el `prompt`.
-- **check.sh**: sección SOUL.md check que itera subagentes declarados y falla
-  con error si falta algún SOUL.md en disco. Añadido `test_soul_md` al runner.
-- **/init**: sección 3e con instrucciones explícitas para poblar SOUL.md,
-  campo en completion gate, y Mistake 8 en errores comunes.
-- **DESIGN.md**: poblado con contenido meta completo — describe naturaleza de
-  plantilla, propósito de cada sección, y usa Harness SDD como ejemplo.
-
-**Cobertura R↔T↔test**: 10/10 R<n>s cubiertos. Tests: 4/4 passing.
-Ver `progress/impl_soul-md-subagent-identity.md`.
-
-**Validación**: check.sh — SOUL.md check ✅, test_soul_md ✅, adapter consistency ✅.
-Init validation en PARTIAL (preexistente, fuera del scope de este feature).
-
----
-
-## 2026-06-17 | feat | FEAT-004 hooks — sistema de hooks del ciclo de vida SDD | `.agents/agentic.json` `hooks/` `.agents/bootstrap.sh` `.agents/commands/{spec,approve,implement,done,check}.md` `tests/test_hooks.sh` `check.sh` | none
-
-**Resumen**: Añade un sistema de hooks CLI-agnóstico con 8 puntos del ciclo de vida
-SDD (`on_spec_created`, `on_spec_approved`, `on_implementation_start`/`complete`,
-`on_review_start`/`complete`, `on_feature_done`, `on_check_pass`). Los hooks son
-scripts shell en `hooks/` con política de fallo configurable (`warn`/`error`/`ignore`).
-Incluye runner `hooks/run-hooks.sh`, 3 scaffolds de ejemplo, integración con los 5
-comandos slash, comandos bootstrap `add-hook`/`remove-hook`, y validación en
-`check.sh` + test automatizado.
-
-**Componentes implementados**:
-- **Schema**: `hooks: [...]` y `_template_hooks_examples: [...]` en `agentic.json`.
-  Cada entrada tiene `event`, `script`, `description`, `on_failure`.
-- **Runner**: `hooks/run-hooks.sh` — ejecuta hooks secuencialmente por evento,
-  pasa contexto vía variables de entorno (`HOOK_EVENT`, `ROOT_DIR`, `FEATURE_ID`,
-  `FEATURE_NAME`, `AGENT_NAME`), aplica política `on_failure` (warn/error/ignore).
-- **Scaffolds**: 3 hooks de ejemplo — `on-spec-created_validate.sh` (valida estructura
-  de spec), `on-feature-done_notify.sh` (resumen de feature), `on-check-pass_ci.sh`
-  (timestamp CI).
-- **Comandos slash**: hooks integrados en `/spec` (on_spec_created), `/approve`
-  (on_spec_approved), `/implement` (on_implementation_start/complete), `/done`
-  (on_review_start/complete + on_feature_done), `/check` (on_check_pass).
-- **Bootstrap**: comandos `add-hook` (--event, --script, --description, --on-failure),
-  `remove-hook`, `--list-hooks`.
-- **Validación**: sección «Hooks Validation» en `check.sh` (verifica runner, scripts,
-  eventos no estándar). Test `test_hooks.sh` con 4 aserciones.
-
-**Cobertura R↔T↔test**: 16/16 R<n>s cubiertos (ver `specs/FEAT-004-hooks/tasks.md`).
-
-**Validación**: `./check.sh` — Hooks Validation ✅, test_hooks ✅, 3 hooks activos,
-runner funcional. Init validation en PARTIAL (scaffolds pendientes de
-`remove-examples`, fuera del scope de este feature).
-
----
-
-**Resumen**: Formaliza el concepto de «steering files» (archivos que dirigen el
-comportamiento del agente) como ciudadanos de primera clase en `agentic.json`.
-Añade campo `steering[]` con `applies_to` (global `["*"]` o per-agent), directorio
-`steering/` con YAML frontmatter, scaffolding con `_template_steering_examples[]`,
-comandos bootstrap `add-steering`/`remove-steering`, extensión del renderer para
-mapear steering files al `instructions[]` de cada CLI, y validación en `check.sh`
-+ test automatizado. Cero breaking changes.
-
-**Componentes implementados**:
-- **Schema**: `steering: []` y `_template_steering_examples: [...]` en `agentic.json`.
-  Cada entrada tiene `name`, `file`, `description`, `applies_to`.
-- **Directorio**: `steering/` con 2 ejemplos (`global-conventions.md`,
-  `implementer-patterns.md`) con YAML frontmatter y placeholders `<!-- TODO -->`.
-- **Renderer**: `build_context` clasifica en `steering_global` y `steering_per_agent`.
-  `render_opencode` añade steering global a `instructions[]` y per-agent a
-  `agent.<name>.instructions[]`. `steering_all` disponible para Gemini y Claude.
-- **Templates Gemini/Claude**: sección «Steering Files» con LOOP sobre `steering`.
-- **Bootstrap**: comandos `add-steering` (crea archivo + registra en manifest),
-  `remove-steering` (elimina del manifest, preserva archivo en disco),
-  `--list-steering`.
-- **Validación**: sección «Steering Validation» en `check.sh` (verifica existencia
-  de archivos, YAML frontmatter, archivos no declarados).
-- **Test**: `tests/test_steering.sh` con 3 aserciones (global en instructions,
-  existencia en disco, YAML frontmatter válido).
-
-**Cobertura R↔T↔test**: 16/16 R<n>s cubiertos (ver `specs/FEAT-003-steering/tasks.md`).
-
-**Validación**: `./check.sh` — Steering Validation ✅, test_steering ✅,
-adapter consistency ✅. Init validation en PARTIAL (scaffolds pendientes de
-`remove-examples`, fuera del scope de este feature).
-
----
-
-**Resumen**: Refactor mínimo del CLI-agnostic layer. Fusiona las dos fuentes
-de `skills_paths` (manifest base + `extra_skills` calculado por stack detect),
-elimina el `opencode.json.tmpl` vestigial, sanea el `agent-template` con
-sanitización + test, y cierra el principio de determinismo del framework con
-dos tests genéricos (paridad y placeholders). Cero breaking changes al schema
-de `agentic.json`.
-
-**Bugs arreglados**:
-- **R1 (extra_skills)**: `extra_skills` calculado en `build_context` ahora se
-  fusiona con `manifest.skills.paths[]` mediante `_merge_unique_ordered`,
-  preservando orden y eliminando duplicados. Antes el `add_skills` del
-  `project_detect` no tenía efecto en el render.
-- **R2 (vestigio)**: `opencode.json.tmpl` (≈50 líneas no leídas) eliminado;
-  la fuente de verdad es `render_opencode()` en `render.py`. Documentado en
-  `.agents/BOOTSTRAP.md`.
-- **R3 (placeholders)**: `agent-template/SUBAGENT.md` ahora se sanea antes
-  del scaffold mediante `_sanitize_template_body`, que reemplaza corchetes
-  huérfanos del estilo `[Area 1]` por `<!-- TODO: ... -->`. Test de no-filtración
-  añadido.
-
-**Tests añadidos**:
-- `tests/test_cli_adapter_parity.sh` (ejecutable, genérico): 5 aserciones que
-  verifican SHA256 determinista, render de los 3 CLIs, skills_paths base,
-  skills de add_skills[] cuando hay stack detectado, y unit test del helper
-  `_merge_unique_ordered`.
-- `tests/test_agent_template_placeholders.sh` (ejecutable, genérico): detecta
-  placeholders huérfanos en `agent-template/SUBAGENT.md` fuera de bloques de
-  código. Skip con exit 0 si el template no existe.
-
-**Cobertura R↔T↔test**: 17/17 R<n>s cubiertos (ver `specs/FEAT-002-renderer-skills-fusion-and-parity-tests/tasks.md`).
-
-**Validación**: `./check.sh` exit 0, ambos tests pasan. FEAT-002 → `done`.
-
----
-
-*[Entries are added at the top of the file, in reverse chronological order]*
+2026-12-26 | feature | FEAT-020 closing with evidence: a start needs an approval, and `done` its checks, its review and the main line | proof_*.py, proofs.py, integrate.py, workflow_cli.py, the commands and workflow-contract.md | the core is full: 5,900 lines of 5,900
+2026-12-26 | fix | A test of who waits for an answer no longer fails when the killed command was starting git | test_report_answers.py | —
+2026-12-26 | docs | The panel, its measures and the orders are used from the copy of SMFF and not installed in each project (758 KB less) | INSTALL.md, init.md, framework-overview.md, README.md | —
+2026-12-26 | feat | FEAT-018 find and add from the panel projects that exist: `panel --look`, `--find` with limits, adding and taking out on the page | panel_look.py, panel_add.py, panel_list.py, add.js | FEAT-020 (closing with evidence)
+2026-12-25 | feat | FEAT-014 decide and give orders from the panel: update, modules, approve, start, verify, orders to agents, new features, answers | module `panel`, new modules `orders` and `measures`, update-* | FEAT-018 (add projects that exist)
+2026-12-23 | fix | The path of a project reaches Python as an argument and never inside its code: a folder with a quote broke `init` and the renders, and a crafted name could run; `add-hook` refuses an event that is not a name and keeps its description in one line; a missing example of a hook is written again | bootstrap-configuration.sh, bootstrap-content.sh, bootstrap-extensions.sh, bootstrap-lifecycle.sh | none
+2026-12-23 | fix | Independent review of `fix/exportable`: an older Python is said after an edit and is not an error; a checkout without its whole history calls no project newer; a different project is `from another version`, with no claim about its age | bootstrap.sh, check.sh, panel_framework.py, text.js | the minor findings are in the backlog
+2026-12-23 | fix | The steps that an agent had to guess are written: when to make the branch, commit and integrate, and where the records are with worktrees | implement.md, done.md, factory.md | none
+2026-12-23 | fix | The texts said that the transition validates the approval and that every gate fails closed; they say what is true today | approve.md, README.md, workflow-contract.md, sdd.md | the owner decides whether the approval is demanded
+2026-12-23 | fix | The suggested unit tests for Rust failed in a package with only a binary | continuous.py | none
+2026-12-23 | fix | The panel said that a project was behind when it was newer: one with files that main never had is now from another version | panel_framework.py, text.js, projects.js | offering an update looks at the state behind (feat/panel-actions)
+2026-12-23 | fix | Before its first commit a branch was said to be merged into main; its uncommitted work counts now | trace.py | none
+2026-12-23 | fix | The texts of a project named the repository, the features and the tests of SMFF, some in Spanish, and a form that nobody read; a test on an export looks for dead links and those names | trusted-review.md, sdd.md, compatibility.md, framework-*.md, harness.sh, test_export_texts.py | harness.sh routes to roles that no longer exist (backlog)
+2026-12-23 | fix | The plan of an install did not see Rust, nor a stack one folder down, and Python 3.9 offered roles for folders that do not exist and then failed in a render; now 3.10 is asked for by bootstrap.sh and check.sh | agentic.json, render_init_apply.py, render_core.py, bootstrap.sh, check.sh | none
+2026-12-23 | fix | Git did not ignore what SMFF generates for Cursor, though the documents say so; only those files are ignored, and the other CLIs were right | .gitignore | existing projects add the two lines to their .gitignore by hand
+2026-12-23 | fix | With SMFF's hook on, the first commit of a project failed for the record that SMFF writes; the hook lets it in only as SMFF writes it, and the install page explains the hook and how to bring its branch to main | token_limit.py, INSTALL.md | none
+2026-12-23 | fix | A test of the events failed on a busy computer, because its checks waited for the turn of every project | test_telemetry.py, test_events.py | none
+2026-12-23 | fix | The suites read the settings of the person: with four projects in their panel, the check of SMFF failed. Each suite runs in a home and a temporary folder of its own | isolated.sh, run-suites.sh, m1_support.py, panel_support.py | none
+2026-12-22 | feat | FEAT-013 a local panel that shows every project that uses SMFF and changes none; the package selectors moved to `pace` and the command `emit` to `insight` | docs/panel.md, panel*.py, .agents/panel/, optional.py, affected.py, emit.py | FEAT-014, acting from the panel; the suggested `cargo test --lib --bins` fails in a package with only a binary (backlog)
+2026-12-22 | feat | FEAT-016 checks in two stages, side by side: a plan in the manifest, cores and memory shared out; a real project went from 232 to 122 s | check_plan.py, check_groups.py, check_pace.py, check-plan.md | split the longest check of that project with `parts`
+2026-12-22 | fix | The install page told Codex to type a command it does not have; `init --plan` sees `.codex/`; `[]` is not "no tests" (found by a trial with Codex) | INSTALL.md, render_init_apply.py | a skill that starts each workflow in Codex (backlog)
+2026-12-22 | fix | Render CLI files by atomic replacement so open readers keep the previous version | render_core.py, test_install_record.py | independent review before integration
+2026-12-22 | fix | Git ignored the record of the installation, so a clone could not be updated | .gitignore, quality.py, render_record.py, INSTALL.md | prune by the record of generated files (backlog)
+2026-12-22 | fix | The suites ran in fixed lanes, 29 of 35 one after another; now each lane takes the next one | run-suites.sh, test_check_memory.py, quality-checks.md | checks of a project in two stages (FEAT-016, spec)
+2026-12-21 | feat | FEAT-012 agent-led install: one page, `.agents/INSTALL.md`, from which the person's agent installs SMFF | INSTALL.md, render_install.py, render_record.py, pending.py | the record `installed.json` in Git and the prune by record (backlog)
+2026-12-21 | fix | A render leaves a role or command of the team that speaks of generated files | render_core.py | prune by the record of generated files when FEAT-012 is on main (backlog)
+2026-12-21 | fix | A render leaves the team's files in the folder of an unused role | render_scaffold.py, inventory.py, checks/agents.sh | version `.harness/installed.json` in new projects (backlog)
+2026-12-26 | fix | Classify marked review copies separately in project search | work_brief.py, panel_look.py, test_panel_search.py | Review on fix/panel-loose-ends
+2026-12-26 | fix | Count hidden text in approvals without flagging emoji sequences | panel_documents.py, test_panel_decide.py | Review on fix/panel-loose-ends
+2026-12-26 | fix | Resolve listed project links in a time-limited child process | panel_list.py, test_panel_list.py | Review on fix/panel-loose-ends
+2026-12-26 | fix | Name changed projects before confirming a batch update again | act.js, test_panel_sheet.py | Review on fix/panel-loose-ends
+2026-12-24 | fix | Keep delivery work in next-phase | .agents/lib/work_brief.py, tests/test_work_brief.py | Review on fix/loose-ends
+2026-12-24 | fix | Publish complete roles and manifest during init | render_core.py, render_init_apply.py, render_scaffold.py, tests/test_init_files.py, tests/test_init_apply.sh | Review on fix/loose-ends
+2026-12-24 | fix | Restrict init proposals to project files | render.py, render_core.py, render_init_apply.py, tests/test_init_files.py | Review on fix/loose-ends
+2026-12-24 | fix | Quote the feature and worktree in the Claude workflow | implement-phases.js, tests/test_command_values.py, tests/test_capability_matrix.sh | Review on fix/loose-ends
+2026-12-24 | fix | Encode command descriptions as TOML strings | render_core.py, gemini-commands/_template.toml.tmpl, tests/test_command_values.py | Review on fix/loose-ends
+2026-12-26 | fix | The mark of a review copy is in .harness/, where Git and the proofs work as before, and counts only for a project that is there | work_brief.py, panel_look.py, test_panel_search.py, test_staged_checks.py | Review on fix/panel-codex
+2026-12-26 | fix | A wide or a thin space in a spec is not counted as a hidden character | panel_documents.py, test_panel_decide.py | Review on fix/panel-codex
+2026-12-26 | fix | The links of the listed projects are asked for once a minute or with another list, and not at each refresh | panel_list.py, test_panel_list.py | Review on fix/panel-codex
+2026-12-26 | fix | Another path in Add projects takes away what was found and chosen, and a late answer of the one before is dropped | add.js, test_panel_adding.py | Review on fix/panel-codex
+2026-12-26 | fix | Agents: the role says what an agent does when nothing was handed out, and its feature is under it | panel_swarm.py, agents.js, now.css, test_panel_swarm.py, test_panel_team.py | Review on fix/panel-codex
+2026-12-27 | fix | Agents says first what each one does, and two orders that begin the same are told apart | agents.js, now.css, panel_files.py, panel_swarm.py, order_shown.py, orders.js, panel_page.py, test_panel_told.py | Review on fix/agents-say-what
+2026-12-27 | fix | Agents: each turn has the order that began it, an order that ended is not at work, a row that moves keeps the focus, and Ctrl-C is never lost | agents.js, draw.js, panel_orders.py, panel_files.py, panel_swarm.py, panel.py, panel_page.py, test_panel_told.py | Merge of fix/agents-say-what

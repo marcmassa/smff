@@ -5,6 +5,7 @@ before the policy is activated. Activation is opt-in; see
 [Verifiable workflow contract](workflow-contract.md) for the steps and gates.
 [Example configuration](team-policy/example.json) uses role labels, not verified
 personal identities. Map them to actual people and permissions on adoption.
+No group of people has tried the `team` module together. Repository mode has never accepted a real approval.
 
 ## Authority
 
@@ -18,7 +19,7 @@ personal identities. Map them to actual people and permissions on adoption.
 | Publication | Human maintainer authorizing concrete artifacts | Prepare candidate; never infer publishing permission |
 
 The implementing author cannot provide its own independent closing review.
-Risk-bearing changes require a human closing review; an agent review supplements
+Full SDD requires a human closing review; an agent review supplements
 it. Role declarations are not authentication. Repository-backed review requires
 a trusted provider boundary, not an agent-written reviewer name. Locally such an
 approval is only `pending-trusted-verification`. The
@@ -35,8 +36,9 @@ about classification blocks closure until a human decides; it is not permission
 to bypass full SDD.
 
 The lightweight classification is itself a human `scope` decision, recorded
-before work starts (`workflow-init --classified-by <role> --classification-ref
-<ref> --no-high-risk`). It is refused for a feature that is no longer `pending`,
+before work starts, with `workflow-init --feature-id <ID> --owner <owner> --branch <branch>
+--scope <scope> --risk-rationale <reason> --author-role <role> --classified-by <human-role>
+--classification-ref <ref> --no-high-risk`. It is refused for a feature that is no longer `pending`,
 that has spec artifacts, that was ever committed with `sdd` true, or whose work
 record was committed earlier. A reviewer can escalate a feature to full SDD by
 setting `sdd` back to true; the mismatched record then blocks until resolved.
@@ -81,7 +83,7 @@ evidence reference to one decision record in the repository. That JSON record
 lists `feature_id` (a feature in this project), `scenario_ids`,
 `accepted_decisions_sha256` (SHA-256 of `json.dumps` with sorted keys over the
 `id`, `decision`, `responsible_role`, and `expected_gate` of each scenario, in
-file order), and an `assurance` stating it is not provider-authenticated.
+file order), and an `assurance` containing the words `not provider-authenticated`.
 Do not invent these records to make validation pass.
 
 ```sh

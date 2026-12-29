@@ -2,13 +2,20 @@
 
 Part of the renderer; the entry point and CLI are in render.py.
 """
-from __future__ import annotations
-
 from glob import glob
+from importlib import util
 from pathlib import Path
 from typing import Any
 import json
+import os
 import re
+import stat
+
+# By its path: with .agents/lib last on sys.path an installed package named `optional` would win, and with it first
+# files such as trace.py would hide the standard library.
+_spec = util.spec_from_file_location("optional", Path(__file__).resolve().parents[2] / "lib" / "optional.py")
+optional = util.module_from_spec(_spec)
+_spec.loader.exec_module(optional)
 
 
 SIMPLE_VAR_RE = re.compile(r"\{\{\s*([A-Za-z_][A-Za-z0-9_.]*)\s*\}\}")
@@ -44,39 +51,29 @@ def load_manifest(root: Path) -> dict[str, Any]:
 
 
 def save_manifest(root: Path, manifest: dict[str, Any]) -> None:
-    manifest_path = root / ".agents" / "agentic.json"
-    with manifest_path.open("w") as f:
-        json.dump(manifest, f, indent=2, ensure_ascii=False)
-        f.write("\n")
+    _publish(root / ".agents" / "agentic.json", json.dumps(manifest, indent=2, ensure_ascii=False) + "\n")
 
 
-def matches_condition(root: Path, cond: dict[str, Any] | None) -> bool:
-    """Evaluate a `when` or `applies_when` block.
-
-    Supported keys (all must match, combined with AND):
-      - file_exists: [path, ...]    — at least one path must exist
-      - file_glob:   [pattern, ...] — at least one glob must yield results
-    An empty/None condition is treated as a match.
-    """
-    if not cond:
-        return True
-    for key, patterns in cond.items():
+def matches_condition(root: Path, cond: dict[str, Any] | None, files=None) -> bool:
+    """Match every condition, restricting init proposals to the project's own files."""
+    for key, patterns in (cond or {}).items():
         if not patterns:
             continue
         if key == "file_exists":
-            if not any((root / p).exists() for p in patterns):
+            if not any((root / p).exists() if files is None else root / p in files for p in patterns):
                 return False
         elif key == "file_glob":
-            if not any(glob(str(root / p), recursive=True) for p in patterns):
+            found = (f for p in patterns for f in glob(str(root / p), recursive=True))
+            if not any(os.path.lexists(f) if files is None else Path(f) in files for f in found):
                 return False
         else:
             return False
     return True
 
 
-def detect_stack(root: Path, manifest: dict[str, Any]) -> list[dict[str, Any]]:
+def detect_stack(root: Path, manifest: dict[str, Any], files=None) -> list[dict[str, Any]]:
     """Run the project_detect rules against the project root."""
-    return [r for r in manifest.get("project_detect", []) if matches_condition(root, r.get("when"))]
+    return [r for r in manifest.get("project_detect", []) if matches_condition(root, r.get("when"), files)]
 
 
 def merge_permissions(base: dict[str, Any], override: dict[str, Any]) -> dict[str, Any]:
@@ -91,12 +88,9 @@ def merge_permissions(base: dict[str, Any], override: dict[str, Any]) -> dict[st
 
 
 def _merge_unique_ordered(*lists: list[str]) -> list[str]:
-    """Unión ordenada y deduplicada preservando la primera aparición.
+    """The lists as one, in order and without repeats: an item stays where it first appears.
 
-    Usado para fusionar `manifest.skills.paths[]` con `extra_skills[]`
-    (calculado desde `project_detect[].apply.add_skills[]`). El primer argumento
-    tiene precedencia: si un path aparece en `manifest.skills.paths[]` y en
-    `extra_skills[]`, se conserva la posición del primero.
+    It joins `manifest.skills.paths[]` with the `add_skills[]` of the `project_detect[]` rules that match.
     """
     seen: set[str] = set()
     out: list[str] = []
@@ -112,23 +106,10 @@ _PLACEHOLDER_RE = re.compile(r"^(\s*)\[([A-Za-z][A-Za-z0-9 _-]{0,30})\]\s*$")
 
 
 def _sanitize_template_body(body: str) -> str:
-    """Elimina líneas que son placeholders huérfanos del estilo '[Area 1]'.
+    """Put a TODO comment in place of each line that is only a placeholder, such as `[Area 1]`, outside code blocks.
 
-    Un placeholder huérfano es una línea que:
-      - Empieza con 0+ espacios
-      - Sigue con '[' + (letra inicial) + (letras/dígitos/espacios/guiones_bajos/guiones, máx 30) + ']'
-      - Termina con 0+ espacios
-      - NO está dentro de un bloque de código ```...```
-
-    Heurística: si la línea coincide con `^\\s*\\[[A-Za-z][A-Za-z0-9 _-]{0,30}\\]\\s*$`,
-    se reemplaza por un comentario HTML indicando que se sustituye en producción.
-    Conserva la indentación original.
-
-    Por qué existe: el archivo `.agents/subagents/agent-template/SUBAGENT.md`
-    contiene corchetes literales como `[Area 1]`, `[Step 1]` pensados como
-    referencia humana. Si ese cuerpo se usa para scaffold de un sub-agent de
-    producción, los placeholders se filtrarían. Esta función los reemplaza
-    por `<!-- TODO: personalizar esta sección -->`.
+    `.agents/subagents/agent-template/SUBAGENT.md` has such lines for a person to read; a role made from it must not
+    keep them.
     """
     sanitized: list[str] = []
     in_code_block = False
@@ -143,7 +124,7 @@ def _sanitize_template_body(body: str) -> str:
         m = _PLACEHOLDER_RE.match(line)
         if m:
             indent = m.group(1)
-            sanitized.append(f"{indent}<!-- TODO: personalizar esta sección -->")
+            sanitized.append(f"{indent}<!-- TODO: write this section -->")
         else:
             sanitized.append(line)
     return "\n".join(sanitized) + "\n"
@@ -236,11 +217,17 @@ def build_context(
     enriched_commands: list[dict[str, Any]] = []
     for cmd in manifest.get("commands", []):
         body_file = cmd.get("body_file", "")
+        module = optional.owner(body_file or "")
+        if module and not optional.installed(module):
+            # Without its body it would only tell the agent to read a missing file. The path can hold a project's own.
+            print(f"Skipped /{cmd.get('name')}: {body_file} belongs to the module '{module}', which is not installed; "
+                  "a command of your own needs another file")
+            continue
         pointer = f"Read `{body_file}` and execute the workflow described there."
         inline = _inline_file(root, body_file, pointer)
-        # A TOML literal string cannot contain its own delimiter.
+        description = json.dumps(cmd.get("description", ""), ensure_ascii=False).replace("\x7f", "\\u007f")
         inline_toml = pointer if "'''" in inline else inline
-        enriched_commands.append({**cmd, "inline": inline, "inline_toml": inline_toml})
+        enriched_commands.append({**cmd, "inline": inline, "inline_toml": inline_toml, "description_toml": description})
 
     return {
         "manifest": manifest,
@@ -304,32 +291,48 @@ def render_template_str(template: str, ctx: dict[str, Any]) -> str:
     return expand_vars(template, ctx)
 
 
-def prune_generated(directory: Path, keep: set[str], check: bool) -> bool:
-    """Remove generated files in `directory` that the manifest no longer declares.
+def _publish(path: Path, content: str) -> None:
+    """Readers already holding the file keep the old version until they reopen it."""
+    # New installs reject links before rendering. Older ones write through them.
+    target = path.resolve() if path.is_symlink() else path
+    try:
+        current = target.stat()
+    except FileNotFoundError:
+        current = None
+    if current is not None:
+        if current.st_nlink > 1 or not stat.S_ISREG(current.st_mode):
+            # Replacing one name would detach it from the other hard links.
+            target.write_text(content)
+            return
+        if not os.access(target, os.W_OK):
+            raise PermissionError(f"Cannot write {target}")
 
-    Only files carrying the AUTOGENERATED marker are touched, so a file the
-    user added by hand survives. In check mode a stale file is drift.
-    """
-    ok = True
-    if not directory.is_dir():
-        return ok
-    for path in sorted(directory.iterdir()):
-        if not path.is_file() or path.name in keep:
-            continue
-        head = path.read_text(encoding="utf-8", errors="replace")[:600]
-        if "AUTOGENERATED" not in head:
-            continue
-        if check:
-            print(f"  DRIFT: {path} (no longer in .agents/agentic.json)")
-            ok = False
-        else:
-            path.unlink()
-            print(f"  REMOVED: {path} (no longer in .agents/agentic.json)")
-    return ok
+    temporary = target.with_name(f".render-{os.urandom(8).hex()}.tmp")
+    # As with open("w"), the umask governs a file's first creation.
+    fd = os.open(temporary, os.O_CREAT | os.O_EXCL | os.O_WRONLY, 0o600 if current else 0o666)
+    try:
+        with os.fdopen(fd, "w") as stream:
+            stream.write(content)
+            if current is not None:
+                stream.flush()
+                os.fchmod(fd, stat.S_IMODE(current.st_mode))
+        os.replace(temporary, target)
+    except BaseException:
+        temporary.unlink(missing_ok=True)
+        raise
+
+
+# A dict while render_record.planned asks a renderer what it would write; write_file then only notes it there.
+NOTED: dict[Path, str] | None = None
 
 
 def write_file(path: Path, content: str, check: bool, original: str | None) -> bool:
-    """Write file. In check mode, diff against original and return True if equal/missing-ok."""
+    """Write file. In check mode, diff against original and return True if equal/missing-ok.
+
+    Every generated file is written here: that is how it enters the record (render_record.py)."""
+    if NOTED is not None:
+        NOTED[path] = content
+        return True
     if check:
         if not path.exists():
             print(f"  MISSING: {path}")
@@ -340,6 +343,6 @@ def write_file(path: Path, content: str, check: bool, original: str | None) -> b
             return False
         return True
     path.parent.mkdir(parents=True, exist_ok=True)
-    path.write_text(content)
+    _publish(path, content)
     print(f"  WROTE: {path}")
     return True

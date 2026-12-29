@@ -21,14 +21,17 @@ and real pilot evidence before calling the product stable.
 
 ## Scope boundaries
 
-- Keep the framework local-first, Git-based, CLI-agnostic, and standard-library
-  Python plus Bash. No hosted orchestration service or agent identity provider.
+- Keep the framework local-first, Git-based and CLI-agnostic, in Bash,
+  standard-library Python and Rust with approved crates. A project needs Bash,
+  Git and Python 3.10 or later; what is written in Rust also needs its program,
+  and without it no gate stops working. No hosted orchestration service or
+  agent identity provider.
 - Automate evidence completeness; humans assess its adequacy.
 - Preserve five adapter entry points without claiming identical capabilities.
 - Do not modify an adopted project's workflow or discard template scaffolds
   merely to initialize this framework's own development repository.
-- FEAT-009 remains independently spec_ready. Native plugin packaging requires
-  its own approval and compatibility review; it is not implicitly authorized.
+- FEAT-009 is retired: `.agents/INSTALL.md` installs SMFF for any CLI. Native
+  plugin packaging would need a new spec; it is not implicitly authorized.
 - Native marketplace publication is optional for 1.0; portable distribution is
   mandatory. Actual publication needs the maintainer's explicit release action.
 
@@ -167,9 +170,10 @@ pre-commit hook.
 
 ### R30 — Real pilot evidence (State)
 WHILE stable release readiness is evaluated, the release checklist SHALL
-require reviewed reports from two real pilot contexts, one small team and one
-multi-person, multi-tool team, covering installation, review, handoff, update,
-and recovery with baseline measurements and unresolved issues.
+require a reviewed report from one real small-team pilot, covering installation,
+review, handoff, update, and recovery with baseline measurements and unresolved
+issues, and a published list of the contexts that no real pilot covered, such as
+a team of several people.
 
 ### R31 — Stable readiness (Event)
 WHEN version 1.0 is proposed, the release validator SHALL reject readiness

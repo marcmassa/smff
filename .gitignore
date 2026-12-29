@@ -55,8 +55,14 @@ charts/**/charts/*.tgz
 /GEMINI.md
 /.gemini/
 /.claude/
+# In these folders the team keeps files of its own: only the generated ones are ignored
+/.cursor/rules/harness-*.mdc
+/.cursor/commands/harness-*.md
+/.codex/hooks.json
 /.agents/hooks.json
-/.harness/
+# All of it is local but the record of what was installed, which a clone needs to be updated
+/.harness/*
+!/.harness/installed.json
 /agy.config*
 
 # --- Local progress ---
@@ -66,7 +72,9 @@ progress/work/.workflow.lock
 progress/digest/
 .harness/backups/
 
-# Ignorar skills descargadas del registry
+# Skills downloaded from the registry
 .agents/skills/*
 !.agents/skills/README.md
 !.agents/skills/sync-skills.sh
+
+/.agents/program/source

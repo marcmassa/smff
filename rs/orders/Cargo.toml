@@ -1,0 +1,16 @@
+[package]
+name = "orders"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+log = { path = "../log" }
+insight = { path = "../insight" }
+flow = { path = "../flow" }
+briefs = { path = "../briefs" }
+look = { path = "../look" }
+
+[lints]
+workspace = true

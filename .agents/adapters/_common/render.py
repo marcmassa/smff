@@ -1,5 +1,5 @@
 #!/usr/bin/env python3
-"""render.py — Deterministic adapter renderer for Harness SDD.
+"""render.py — Deterministic adapter renderer for SMFF.
 
 Reads `.agents/agentic.json` (the canonical manifest), applies project-stack
 detection via `project-detect.py`, and renders the native config files for the
@@ -38,10 +38,9 @@ For native JSON output (opencode, claude settings), the renderer builds the
 dict programmatically instead of templating, to guarantee valid JSON.
 """
 
-from __future__ import annotations
-
 from pathlib import Path
 import argparse
+import contextlib
 import json
 import sys
 
@@ -79,6 +78,8 @@ from render_export import (  # noqa: F401
     _write_consumer_state,
     export_template,
 )
+from render_install import begin_export, install_export  # noqa: F401
+from render_record import clean, load as records, planned, recording, refusal, taken, to_check, would_take  # noqa: F401
 from render_init import (  # noqa: F401
     REQUIRED_SUBAGENT_FIELDS,
     SCAFFOLD_ONLY_FIELDS,
@@ -93,10 +94,12 @@ from render_scaffold import (  # noqa: F401
     list_orphans,
     profile_project,
     prune_orphans,
+    say_pruned,
     remove_all_examples,
     scaffold_subagent_role_file,
     scaffold_subagent_soul_file,
     should_subagent_apply,
+    to_scaffold,
 )
 
 
@@ -105,6 +108,10 @@ def main() -> int:
     parser.add_argument("--cli", help="CLI to render (e.g. opencode, gemini-cli, claude-code, cursor, codex, antigravity)")
     parser.add_argument("--root", required=True, help="Project root directory")
     parser.add_argument("--check", action="store_true", help="Diff mode, no writes")
+    parser.add_argument("--if-rendered", action="store_true",
+                        help="With --check: nothing to check where no render of this CLI has written.")
+    parser.add_argument("--clean", nargs="*", metavar="CLI",
+                        help="Delete the unchanged generated files of every CLI but these.")
     parser.add_argument("--detect-stack", action="store_true", help="Print detected stack labels as JSON")
     parser.add_argument("--prune", action="store_true", help="Prune orphaned canonical subagent directories and exit")
     parser.add_argument("--list-orphans", action="store_true", help="Print names of orphaned canonical subagents and exit")
@@ -151,6 +158,10 @@ def main() -> int:
         metavar="DEST",
         help="Copy the portable template payload into DEST. Refuses a non-empty destination.",
     )
+    parser.add_argument("--export-begin", metavar="DEST",
+                        help="Check the destination of an export and print the temporary folder to build it in.")
+    parser.add_argument("--export-install", nargs=2, metavar=("BUILT", "DEST"),
+                        help="Copy a built export to DEST; nothing is written if a file of it is in the way.")
     parser.add_argument("--init-plan", action="store_true",
                         help="Print a proposed init --apply command for this project; writes nothing.")
     parser.add_argument("--init-apply", action="store_true",
@@ -175,9 +186,13 @@ def main() -> int:
 
     if args.export is not None:
         return export_template(root, Path(args.export))
+    if args.export_begin is not None:
+        return begin_export(root, Path(args.export_begin))
+    if args.export_install is not None:
+        return install_export(Path(args.export_install[0]), root, Path(args.export_install[1]))
 
     manifest = load_manifest(root)
-    stack = detect_stack(root, manifest)
+    stack = [] if args.init_plan else detect_stack(root, manifest)
 
     if args.detect_stack:
         print(json.dumps([r.get("label", "?") for r in stack], indent=2))
@@ -189,11 +204,9 @@ def main() -> int:
         return 0
 
     if args.prune:
-        pruned = prune_orphans(root, manifest)
-        if pruned:
-            print(f"Pruned orphaned canonical subagents: {', '.join(pruned)}")
-            print("  (These were removed from .agents/agentic.json and no longer active.)")
-        else:
+        pruned, kept = prune_orphans(root, manifest)
+        say_pruned(pruned, kept)
+        if not pruned and not kept:
             print("No orphaned canonical subagents to prune.")
         return 0
 
@@ -212,17 +225,29 @@ def main() -> int:
         return 0
 
     if args.add_agent:
-        actions = add_agent_from_example(root, manifest, args.add_agent)
-        for a in actions:
-            print(a)
-        if actions and actions[0].startswith("ERROR"):
+        names = args.add_agent.split(",")
+        there = {role.get("name") for role in manifest.get("subagents", [])}
+        roles = [{**role, "default": True} for role in manifest.get("_template_subagents_examples", [])
+                 if role.get("name") in names and role.get("name") not in there]
+        found = would_take(root, {**manifest, "subagents": manifest.get("subagents", []) + roles})
+        if found:  # asked for all of them before any is saved
+            print(f"ERROR: {refusal(found)}", file=sys.stderr)
             return 1
+        for name in names:
+            actions = add_agent_from_example(root, manifest, name)
+            print("\n".join(actions))
+            if actions[0].startswith("ERROR"):
+                return 1
         return 0
 
     if args.remove_examples:
         actions = remove_all_examples(root, manifest)
         for a in actions:
             print(a)
+        return 0
+
+    if args.clean is not None:
+        clean(RENDERERS, root, manifest, stack, args.clean)
         return 0
 
     if args.init_plan:
@@ -254,6 +279,16 @@ def main() -> int:
         print(f"       For unknown CLIs, read {root}/.agents/BOOTSTRAP.md", file=sys.stderr)
         return 1
 
+    writes = contextlib.nullcontext()
+    if not args.check:
+        files = planned(RENDERERS[args.cli], root, manifest, stack)
+        found = taken(root, args.cli, files)
+        if found:
+            print(f"ERROR: {refusal(found)}", file=sys.stderr)
+            return 1
+        writes = recording(root, args.cli, files)
+    elif args.if_rendered and not to_check(RENDERERS[args.cli], root, args.cli, manifest, stack):
+        return 0
     ctx = build_context(root, manifest, stack)
     if stack:
         print(f"Detected stack: {', '.join(r.get('label','?') for r in stack)}")
@@ -262,17 +297,18 @@ def main() -> int:
         if scaffolded:
             print(f"Auto-scaffolded missing role files: {', '.join(scaffolded)}")
         print(f"Rendering adapter for: {args.cli}")
-    ok = RENDERERS[args.cli](root, manifest, ctx, args.check)
+    with writes as previous:
+        ctx["recorded"] = records(root, quiet=True).get(args.cli, {}) if args.check else previous
+        ok = RENDERERS[args.cli](root, manifest, ctx, args.check)
     if not ok:
         if args.check:
             print("DRIFT detected — run ./.agents/bootstrap.sh <cli> to regenerate")
         return 1
     if not args.check:
-        pruned = prune_orphans(root, manifest)
-        if pruned:
-            print(f"Pruned orphaned canonical subagents: {', '.join(pruned)}")
-            print("  (These were removed from .agents/agentic.json and no longer active.)")
-        print(f"Done. Restart your CLI to activate Harness SDD.")
+        pruned, kept = prune_orphans(root, manifest)
+        if pruned:  # what stays is said once, not in every render
+            say_pruned(pruned, kept)
+        print(f"Done. Restart your CLI to activate SMFF.")
     return 0
 
 

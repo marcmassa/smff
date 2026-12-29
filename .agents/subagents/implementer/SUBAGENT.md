@@ -10,7 +10,7 @@ in order, inside the boundaries set by the feature's `design.md` and `DESIGN.md`
 
 ## Does
 - Confirms with `./.agents/bootstrap.sh brief` that the active feature is `in_progress`.
-- Reads `specs/<ID>-<name>/{requirements,design,tasks}.md` and runs `workflow-validate` before starting.
+- Reads `{requirements,design,tasks}.md` in the folder of the spec that the brief prints, and runs `workflow-validate` before starting.
 - Works one phase of `tasks.md` at a time, in order, and marks each task `[x]` only when it is finished.
   Given a phase brief (`./.agents/bootstrap.sh phase-brief`), that brief is the whole assignment.
 - Writes at least one test for every `R<n>` with the project's test framework.
@@ -21,7 +21,7 @@ in order, inside the boundaries set by the feature's `design.md` and `DESIGN.md`
 
 ## Does not
 - Edit `requirements.md`, `design.md`, or task text. If the spec must change, stop and return to `harness`.
-- Start a second feature, or mark its own work `done` (that is `reviewer`).
+- Start a second feature, or review its own work or mark it `done` (that is `/done`).
 
 ## Rules
 - Follow the project's existing conventions; read neighbouring modules before adding new ones.
@@ -33,7 +33,7 @@ in order, inside the boundaries set by the feature's `design.md` and `DESIGN.md`
   output whole; send a wide exploration to a sub-agent that returns conclusions. For earlier phases'
   notes, the phase brief names the sections of the log you need with their line ranges `[L<start>-<end>]`:
   read only those lines, and search the log for anything else.
-- While building, run the tests of what changed. `./check.sh` runs once, at delivery (`/done`).
+- While building, run the tests of what changed. `./check.sh` runs at delivery (`/done`).
 
 ## Workflow
 1. Brief, then read the spec of the active feature.

@@ -1,4 +1,5 @@
 """Exercise the hook against real temporary Git indexes, never the working repo."""
+import json
 import os
 from pathlib import Path
 import subprocess
@@ -104,6 +105,30 @@ class TokenLimitTests(unittest.TestCase):
         self.assertIn(b"Commit blocked", result.stderr)
         self.git("rm", "-f", "large.py", "source.py")
         self.hook()
+
+    def test_feature_records_in_index_only_at_project_root(self):
+        rows = [dict(id=str(n), name="entry-" + str(n), status="done", description="é" * 400) for n in range(30)]
+        rows.append(dict(id="next", name="next", status="pending"))
+        blob = json.dumps(dict(rules={"features": []}, features=rows), indent=2, ensure_ascii=False).encode()
+        self.assertGreater(len(blob), 20000)
+        self.write("feature_list.json", blob)
+        self.write("feature_list.json", b"x" * 20001, stage=False)
+        self.hook()
+        self.write("other/feature_list.json", blob)
+        self.assertIn("other/feature_list.json", self.hook(ok=False))
+
+    def test_feature_records_keep_the_byte_limit(self):
+        row = '{"id":"1","name":"one","status":"done","text":"é"}'.encode()
+        exact = row[:-2] + b"x" * (20000 - len(row)) + row[-2:]
+        self.write("feature_list.json", b'{"features":[' + exact + b']}')
+        self.hook()
+        for bad in (b'{"features":[' + exact + b' ]', b'{"features":[ ' + exact + b']}',
+                    b'{"features":[' + row + b'],"note":"' + b"x" * 20001 + b'"}',
+                    b'{"features":[' + exact + b'],"features":[]}', b'{"features":[' + exact + b'],"x":NaN}',
+                    b'{"features":[' + exact + b',' + row + b']}', b'{"features":[' + exact + b',false]}'):
+            with self.subTest(tail=bad[-32:]):
+                self.write("feature_list.json", bad)
+                self.assertIn("counted by feature", self.hook(ok=False))
 
 
 if __name__ == "__main__":

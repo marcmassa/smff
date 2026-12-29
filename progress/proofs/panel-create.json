@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "feature_id": "FEAT-019",
+  "since": "321a3dcc113b505a58cfada6333052211fcdf1bb",
+  "review": {
+    "decision": "approved",
+    "reviewer": "independent review agents (security; use and look)",
+    "evidence_ref": "progress/impl_panel-create.md, Reviews; final verdicts on 3e4ad6c by both and on de998df by security, 2026-12-27",
+    "reason": "",
+    "branch": "feat/panel-create",
+    "revision": "de998df0b050a7563a8e4b735cad30ffe5abd9e2",
+    "code": "91722d75942b6b624477c54b0a0dc5614e738171a57b32764de3c7fcca8a4955",
+    "only_records": false,
+    "at": "2026-12-27T12:05:51Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "be8bdd764a357f702add82c58087cd9d53ef67ba",
+      "into": "main",
+      "commits_after_it": 0
+    },
+    "checks": {
+      "commit": "be8bdd764a357f702add82c58087cd9d53ef67ba",
+      "at": "2026-12-27T12:04:54Z",
+      "full": true
+    },
+    "not_in_the_main_line": "the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree smff-panel-rust (feat/panel-rust); feat/panel-rust-2",
+    "project_checks": 0,
+    "not_required": []
+  }
+}

@@ -1,0 +1,12 @@
+[package]
+name = "shell"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+render = { path = "../render" }
+
+[lints]
+workspace = true

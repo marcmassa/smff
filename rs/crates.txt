@@ -1,0 +1,8 @@
+# Crates from the registry in Cargo.lock, including target-specific dependencies.
+rustix  Safe Unix file opens and process group signals unavailable together in std.
+bitflags  Flags for rustix.
+errno  Platform errors for rustix.
+libc  System interfaces for rustix and errno.
+linux-raw-sys  Linux system interfaces for rustix.
+windows-sys  Windows interfaces for rustix and errno (two versions).
+windows-link  Bindings for windows-sys (two versions).

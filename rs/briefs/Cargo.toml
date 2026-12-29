@@ -1,0 +1,15 @@
+[package]
+name = "briefs"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+checks = { path = "../checks" }
+proofs = { path = "../proofs" }
+flow = { path = "../flow" }
+insight = { path = "../insight" }
+
+[lints]
+workspace = true

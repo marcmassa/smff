@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "feature_id": "FEAT-015",
+  "since": "8f3875a4f62d51a81215fff4bfcc22e62e33d380",
+  "review": {
+    "decision": "approved",
+    "reviewer": "Claude Code, an agent that built nothing of it",
+    "evidence_ref": "progress/impl_changes.md: the final security read signed off at a082b86; the small corrections after it were read by the coordinator and by the whole verification of fe990d4",
+    "reason": "",
+    "branch": "feat/changes",
+    "revision": "4d9fbb7c946e2e78e27cec4110dd08457724f52e",
+    "code": "9f79231fec0fc8bc1bb388a1f002e2437ceab0d7d5848d7e124f218dc3a61a53",
+    "only_records": false,
+    "at": "2026-12-28T21:27:41Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "fe990d457c2471a40d7b5bf5440157af3a4e22b7",
+      "into": "main",
+      "commits_after_it": 2
+    },
+    "checks": {
+      "commit": "fe990d457c2471a40d7b5bf5440157af3a4e22b7",
+      "at": "2026-12-28T20:50:07Z",
+      "full": true
+    },
+    "not_in_the_main_line": "the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree gates-main (feat/rust-gates-main); the worktree rust-gates (feat/rust-gates); the worktree gates-8 (feat/rust-gates-8); the worktree gates-review-8 (no branch, at 3cb3c2de4818, not committed: rs/checks/src/quality.rs); the worktree gates-11 (feat/rust-gates-11, not committed: rs/pace/src/affected.rs, rs/pace/src/affected/cargo.rs); the worktree gates-review-11 (no branch, at 45f8826c667f, not committed: corrections.patch); the worktree gates-14 (feat/rust-gates-14); the worktree gates-5 (feat/rust-gates-5); the worktree gates-7 (feat/rust-gates-7); the worktree gates-20 (feat/rust-gates-20, not committed: rs/checks/src/inputs.rs, rs/checks/src/lib.rs, rs/checks/src/run.rs and 33 more); the worktree gates-6 (feat/rust-gates-6); the worktree gates-3 (feat/rust-gates-3); the worktree gates-2 (feat/rust-gates-2); the worktree gates-4 (feat/rust-gates-4); the worktree codex-build (feat/build-live); the worktree codex-rust-review (spec/rust-base, not committed: specs/FEAT-021-rust-base/feat-015-amendment.md, specs/FEAT-021-rust-base/panel-rs-README.txt, specs/FEAT-023-rust-complete/map.md)",
+    "project_checks": 0,
+    "not_required": []
+  }
+}

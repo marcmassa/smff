@@ -7,6 +7,17 @@ QUALITY = ROOT / '.agents/lib/quality.py'
 
 
 class QualityTests(RepositoryTest):
+    def test_check_begins_in_its_own_project_even_with_a_trailing_newline(self):
+        project = self.root / 'shop\n'
+        project.mkdir()
+        (self.root / 'shop').mkdir()
+        # Stop just before the checks are launched.
+        start, marker, _ = (ROOT / 'check.sh').read_text().partition('if [[ -z "${HARNESS_CHECK_SESSION')
+        self.assertTrue(marker)
+        probe = project / 'probe.sh'
+        probe.write_text(start + 'printf "%s" "$ROOT_DIR"\n')
+        self.assertEqual(self.command('bash', probe).stdout, str(project))
+
     def run_quality(self):
         return self.command(sys.executable, QUALITY, '--root', self.root, ok=False)
 

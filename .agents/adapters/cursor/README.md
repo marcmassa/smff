@@ -1,7 +1,7 @@
 # cursor adapter
 
 This adapter renders the canonical manifest `.agents/agentic.json` into
-Cursor-native project files, so Cursor adopts the Harness SDD framework
+Cursor-native project files, so Cursor adopts SMFF
 without LLM translation.
 
 ## How it is rendered

@@ -1,27 +1,23 @@
 # Current Session State
 
+Updated on 2026-12-28.
+
 ## Active Task
-FEAT-010 — T1–T25 checked and reviewed. M6 needs two real pilots (T26, T27).
+FEAT-024 (`rust-gates`), on the branch `feat/rust-gates`: the gates in Rust, called by nobody until FEAT-025. The owner decided on
+2026-12-28 that the whole migration to Rust goes before 1.0.0.
 
-## Progress
-- [x] M1–M5 and T25 merged; CI green on Ubuntu/macOS with Python 3.10/3.13.
-- [x] T20 and T21 reviewed and approved by the maintainer (2026-11-25).
-- [x] MAINT-003–007 merged (PRs #13–#16): embedded bodies, `init --apply`, parallel
-  `check.sh`, no generated `CLAUDE.md`, two roles by default.
-- [x] Fixes from the SecurIT migration merged (#17–#19): no default skills registry,
-  stale generated files pruned, archived logs pass the size hook.
-- [x] SecurIT migrated to 0.9.0 with three roles (delfos #140, #141).
-- [x] FEAT-009 spec approved by the maintainer (2026-11-25); starts when FEAT-010 closes.
+## Done
+- FEAT-015 (`changes`) is in main and done.
+- FEAT-024: phases 1 to 7 of 24 are joined in its branch. 8, 11, 14 and 20 are built, and in review or correction.
+- Limits that the owner set for it: `kernel` 150,000 bytes, `checks` 200,000. At most four agents at once, with Codex.
 
-## Pending
-- T26 and T27: two real pilots, by consenting people. No owner identified yet.
-- D-001: trusted-review.yml failed at startup three times, then worked again. Open.
+## What waits
+- FEAT-010 (stable release): what is ready of it is in main. T26 to T32 wait for the end of the migration.
+- FEAT-022 (`feat/build-live`): phase 1 is built and not joined; the rest waits for `order` in Rust.
+- The panel in Rust (`panel-rs/`) is in main, switched off. Its switch is the last step of the migration.
 
 ## Blockers
-- provider-verified with real data needs a repository in repository mode and a second
-  reviewer account.
-- Real pilot reports for M6 need human review.
+- None for FEAT-024. The release needs the explicit authorization of the owner, and so does any push.
 
 ## Next Step
-Maintainer: name the pilot owners for T26/T27 and decide D-001. Then close FEAT-010 and
-start FEAT-009 with `workflow-transition --target in_progress`.
+Join phases 8, 11, 14 and 20 after their second read; then 9, 12, 15 and 21. The record is `progress/impl_rust-gates.md`, in its branch.

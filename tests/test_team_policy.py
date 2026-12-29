@@ -1,14 +1,14 @@
 """Synthetic policy scenarios; these are not human scenario approvals."""
 import copy
-import importlib.util
 import json
 from pathlib import Path
+import sys
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
-spec = importlib.util.spec_from_file_location('team_policy', ROOT / '.agents/lib/team_policy.py')
-policy_module = importlib.util.module_from_spec(spec)
-spec.loader.exec_module(policy_module)
+sys.path.insert(0, str(ROOT / '.agents/lib'))
+
+import team_policy as policy_module  # noqa: E402
 
 
 class TeamPolicyTests(unittest.TestCase):

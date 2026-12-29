@@ -10,10 +10,11 @@
 # missing or non-executable script, and a timeout all count as a hook failure
 # and follow that hook's on_failure policy (error | warn | ignore).
 # Timeout: hook "timeout_seconds", else $HOOK_TIMEOUT_SECONDS, else 300.
-# Built in: on_run_end first refreshes the context digests (.agents/lib/digest.py),
+# Built in: with the module `insight`, on_run_end first refreshes the context digests,
 # which never fails the event; HARNESS_RUN_END_DIGESTED=1 says it already ran.
 set -uo pipefail
-ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+ROOT_DIR="$(cd "$(dirname "$0")/.." && printf '%s/' "$PWD")"
+ROOT_DIR=${ROOT_DIR%/}
 EVENT="${1:-}"; shift 2>/dev/null || true
 export ROOT_DIR HOOK_EVENT="$EVENT"
 while [ $# -gt 0 ]; do
@@ -26,7 +27,7 @@ while [ $# -gt 0 ]; do
 done
 [ -z "$EVENT" ] && { echo "ERROR: event required" >&2; exit 1; }
 # The event and root travel as arguments, never as program text.
-exec python3 - "$ROOT_DIR" "$EVENT" <<'PY'
+exec python3 -I - "$ROOT_DIR" "$EVENT" <<'PY'
 import json
 import os
 import re
@@ -60,12 +61,15 @@ except (OSError, ValueError, AttributeError) as error:
     stop('cannot read hooks from .agents/agentic.json: {}'.format(error))
 if not isinstance(hooks, list) or not all(isinstance(hook, dict) for hook in hooks):
     stop('.agents/agentic.json hooks must be an array of objects')
-tool = os.path.join(root, '.agents', 'lib', 'digest.py')
-if event == 'on_run_end' and not os.environ.get('HARNESS_RUN_END_DIGESTED') and os.path.isfile(tool):
+if event == 'on_run_end' and not os.environ.get('HARNESS_RUN_END_DIGESTED'):
+    sys.path.insert(0, os.path.join(root, '.agents', 'lib'))
     try:  # the built-in step: refresh the digests whose source changed
-        subprocess.run([sys.executable, tool, 'run-end', '--root', root, '--no-hooks'], stdin=subprocess.DEVNULL,
-                       timeout=300)
-    except (OSError, subprocess.SubprocessError):
+        import optional
+        digest = optional.report('insight', 'digest')
+        if digest:
+            subprocess.run([sys.executable, digest.__file__, 'run-end', '--root', root, '--no-hooks'],
+                           stdin=subprocess.DEVNULL, timeout=300)
+    except Exception:  # noqa: BLE001 - the event goes on without its digest
         pass
 selected = [hook for hook in hooks if hook.get('event') == event]
 if not selected:

@@ -8,7 +8,7 @@ import hmac
 import json
 
 from workflow_support import WorkflowTest, ops
-import approval
+import approval_managed as approval
 import provider_review
 import workflow
 

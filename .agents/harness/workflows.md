@@ -1,4 +1,4 @@
-# Harness SDD — Workflows
+# SMFF — Workflows
 
 Predefined workflows for the most common tasks in a project using Harness Engineering + SDD.
 

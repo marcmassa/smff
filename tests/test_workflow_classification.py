@@ -1,6 +1,7 @@
 """R8/R9/R16/R17 regressions from the M3 review: exemptions, classification, evidence."""
 from workflow_support import WorkflowTest, ops
 import evidence
+import spec_text
 
 
 class HistoricalExemptionTests(WorkflowTest):
@@ -202,10 +203,10 @@ class HiddenTaskTests(WorkflowTest):
                               ('- [x] T1 done\n1. T2 do it\n', 'no checkbox'),
                               ('- [x] T1 done\nT2 do it\n', 'no checkbox')):
             with self.subTest(text), self.assertRaisesRegex(ValueError, pattern):
-                evidence.validate_tasks(text)
+                spec_text.validate_tasks(text)
 
     def test_quoted_finished_tasks_and_plain_comments_pass(self):
-        evidence.validate_tasks('- [x] T1 done\n> - [x] T2 quoted\n<!-- editorial note -->\n')
+        spec_text.validate_tasks('- [x] T1 done\n> - [x] T2 quoted\n<!-- editorial note -->\n')
 
 
 if __name__ == '__main__':

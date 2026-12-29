@@ -2,16 +2,15 @@
 
 Part of the renderer; the entry point and CLI are in render.py.
 """
-from __future__ import annotations
-
 from pathlib import Path
 from typing import Any
+import hashlib
 import json
 import re
-import shutil
 
 from render_core import (
     CANONICAL_SUBAGENTS,
+    _publish,
     _sanitize_template_body,
     detect_stack,
     matches_condition,
@@ -22,7 +21,7 @@ from render_core import (
 def list_orphans(root: Path, manifest: dict[str, Any]) -> list[str]:
     """Canonical subagent directories on disk that are not referenced anywhere
     in `agentic.json` (neither in `subagents[]` nor in
-    `_template_subagents_examples[]`).
+    `_template_subagents_examples[]`). A folder without its role file is not a role.
 
     A canonical directory is "expected" if it appears in either list:
       - `subagents[]`                      — the agent is active.
@@ -37,7 +36,7 @@ def list_orphans(root: Path, manifest: dict[str, Any]) -> list[str]:
     expected = active | scaffolds
     orphans: list[str] = []
     for sub_dir in sorted(subagents_dir.iterdir()):
-        if not sub_dir.is_dir():
+        if not (sub_dir / "SUBAGENT.md").is_file():
             continue
         name = sub_dir.name
         if name == "agent-template":
@@ -47,17 +46,44 @@ def list_orphans(root: Path, manifest: dict[str, Any]) -> list[str]:
     return orphans
 
 
-def prune_orphans(root: Path, manifest: dict[str, Any]) -> list[str]:
-    """Remove canonical subagent directories that are not in `agentic.json`.
+def prune_orphans(root: Path, manifest: dict[str, Any]) -> tuple[list[str], list[str]]:
+    """Remove what SMFF installed in the folders of canonical subagents that are not in `agentic.json`.
+    A file that is not SMFF's or that somebody changed stays, and so does all of it when nothing records what was
+    installed, as in a clone without `.harness/`. A linked folder is not touched.
     Project-specific subagents are never auto-pruned.
-    Returns the list of pruned names for logging."""
+    Returns the names with something removed and the files that stay."""
+    record = root / ".harness" / "installed.json"
+    installed = json.loads(record.read_text(encoding="utf-8"))["files"] if record.is_file() else {}
+
+    def ours(path: Path) -> bool:
+        entry = installed.get(path.relative_to(root).as_posix())
+        return bool(entry) and not path.is_symlink() and path.is_file() \
+            and entry["sha256"] == hashlib.sha256(path.read_bytes()).hexdigest()
+
     pruned: list[str] = []
+    kept: list[str] = []
     for name in list_orphans(root, manifest):
-        target = root / ".agents" / "subagents" / name
-        if target.exists():
-            shutil.rmtree(target)
+        folder = root / ".agents" / "subagents" / name
+        if folder.resolve() != root.resolve() / ".agents" / "subagents" / name:
+            continue
+        files = sorted(folder.iterdir())
+        gone = [path for path in files if ours(path)]
+        for path in gone:
+            path.unlink()
+        if len(gone) == len(files):
+            folder.rmdir()
+        if gone:
             pruned.append(name)
-    return pruned
+        kept += [path.relative_to(root).as_posix() for path in files if path not in gone]
+    return pruned, kept
+
+
+def say_pruned(pruned: list[str], kept: list[str]) -> None:
+    if pruned:
+        print(f"Pruned orphaned canonical subagents: {', '.join(pruned)}")
+        print("  (These were removed from .agents/agentic.json and no longer active.)")
+    if kept:
+        print(f"Left there, because they are not SMFF's or somebody changed them: {', '.join(kept)}")
 
 
 def should_subagent_apply(root: Path, sa: dict[str, Any]) -> bool:
@@ -86,6 +112,18 @@ def auto_scaffold_all(root: Path, manifest: dict[str, Any]) -> list[str]:
     return created
 
 
+def to_scaffold(root: Path, manifest: dict[str, Any]) -> list[str]:
+    """The missing files that a render creates, as the manifest names them: the roles of auto_scaffold_all, and the steering
+    files and hooks of auto_scaffold_content (.agents/lib/bootstrap-content.sh)."""
+    paths = [sa["role_file"] for sa in manifest.get("subagents", []) if should_subagent_apply(root, sa)]
+    if not manifest.get("steering") and not (root / "PROJECT.md").is_file():
+        paths += ["steering/" + Path(ex["file"]).name for ex in manifest.get("_template_steering_examples", [])]
+    hooks = manifest.get("_template_hooks_examples", [])
+    if not manifest.get("hooks") and hooks:
+        paths += ["hooks/run-hooks.sh", *("hooks/" + Path(ex["script"]).name for ex in hooks)]
+    return [path for path in paths if not (root / path).exists()]
+
+
 def scaffold_subagent_role_file(root: Path, sa: dict[str, Any]) -> bool:
     """Create `.agents/subagents/<name>/SUBAGENT.md` from `agent-template/` if missing.
     Returns True if a file was created."""
@@ -96,8 +134,7 @@ def scaffold_subagent_role_file(root: Path, sa: dict[str, Any]) -> bool:
     if template_dir.exists():
         source = template_dir / "SUBAGENT.md"
         if source.exists():
-            target_dir = role_file.parent
-            target_dir.mkdir(parents=True, exist_ok=True)
+            role_file.parent.mkdir(parents=True, exist_ok=True)
             body = source.read_text()
             body = _sanitize_template_body(body)
             body = re.sub(
@@ -116,11 +153,10 @@ def scaffold_subagent_role_file(root: Path, sa: dict[str, Any]) -> bool:
                     count=1,
                     flags=re.MULTILINE,
                 )
-            role_file.write_text(body)
+            _publish(role_file, body)
             return True
-    target_dir = role_file.parent
-    target_dir.mkdir(parents=True, exist_ok=True)
-    role_file.write_text(_default_subagent_body(sa))
+    role_file.parent.mkdir(parents=True, exist_ok=True)
+    _publish(role_file, _default_subagent_body(sa))
     return True
 
 
@@ -141,9 +177,9 @@ def scaffold_subagent_soul_file(root: Path, sa: dict[str, Any]) -> bool:
             count=1,
             flags=re.MULTILINE,
         )
-        target.write_text(body)
+        _publish(target, body)
     else:
-        target.write_text(f"---\nagent: {name}\nversion: 1.0\n---\n\n## Identity\n\n{name}\n")
+        _publish(target, f"---\nagent: {name}\nversion: 1.0\n---\n\n## Identity\n\n{name}\n")
     return True
 
 
@@ -164,7 +200,7 @@ def _default_subagent_body(sa: dict[str, Any]) -> str:
         f"model-agnostic: true\n"
         f"{perm_yaml}"
         f"---\n\n"
-        f"# {name} — Harness SDD sub-agent\n\n"
+        f"# {name} — SMFF sub-agent\n\n"
         f"> AUTOGENERATED from .agents/agentic.json. Edit `.agents/agentic.json` to change\n"
         f"> the metadata. Edit this file to customize the role's behavior.\n\n"
         f"## Mission\n\n"
@@ -176,7 +212,7 @@ def _default_subagent_body(sa: dict[str, Any]) -> str:
         f"- `.agents/agentic.json` — canonical manifest.\n"
         f"- `./check.sh` — verification gateway.\n\n"
         f"## Style rules\n\n"
-        f"- **Harness Compliance**: This agent operates under the **Harness SDD** framework.\n"
+        f"- **Harness Compliance**: This agent operates under **SMFF**.\n"
         f"- **Modular Skills**: Check `.agents/skills/` for specialized knowledge.\n\n"
         f"## Guidelines\n\n"
         f"- **Harness First**: Every action must be traceable and validated via `./check.sh`.\n"

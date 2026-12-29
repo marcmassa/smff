@@ -37,7 +37,7 @@ render_all() {
     declared=$(get_target_clis | tr '\n' ' ')
 
     if [ -n "${declared// /}" ]; then
-        # target_clis declared: render only that list (FEAT-007 R5/R6)
+        # target_clis declared: render only that list
         local name
         for name in $declared; do
             if [ -d "$ADAPTERS_DIR/$name" ]; then
@@ -57,14 +57,14 @@ render_all() {
         return $rc
     fi
 
-    # target_clis not declared: prompt-first selection (FEAT-007 R3)
+    # target_clis not declared: prompt-first selection
     if [ -t 0 ]; then
         local evidence present_list answer custom sel
         evidence=$(detect_clis)
         echo "Observed CLI evidence:"
         echo "$evidence" | sed 's/^/  /'
         echo ""
-        present_list=$(echo "$evidence" | python3 -c "
+        present_list=$(echo "$evidence" | python3 -I -c "
 import json, sys
 d = json.load(sys.stdin)
 print('\n'.join(k for k, v in d.items() if isinstance(v, dict) and v.get('state') == 'present'))
@@ -112,7 +112,7 @@ print('\n'.join(k for k, v in d.items() if isinstance(v, dict) and v.get('state'
         return $rc
     fi
 
-    # Non-interactive and undeclared: opencode only, no litter (FEAT-007 R4)
+    # Non-interactive and undeclared: opencode only, no litter
     echo "No target_clis declared — non-interactive run renders opencode only."
     echo "Make the choice explicit: declare target_clis in .agents/agentic.json, or run ./.agents/bootstrap.sh --all interactively."
     echo ""
@@ -138,7 +138,7 @@ check_drift() {
         name=$(basename "$dir")
         [ "$name" = "_common" ] || [ "$name" = "_generic" ] && continue
         if ls "$dir"/*.tmpl &>/dev/null; then
-            # FEAT-007: only verify consistency for adapters actually rendered in this tree
+            # Only verify consistency for adapters actually rendered in this tree
             case "$name" in
                 gemini-cli)   [ -e "$ROOT_DIR/GEMINI.md" ] || [ -d "$ROOT_DIR/.gemini" ] || continue ;;
                 claude-code)  [ -d "$ROOT_DIR/.claude" ] || continue ;;
@@ -148,9 +148,9 @@ check_drift() {
                         || [ -n "$(ls "$ROOT_DIR"/.cursor/commands/harness-*.md 2>/dev/null)" ] \
                         || [ -e "$ROOT_DIR/.cursor/hooks.json" ] || continue ;;
                 antigravity)  grep -q 'bootstrap.sh on-edit' "$ROOT_DIR/.agents/hooks.json" 2>/dev/null || continue ;;
-                codex)        [ -n "$(ls "$ROOT_DIR"/.codex/prompts/harness-*.md 2>/dev/null)" ] || continue ;;
+                codex)        [ -n "$(codex_hooks)" ] || continue ;;
             esac
-            if ! python3 "$RENDERER" --cli "$name" --root "$ROOT_DIR" --check; then
+            if ! python3 "$RENDERER" --cli "$name" --root "$ROOT_DIR" --check --if-rendered; then
                 rc=1
             fi
         fi

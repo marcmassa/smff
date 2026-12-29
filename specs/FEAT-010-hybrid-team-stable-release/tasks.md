@@ -109,12 +109,13 @@ files; documentation states actual capabilities and compatibility.
 
 - [x] **T25** — Prepare pilot/report and readiness formats, test missing/invalid
   reports, and identify consenting human pilot owners. Synthetic test fixtures
-  must be labeled and cannot count toward the two real pilots. _(R30–R31)_
+  must be labeled and cannot count as a real pilot. _(R30–R31)_
 - [ ] **T26** — Execute the small-team pilot: baseline metrics, installation,
   approved change, technical review, handoff, update, and recovery; obtain a
   human-reviewed report. _(R30)_
-- [ ] **T27** — Execute the multi-person/multi-tool pilot with the same evidence;
-  compare observations and record unresolved defects and dispositions. _(R30)_
+- [ ] **T27** — Record, in totals only, what two agent CLIs directed by one person
+  did in the repository of SMFF; compare it with T26, record unresolved defects
+  and dispositions, and list the contexts not tried. It is not a team pilot. _(R30)_
 - [ ] **T28** — Resolve release blockers, rerun affected checks and mandatory CI,
   review the compatibility matrix, and generate 1.0 readiness evidence. Missing
   real evidence leaves this task unchecked and the release not-ready. _(R31)_
@@ -122,8 +123,9 @@ files; documentation states actual capabilities and compatibility.
   for maintainer release review; leave public tag/package/marketplace publication
   pending explicit authorization. _(R31–R32)_
 
-**M6 exit:** real pilots reviewed, mandatory CI green, no unresolved blocker,
-readiness accepted. Publication is a separate authorized operation.
+**M6 exit:** the real small-team pilot reviewed, the contexts not tried listed,
+mandatory CI green, no unresolved blocker, readiness accepted. Publication is a
+separate authorized operation.
 
 ## Closure
 

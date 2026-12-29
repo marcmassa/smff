@@ -1,0 +1,277 @@
+{
+  "command": "on-agent",
+  "git": true,
+  "cases": [
+    {
+      "name": "session",
+      "kind": "normal",
+      "project": "normal",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"example-session\", \"source\": \"startup\"}",
+      "normalize": [
+        {
+          "field": "file:project/.git/smff/activity.jsonl",
+          "value": "moment",
+          "after": "\"at\": \"",
+          "before": "\"",
+          "reason": "The listener stamps each event when it appends the line."
+        }
+      ]
+    },
+    {
+      "name": "project-filter",
+      "kind": "normal",
+      "project": "runs",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\": \"UserPromptSubmit\", \"session_id\": \"example-session\", \"prompt\": \"private text\"}",
+      "normalize": [
+        {
+          "field": "file:project/.git/smff/activity.jsonl",
+          "value": "moment",
+          "after": "\"at\": \"",
+          "before": "\"",
+          "reason": "The listener stamps each event when it appends the line."
+        }
+      ]
+    },
+    {
+      "name": "shared-log",
+      "kind": "normal",
+      "project": "worktree",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "claude-code"
+      ],
+      "stdin": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"example-session\", \"agent_id\": \"helper\", \"agent_type\": \"r\u00e9vision:1\"}",
+      "normalize": [
+        {
+          "field": "file:main/.git/smff/activity.jsonl",
+          "value": "moment",
+          "after": "\"at\": \"",
+          "before": "\"",
+          "reason": "The listener stamps each event when it appends the line."
+        }
+      ]
+    },
+    {
+      "name": "resolved-name",
+      "kind": "normal",
+      "project": "linked-root",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "claude-code"
+      ],
+      "stdin": "{\"hook_event_name\": \"SubagentStop\", \"session_id\": \"example-session\", \"agent_id\": \"helper\", \"agent_type\": \"builder\"}",
+      "normalize": [
+        {
+          "field": "file:real project/.git/smff/activity.jsonl",
+          "value": "moment",
+          "after": "\"at\": \"",
+          "before": "\"",
+          "reason": "The listener stamps each event when it appends the line."
+        }
+      ]
+    },
+    {
+      "name": "linked-skills",
+      "kind": "normal",
+      "project": "linked-folder",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\": \"Stop\", \"session_id\": \"example-session\"}",
+      "LC_ALL": "POSIX",
+      "TZ": "UTC+4",
+      "umask": "0077",
+      "normalize": [
+        {
+          "field": "file:project/.git/smff/activity.jsonl",
+          "value": "moment",
+          "after": "\"at\": \"",
+          "before": "\"",
+          "reason": "The listener stamps each event when it appends the line."
+        }
+      ]
+    },
+    {
+      "name": "nested-repository",
+      "kind": "normal",
+      "project": "submodule",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\": \"StopFailure\", \"session_id\": \"example-session\"}",
+      "normalize": [
+        {
+          "field": "file:project/.git/smff/activity.jsonl",
+          "value": "moment",
+          "after": "\"at\": \"",
+          "before": "\"",
+          "reason": "The listener stamps each event when it appends the line."
+        }
+      ]
+    },
+    {
+      "name": "interrupted",
+      "kind": "normal",
+      "project": "unreadable",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\": \"Interrupt\", \"session_id\": \"example-session\"}",
+      "normalize": [
+        {
+          "field": "file:project/.git/smff/activity.jsonl",
+          "value": "moment",
+          "after": "\"at\": \"",
+          "before": "\"",
+          "reason": "The listener stamps each event when it appends the line."
+        }
+      ]
+    },
+    {
+      "name": "local-log",
+      "kind": "normal",
+      "project": "no-git",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\": \"SessionEnd\", \"session_id\": \"example-session\"}",
+      "normalize": [
+        {
+          "field": "file:project/.harness/activity.jsonl",
+          "value": "moment",
+          "after": "\"at\": \"",
+          "before": "\"",
+          "reason": "The listener stamps each event when it appends the line."
+        }
+      ]
+    },
+    {
+      "name": "compact",
+      "kind": "normal",
+      "project": "no-git",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"example-session\", \"source\": \"compact\"}"
+    },
+    {
+      "name": "bad-manifest",
+      "kind": "broken",
+      "project": "not-json",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"example-session\"}"
+    },
+    {
+      "name": "cut",
+      "kind": "broken",
+      "project": "normal",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\":\"SessionStart\",\"session_id\":"
+    },
+    {
+      "name": "non-utf8",
+      "kind": "broken",
+      "project": "no-git",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\":\"Stop\",\"session_id\":\"\udcff\"}"
+    },
+    {
+      "name": "missing-id",
+      "kind": "broken",
+      "project": "no-git",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\":\"SessionEnd\"}"
+    },
+    {
+      "name": "log-escape",
+      "kind": "hostile",
+      "project": "log-link",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\": \"SessionStart\", \"session_id\": \"../../outside\"}"
+    },
+    {
+      "name": "injected-line",
+      "kind": "hostile",
+      "project": "normal",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "bad agent"
+      ],
+      "stdin": "{\"hook_event_name\": \"SubagentStart\", \"session_id\": \"a\\u0000b\", \"agent_id\": \"../../agent\", \"agent_type\": \"../../x\\\"}\\n{\\\"event\\\":\\\"forged\", \"prompt\": \"private text\"}",
+      "normalize": [
+        {
+          "field": "file:project/.git/smff/activity.jsonl",
+          "value": "moment",
+          "after": "\"at\": \"",
+          "before": "\"",
+          "reason": "The listener stamps each event when it appends the line."
+        }
+      ]
+    },
+    {
+      "name": "unpaired-surrogate",
+      "kind": "hostile",
+      "project": "link",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\":\"Stop\",\"session_id\":\"\\ud800\"}"
+    },
+    {
+      "name": "nested-key",
+      "kind": "hostile",
+      "project": "fifo",
+      "args": [
+        "--hook-input",
+        "--agent",
+        "codex"
+      ],
+      "stdin": "{\"hook_event_name\":[\"Stop\"],\"session_id\":\"x\"}"
+    }
+  ]
+}

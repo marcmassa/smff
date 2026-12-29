@@ -4,7 +4,7 @@
 A long session pays for its whole context on every turn. `phase-brief` gives one
 phase of a feature to a sub-agent in a few kilobytes: its tasks, the text of the
 requirements they cite, the files the design names and the rules of the house.
-`review-brief` is the standing order for an independent review. Both are read-only.
+`review-brief` is the standing order for an independent review. Neither changes the project.
 `next-phase` (build_loop.py) is one step of the loop that hands out those phases.
 """
 import argparse
@@ -13,14 +13,17 @@ from pathlib import Path
 import re
 import sys
 
+import events
 import impl_log
+import optional
 from session_brief import TASK, _features, _json, _read, _short
 from spec_paths import SPEC_BASES, find_spec_dir
 
 HEADING = re.compile(r'^(#{1,6})\s+(.*\S)\s*$')
 CITED = re.compile(r'\bR(\d+)\b')
-CLOSURE = re.compile(r'^(?:phase\s*\d+\s*[—–:.-]\s*)?(?:closure|cierre|delivery|entrega)\b', re.I)
-CLOSING = re.compile(r'\./check\.sh|workflow-transition|review-brief|progress/progress\.md|traceability|trazabilidad', re.I)
+CLOSURE = re.compile(r'^(?:phase\s*\d+\s*[—–:.-]\s*)?(?:(?:closure|cierre)\b|(?:delivery|entrega)$)', re.I)
+CLOSING = re.compile(r'\b(?:run|ejecutar?|pasar|correr|lanzar)\b[^.;]*\./check\.sh|workflow-transition|review-brief|'
+                     r'progress/progress\.md|traceability|trazabilidad', re.I)
 RANGE = re.compile(r'\bR(\d+)\s*[–-]\s*R(\d+)\b')
 REQUIREMENT = re.compile(r'^(?:#{1,6}\s+|[-*]\s+)?(?:\*\*|__)?R(\d+)(?:\*\*|__)?(?=\s*(?:[—–:.-]|\*\*|$))')
 GROUP = re.compile(r'^(\*\*|__).+(\*\*|__)$')
@@ -30,7 +33,7 @@ MAP_FIRST = ('Answer from it first; for more, read only the line range `[L<start
 REQUIREMENT_LIMIT = 900
 
 
-def _feature(root, feature_id):
+def _feature(root, feature_id, build=False):
     features = _features(root)
     if features is None:
         raise ValueError('feature_list.json not found')
@@ -38,6 +41,8 @@ def _feature(root, feature_id):
         found = [f for f in features if f.get('id') == feature_id or f.get('name') == feature_id]
         if not found:
             raise ValueError('no feature {} in feature_list.json'.format(feature_id))
+        if build and found[0].get('status') == 'blocked':
+            raise ValueError('{} is blocked: it is not built'.format(found[0].get('id')))
         return found[0]
     active = [f for f in features if f.get('status') == 'in_progress']
     if len(active) != 1:
@@ -71,8 +76,8 @@ def phases(tasks_text):
 
 def cited(text):
     numbers = set()
-    for first, last in RANGE.findall(text):
-        numbers.update(range(int(first), int(last) + 1))
+    for first, last in RANGE.findall(text):  # at most 200 of each: the text may be anybody's
+        numbers.update(range(int(first), min(int(last), int(first) + 199) + 1))
     numbers.update(int(number) for number in CITED.findall(text))
     return sorted(numbers)
 
@@ -153,8 +158,8 @@ def _log(root, feature):
     """(log, digest or None): the feature's progress log, and its digest when that matches the log byte for byte."""
     log = impl_log.path(feature)
     try:
-        from digest import fresh
-        return log, fresh(root, log)
+        digest = optional.report('insight', 'digest')
+        return log, (digest.fresh(root, log) if digest else None)
     except Exception:  # noqa: BLE001 - a brief never fails over its digest
         return log, None
 
@@ -168,7 +173,7 @@ def _budget(root):
 
 def phase_brief(root, feature_id=None, wanted=None, workdir=None):
     root = Path(root).resolve()
-    feature = _feature(root, feature_id)
+    feature = _feature(root, feature_id, True)
     spec = _spec_dir(root, feature)
     shown = _shown(root, workdir)
     relative = shown(spec.relative_to(root).as_posix())
@@ -290,7 +295,8 @@ def review_brief(root, feature_id=None, workdir=None, wanted=()):
     lines += ['', '## Report', '',
               '- Verdict: APPROVE or CHANGES REQUIRED.',
               '- Findings by severity (blocker, major, minor): `file:line`, the requirement, a concrete',
-              '  scenario (input → wrong outcome), and how you verified it.',
+              '  scenario (input → wrong outcome), how you verified it, and the smallest correction.',
+              '- What you did not examine, and why. Never report it as clean.',
               '- Requirements no test would defend against a regression.',
               '- Suspicions you could not make concrete, in a separate short list.',
               'No style opinions. No padding.']
@@ -307,15 +313,11 @@ def _reading(root, feature):
 
 
 def review_copy(root, target, source=None, feature_id=None):
-    """Copy the project's own files (what git would track) for a reviewer to break freely.
-
-    `source` is where the code is when it is not `root`, such as a git worktree of the feature's
-    branch. The spec, the implementation notes and the steering the brief names are copied from
-    `root` as well, because a project may keep them out of version control.
-    """
+    """Copy the files of source and the review documents of root, even when untracked.
+    Say of which project it is in .harness/, which no commit takes: a .git would look broken."""
     import shutil
     import tempfile
-    from quality import project_files
+    from quality import project_files, save_record
     root = Path(root).resolve()
     source = Path(source).resolve() if source else root
     target = Path(target).resolve() if target else Path(tempfile.mkdtemp(prefix='review-'))
@@ -341,6 +343,7 @@ def review_copy(root, target, source=None, feature_id=None):
         destination.parent.mkdir(parents=True, exist_ok=True)
         shutil.copy2(str(origin), str(destination))
         count += 1
+    save_record(target, '.harness/review-copy.json', str(root))
     return '{} ({} files)'.format(target, count)
 
 
@@ -377,6 +380,7 @@ def main(argv=None):
         else:
             wanted = [name.strip() for name in args.lens.split(',') if name.strip()]
             print(review_brief(args.root, args.feature_id, args.workdir, wanted))
+            events.emit(args.root, 'review started', log={'feature': _feature(Path(args.root), args.feature_id).get('id')})
     except (ValueError, OSError) as error:
         name = 'next-phase' if args.kind == 'next' else '{}-brief'.format(args.kind)
         print('[FAIL] {}: {}'.format(name, error), file=sys.stderr)

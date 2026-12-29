@@ -1,0 +1,11 @@
+[package]
+name = "checks"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+
+[lints]
+workspace = true

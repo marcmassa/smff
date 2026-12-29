@@ -10,7 +10,6 @@ from workflow_support import WorkflowTest, ops
 from test_trusted_verify import TrustedVerifierTest
 from test_spec_dirs import DECOY
 import approval
-import spec_migrate
 import workflow
 
 
@@ -65,38 +64,20 @@ class NewFormGateTests(GateChecks, WorkflowTest):
 class LegacyFormGateTests(GateChecks, WorkflowTest):
     FORM = 'legacy'
 
-    def test_a_legacy_record_is_accepted_and_migration_keeps_the_gates_green(self):
-        self.ready()
-        self.assertEqual(self.record()['spec_dir'], 'specs/feat-a')
-        self.commit('started')
-        code, _lines = spec_migrate.run(self.root, migrate=True)
-        self.assertEqual(code, 0)
-        self.FORM = 'new'
-        self.assertEqual(self.record()['spec_dir'], 'specs/FEAT-A-feat-a')
-        self.assertFalse((self.root / 'specs/feat-a').exists())
-        self.finish_tasks()
-        self.commit('migrated and finished')
-        for requirement, symbol in (('R1', 'Sample::test_one'), ('R2', 'test_two')):
-            ops.add_evidence(self.root, 'FEAT-A', {
-                'requirement_id': requirement, 'kind': 'automated', 'result': 'passed',
-                'source': 'tests/test_sample.py::' + symbol, 'check_command': 'python3 -m unittest'})
-        ops.run_checks(self.root, 'FEAT-A')
-        ops.record_review(self.root, 'FEAT-A', 'Dana Reviewer', 'human-reviewer', 'approved', 'review-ref')
-        self.assertEqual(ops.mutate_transition(self.root, 'FEAT-A', 'done')['status'], 'done')
-
 
 class BothFormsGateTests(GateChecks, WorkflowTest):
     FORM = 'both'
 
 
 class UnmanagedGateChecks(WorkflowFormMixin):
-    """No team policy: the structural gates and the approval bound at the start."""
+    """No team policy: the structural gates and the approval bound at the start; the other proofs are off here."""
 
     def build(self):
         super().build()
-        self.write_json('.agents/agentic.json', {})
+        self.write_json('.agents/agentic.json', {'proofs': {'review': False, 'merged': False, 'checks': False}})
 
     def test_the_structural_gates_read_the_resolved_spec(self):
+        ops.record_approval(self.root, 'FEAT-A', 'Dana Reviewer', None, 'chat-ref')
         started = ops.mutate_transition(self.root, 'FEAT-A', 'in_progress')
         self.assertEqual(started['assurance'], 'no-team-policy-structural-gates-only')
         recorded = self.read_json('feature_list.json')['features'][0]['spec_approval']

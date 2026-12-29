@@ -7,7 +7,9 @@ import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
 COMMON = ROOT / '.agents/adapters/_common'
-MAX_BYTES = 20000
+sys.path.insert(0, str(ROOT / '.githooks'))
+from token_limit import MAX_BYTES, feature_records
+sys.path.pop(0)
 LOCKFILES = ('.lock', 'package-lock.json')
 LINK = re.compile(r'(?<!\!)\[[^\]]+\]\(([^)\s]+)\)')
 COMMAND = re.compile(r'bootstrap\.sh\s+((?:--)?[a-z][a-z-]*)')
@@ -28,7 +30,8 @@ class AuthoredFileLimitTests(unittest.TestCase):
     def test_no_tracked_authored_file_exceeds_the_limit(self):
         oversized = [(name, (ROOT / name).stat().st_size) for name in tracked()
                      if (ROOT / name).is_file() and not name.endswith(LOCKFILES)
-                     and (ROOT / name).stat().st_size > MAX_BYTES]
+                     and (ROOT / name).stat().st_size > MAX_BYTES
+                     and not feature_records(name.encode(), (ROOT / name).read_bytes())]
         self.assertEqual(oversized, [])
 
     def test_navigation_entry_stays_short(self):
@@ -97,10 +100,42 @@ class LinkTests(unittest.TestCase):
         self.assertIn('CONTRIBUTING.md', (ROOT / 'README.md').read_text())
 
 
+class ReleaseEvidenceDocsTests(unittest.TestCase):
+    def test_pilot_versions_and_the_limits_of_validation_are_explicit(self):
+        text = (ROOT / 'docs/pilots/README.md').read_text()
+        for term in ('MAJOR.MINOR.PATCH', 'v1.0.0', '1.0.0-rc.1', 'deliberate lie'):
+            with self.subTest(term=term):
+                self.assertIn(term, text)
+
+    def test_commit_messages_distinguish_testing_from_committing(self):
+        text = (ROOT / 'docs/pilots/two-tools-one-person.md').read_text()
+        claims = ' '.join(text.split('## What it shows')[1].split('##')[0].split())
+        self.assertRegex(claims, r'Seven .*Claude Code committed')
+        self.assertRegex(claims, r'96d80e7.*dc88f5f.*tests.*who committed')
+
+    def test_r30_separates_fixture_checks_from_real_evidence(self):
+        table = (ROOT / 'releases/1.0.0/requirements.md').read_text()
+        row = next(line for line in table.splitlines() if line.startswith('| R30 |'))
+        self.assertIn('**Missing**', row)
+        self.assertNotIn('the validator works', row.lower())
+        self.assertIn('fixtures', row)
+        self.assertIn('reviewed', row)
+        self.assertIn('small-team', row)
+
+
 class DocumentedCommandTests(unittest.TestCase):
+    def test_maintenance_explains_how_to_keep_shared_context(self):
+        text = (ROOT / 'docs/maintenance.md').read_text(encoding='utf-8')
+        self.assertIn('update-keep ../my-project .agents/harness/context/shared-context.md', text)
+
+    def test_maintenance_lists_the_cursor_rules_for_earlier_installs(self):
+        text = (ROOT / 'docs/maintenance.md').read_text(encoding='utf-8')
+        for rule in ('/.cursor/rules/harness-*.mdc', '/.cursor/commands/harness-*.md'):
+            self.assertIn(rule, text.splitlines())
+
     def test_every_documented_bootstrap_command_exists(self):
         script = (ROOT / '.agents/bootstrap.sh').read_text()
-        dispatch = script[script.index('case "${1:-help}" in'):]
+        dispatch = script[script.index('case "${1:-}" in'):]
         known = set(re.findall(r'(?m)^\s{4}([a-z|*-]+|--[a-z|-]+(?:\|[a-z|-]+)*)\)', dispatch))
         names = {part for pattern in known for part in pattern.split('|')}
         sys.path.insert(0, str(COMMON))
@@ -111,7 +146,7 @@ class DocumentedCommandTests(unittest.TestCase):
         names |= set(render.RENDERERS)
         missing = []
         for name in documents() + ['.agents/bootstrap.sh']:
-            for command in COMMAND.findall((ROOT / name).read_text(encoding='utf-8')):
+            for command in COMMAND.findall((ROOT / name).read_text(encoding='utf-8').replace('../smff-old/.agents/bootstrap.sh', '')):  # another version
                 if command.endswith('-'):
                     continue  # a shell variable completes it (usage text)
                 if command in names or (command.startswith('workflow-') and 'workflow-*' in names):
@@ -119,14 +154,28 @@ class DocumentedCommandTests(unittest.TestCase):
                 missing.append('{}: {}'.format(name, command))
         self.assertEqual(sorted(set(missing)), [])
 
+    def test_the_page_of_maintenance_has_every_option_of_an_update(self):
+        taken = set(re.findall(r"add_argument\('(--[a-z-]+)'", (ROOT / '.agents/lib/update.py').read_text(encoding='utf-8')))
+        self.assertIn('--through', taken)
+        said = set(re.findall(r'--[a-z][a-z-]*', (ROOT / 'docs/maintenance.md').read_text(encoding='utf-8')))
+        self.assertEqual(taken - said, {'--source'})  # bootstrap.sh gives it, never a person
+
+    def test_the_pages_tell_the_same_of_the_hook_in_rust(self):
+        for name in ('README.md', 'docs/framework-overview.md', 'docs/maintenance.md'):
+            said = ' '.join((ROOT / name).read_text(encoding='utf-8').split())
+            with self.subTest(name=name):
+                self.assertRegex(said, r'(?i)\ball else works')
+                self.assertRegex(said, r'Going back\b[^.]* returns the hook in Python[^|]{0,30} needs? no program')
+
     def test_workflow_commands_named_in_docs_are_real(self):
         sys.path.insert(0, str(ROOT / '.agents/lib'))
         try:
             import workflow_cli
+            actions = workflow_cli.parser()._actions  # it loads the commands of `team` too
         finally:
             sys.path.remove(str(ROOT / '.agents/lib'))
         choices = set()
-        for action in workflow_cli.parser()._actions:
+        for action in actions:
             if getattr(action, 'choices', None):
                 choices |= set(action.choices)
         named = set()

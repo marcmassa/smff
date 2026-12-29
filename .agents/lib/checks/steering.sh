@@ -16,8 +16,9 @@ for s in steering:
     else:
         with open(fpath) as sf:
             content = sf.read()
-        if "<!-- TODO" in content:
-            errors.append(f"steering '{name}': file '{fpath}' still contains '<!-- TODO'")
+        for unfinished in ("<!-- TODO", "<!-- smff:write"):
+            if unfinished in content:
+                errors.append(f"steering '{name}': file '{fpath}' still contains '{unfinished}'")
         if re.search(r'^\s*(?:\d+\.|-)\s*\{[^{}]+\}\s*$', content, re.M):
             errors.append(f"steering '{name}': file '{fpath}' still has an unfilled {{placeholder}} line")
         if not content.startswith('---'):
@@ -34,9 +35,21 @@ if os.path.isdir('steering'):
     declared = {s['file'] for s in steering}
     # Shipped scaffolds are examples until /init promotes or removes them.
     scaffolds = {s.get('file') for s in m.get('_template_steering_examples', []) if isinstance(s, dict)}
+    sys.path.insert(0, '.agents/lib')
+    try:
+        import pending
+        new = pending.is_new('.')
+    except (ImportError, ValueError):
+        new = False
     for f in os.listdir('steering'):
         fpath = f"steering/{f}"
-        if fpath not in declared and fpath not in scaffolds and f.endswith('.md'):
+        if fpath in declared or not f.endswith('.md'):
+            continue
+        example = fpath in scaffolds
+        if example and new and os.path.isfile(fpath):
+            with open(fpath, errors='replace') as sf:
+                example = re.search('<!-- (TODO|smff:write)', sf.read())
+        if not example:  # one that somebody wrote: no agent is told of it
             warnings.append(f"file '{fpath}' in steering/ not declared in agentic.json#steering[]")
 for e in errors:
     print(f"[ERROR] {e}")

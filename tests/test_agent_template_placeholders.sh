@@ -9,6 +9,7 @@
 # ──────────────────────────────────────────────────────────────────────────────
 
 set -euo pipefail
+. "$(dirname "$0")/isolated.sh"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 TEMPLATE="$ROOT_DIR/.agents/subagents/agent-template/SUBAGENT.md"
 
@@ -45,9 +46,7 @@ done < "$TEMPLATE"
 
 if [ "$FAIL" -eq 1 ]; then
     echo ""
-    echo "Acción: o bien reemplaza los placeholders por contenido real, o bien"
-    echo "deja que `_sanitize_template_body()` los reemplace por"
-    echo "<!-- TODO: personalizar esta sección --> al scaffold."
+    echo "Write real content in place of the placeholders, or let _sanitize_template_body() put a TODO comment there."
     exit 1
 fi
 

@@ -1,4 +1,4 @@
-"""Completion evidence, task, check and independent-review gates.
+"""Completion evidence, check and independent-review gates.
 
 Automated checks establish that references exist and match the candidate
 revision. Whether a test semantically satisfies a requirement stays human work.
@@ -7,20 +7,13 @@ import ast
 from pathlib import Path, PurePosixPath
 import re
 
-from git_state import regular_blob_at, require_commit
+from git_candidate import regular_blob_at, require_commit
 from team_policy import authorize
 
-REQUIREMENT = re.compile(r'^###\s+(R\d+)(?=\s|$)')
-REQUIREMENT_LIKE = re.compile(r'^\s{0,3}#{1,6}\s*R\d')
-QUOTE = re.compile(r'^\s*(?:>\s?)+')
-CHECKBOX = re.compile(r'^\s*(?:(?:[-*+]|\d+[.)])\s*)?\[(.?)\](?!\()\s*(.*)$')
-TASK_ID = re.compile(r'^(?:\*\*|__)?(T\d+(?:\.\d+)*)\b')
-BARE_TASK = re.compile(r'^\s*(?:(?:[-*+]|\d+[.)])\s+)?(?:\*\*|__)?T\d+(?:\.\d+)*(?:\*\*|__)?'
-                       r'(?:\s|[:\u2014\u2013-]|$)')
-HIDDEN_TASK = re.compile(r'\[.?\]|\bT\d+\b')
-COMMENT = re.compile(r'<!--.*?(?:-->|\Z)', re.DOTALL)
 # Automated evidence is limited to sources whose symbols this module can resolve.
 TEST_FILE = re.compile(r'^(?:test_[^/]+|[^/]+_test)\.(py|sh|bash)$')
+REQUIREMENT = re.compile(r'^###\s+(R\d+)(?=\s|$)')
+REQUIREMENT_LIKE = re.compile(r'^\s{0,3}#{1,6}\s*R\d')
 
 
 def requirement_ids(requirements_text):
@@ -34,39 +27,6 @@ def requirement_ids(requirements_text):
     if not identifiers or len(identifiers) != len(set(identifiers)):
         raise ValueError('requirements must contain unique R<n> declarations')
     return identifiers
-
-
-def _visible_lines(tasks_text):
-    """Reject tasks hidden in HTML comments; read blockquoted lines like any other."""
-    for comment in COMMENT.findall(tasks_text):
-        if HIDDEN_TASK.search(comment):
-            raise ValueError('task declarations must not be hidden in HTML comments')
-    return [QUOTE.sub('', line) for line in COMMENT.sub('', tasks_text).splitlines()]
-
-
-def validate_tasks(tasks_text):
-    """Every checkbox must be a finished, identified task; nothing is skipped silently."""
-    seen = set()
-    unfinished = []
-    for line in _visible_lines(tasks_text):
-        checkbox = CHECKBOX.match(line)
-        if not checkbox:
-            if BARE_TASK.match(line):
-                raise ValueError('task declaration has no checkbox: ' + line.strip())
-            continue
-        identifier = TASK_ID.match(checkbox.group(2))
-        if not identifier:
-            raise ValueError('malformed task declaration: ' + line.strip())
-        task = identifier.group(1)
-        if task in seen:
-            raise ValueError('duplicate task identifier: ' + task)
-        seen.add(task)
-        if checkbox.group(1) not in ('x', 'X'):
-            unfinished.append(task)
-    if not seen:
-        raise ValueError('no required tasks found')
-    if unfinished:
-        raise ValueError('unfinished required tasks: ' + ', '.join(unfinished))
 
 
 def _source_exists(root, source):

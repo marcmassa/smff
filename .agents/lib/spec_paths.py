@@ -4,8 +4,7 @@
 A spec directory is named after the feature's entry in feature_list.json: its ID, a
 hyphen and its name, under a spec base (`specs/FEAT-010-web-foundation/`). Projects
 created before that rule hold `<base>/<name>/`; that legacy form is still found, and a
-gate still accepts it, only while the new one does not exist. `spec-dirs --migrate`
-(spec_migrate.py) renames legacy directories.
+gate still accepts it, only while the new one does not exist.
 """
 import argparse
 import json

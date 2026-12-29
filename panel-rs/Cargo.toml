@@ -1,0 +1,33 @@
+[package]
+name = "smff-panel"
+version = "0.1.0"
+edition = "2024"
+rust-version = "1.89"
+description = "A local page that shows your projects and changes none of them"
+license = "MIT"
+publish = false
+
+[dependencies]
+getrandom = "0.3"
+jiff = { version = "0.2", default-features = false, features = ["std", "tz-system", "tzdb-zoneinfo", "tzdb-bundle-platform"] }
+signal-hook = { version = "0.3", default-features = false, features = ["iterator"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+
+[features]
+# What the comparison with the Python panel asks of each function; no binary that a person uses has it.
+probe = []
+
+[[example]]
+name = "probe"
+required-features = ["probe"]
+
+[lints.rust]
+unsafe_code = "forbid"
+
+[profile.release]
+lto = true
+codegen-units = 1
+panic = "unwind"
+strip = true

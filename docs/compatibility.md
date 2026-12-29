@@ -4,7 +4,8 @@
 > `./.agents/bootstrap.sh capabilities --write`. Edit the JSON, not this file.
 
 What each CLI adapter delivers, and how strongly. The matrix separates what a
-CLI is configured to do from what an agent is only asked to do.
+CLI is configured to do from what an agent is only asked to do. The tests named as
+evidence are in the source of SMFF, not in an installed project.
 
 ## Enforcement levels
 
@@ -25,6 +26,7 @@ CLI is configured to do from what an agent is only asked to do.
 | Lifecycle hooks | instruction-only | instruction-only | instruction-only | instruction-only | instruction-only | instruction-only |
 | Skills | native-config | manual-setup | instruction-only | instruction-only | native-config | native-config |
 | Run-end digest | instruction-only | native-config | instruction-only | instruction-only | instruction-only | instruction-only |
+| Sessions and sub-agents | not-rendered | native-config | not-rendered | not-rendered | manual-setup | not-rendered |
 
 ## `opencode`
 
@@ -34,11 +36,12 @@ Generates: `opencode.json`.
 |---|---|---|
 | Instructions | native-config | `instructions[]` copied to `opencode.json`; the CLI loads those files. |
 | Roles | native-config | One `agent.<name>` entry per sub-agent, with a prompt that points at its `SUBAGENT.md`. |
-| Commands | native-config | One `command.<name>` entry per command, pointing at its body in `.agents/commands/`. |
+| Commands | native-config | One `command.<name>` entry per command, with its workflow from `.agents/commands/` embedded. |
 | Edit permissions | native-config | `permission.edit` is copied per agent into `opencode.json`. |
 | Lifecycle hooks | instruction-only | Command bodies call `workflow-transition` and `workflow-run-hook`; no native hook is registered. |
 | Skills | native-config | `skills.paths` copied; the CLI discovers `SKILL.md` files there. |
 | Run-end digest | instruction-only | No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). OpenCode plugin events are not rendered. |
+| Sessions and sub-agents | not-rendered | Not recorded: whether this CLI tells when a session or a sub-agent starts and ends has not been checked, and no hook is rendered for it. |
 
 Not supported: Per-agent permissions other than `edit`; Stack-aware permission overrides for roles other than `implementer`.
 
@@ -57,10 +60,11 @@ Generates: `.claude/agents/<name>.md`, `.claude/commands/<name>.md`, `.claude/se
 | Lifecycle hooks | instruction-only | Command bodies call `workflow-transition` and `workflow-run-hook`. One native `PostToolUse` hook in `.claude/settings.json` runs `on-edit` after edits and shell commands; it reports and never blocks. `Stop` and `SubagentStop` run `on-run-end` (Run-end digest). SDD transitions have no native hook. |
 | Skills | manual-setup | The CLI discovers skills under `.claude/skills/`; link `.agents/skills` there once. |
 | Run-end digest | native-config | `Stop` and `SubagentStop` hooks in `.claude/settings.json` run `on-run-end`: it refreshes stale context digests, then the project's `on_run_end` hooks, exits 0, writes nothing on standard output and never keeps the agent working (verified 2026-12-14, code.claude.com/docs/en/hooks). |
+| Sessions and sub-agents | native-config | With the module `insight`, the hooks `SessionStart`, `SessionEnd`, `SubagentStart` and `SubagentStop` of `.claude/settings.json` run `on-agent`, after the hooks already there: one line in the local activity log with the type of the sub-agent and a short hash of each identifier, and no text. The hooks of a turn (`UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt`) run it too, with the session alone: what was asked and answered is dropped. It answers nothing and exits 0 (verified 2026-12-21, code.claude.com/docs/en/hooks, with 2.1.353). Without the module no such hook is rendered. |
 
 Not supported: Blocking edits to `specs/**` or generated adapters; Per-sub-agent file permissions.
 
-Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_claude_code_permissions_are_instruction_only`, `tests/test_cli_adapter_parity.sh`, `tests/test_digest_flow.py::RunEndHookTests::test_claude_settings_map_stop_and_subagent_stop_to_on_run_end`.
+Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_claude_code_permissions_are_instruction_only`, `tests/test_cli_adapter_parity.sh`, `tests/test_digest_flow.py::RunEndHookTests::test_claude_settings_map_stop_and_subagent_stop_to_on_run_end`, `tests/test_agent_events.py`.
 
 ## `gemini-cli`
 
@@ -75,6 +79,7 @@ Generates: `GEMINI.md`, `.gemini/commands/<name>.toml`.
 | Lifecycle hooks | instruction-only | Command bodies call `workflow-transition` and `workflow-run-hook`. |
 | Skills | instruction-only | `GEMINI.md` tells the model to read `SKILL.md` files under `.agents/skills/`. |
 | Run-end digest | instruction-only | No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). No hooks file is rendered for Gemini CLI. |
+| Sessions and sub-agents | not-rendered | Not recorded: whether this CLI tells when a session or a sub-agent starts and ends has not been checked, and no hook is rendered for it. |
 
 Not supported: Hard file permissions; Role isolation within a session.
 
@@ -93,6 +98,7 @@ Generates: `.cursor/rules/harness-sdd.mdc`, `.cursor/commands/harness-<name>.md`
 | Lifecycle hooks | instruction-only | No `.cursor/hooks.json`: no Cursor event corresponds to an SDD transition. Command bodies call the workflow commands. |
 | Skills | instruction-only | The rule tells the model to read skills under `.agents/skills/`. |
 | Run-end digest | instruction-only | No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). Cursor lists a `stop` event, but no `.cursor/hooks.json` is rendered (see Lifecycle hooks). |
+| Sessions and sub-agents | not-rendered | Not recorded: whether this CLI tells when a session or a sub-agent starts and ends has not been checked, and no hook is rendered for it. |
 
 Not supported: File permissions; Native lifecycle hooks for SDD transitions.
 
@@ -100,7 +106,7 @@ Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_cursor_does_
 
 ## `codex`
 
-Generates: nothing.
+Generates: `.codex/hooks.json`.
 
 | Element | Level | How |
 |---|---|---|
@@ -110,11 +116,12 @@ Generates: nothing.
 | Edit permissions | none | The CLI has no project file-permission concept. |
 | Lifecycle hooks | instruction-only | Workflow bodies call the workflow commands. |
 | Skills | native-config | The CLI scans `.agents/skills` from the working directory up to the repository root. |
-| Run-end digest | instruction-only | No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). |
+| Run-end digest | instruction-only | With the module `insight`, hooks on `Stop` and `SubagentStop` run `on-agent`, which only records; none runs `on-run-end`: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). |
+| Sessions and sub-agents | manual-setup | With the module `insight`, `.codex/hooks.json` runs `on-agent` on the same events but `StopFailure`, which Codex does not have, with the same line. Codex runs the hooks of a project only after the person trusts the project and reviews them with `/hooks`, and again when they change (verified 2026-12-21, learn.chatgpt.com/docs/hooks, with 0.178.0). A `.codex/hooks.json` of the project is left as it is. |
 
-Not supported: Slash commands; File permissions; Any generated file.
+Not supported: Slash commands; File permissions.
 
-Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_codex_generates_nothing`, `tests/test_plugin_adapters.sh`.
+Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_codex_generates_only_the_hooks_that_record_agents`, `tests/test_agent_events.py`, `tests/test_plugin_adapters.sh`.
 
 ## `antigravity`
 
@@ -129,6 +136,7 @@ Generates: `.agents/hooks.json`.
 | Lifecycle hooks | instruction-only | Workflow bodies call the workflow commands. One `PostToolUse` hook in `.agents/hooks.json` runs `on-edit` after edits and shell commands; it reports and never blocks. |
 | Skills | native-config | The IDE discovers `.agents/skills/<name>/SKILL.md`. |
 | Run-end digest | instruction-only | No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). Only the `PostToolUse` event of `.agents/hooks.json` is verified (2026-12-08). |
+| Sessions and sub-agents | not-rendered | Not recorded: whether this CLI tells when a session or a sub-agent starts and ends has not been checked, and no hook is rendered for it. |
 
 Not supported: Slash commands; File permissions; Verification against a running IDE.
 
@@ -152,4 +160,4 @@ The generated files are not validated with the vendors' own CLIs. The suites che
 
 ## Native plugin packaging
 
-Optional and not shipped. Distributing the framework as a Claude Code marketplace plugin and an OpenCode plugin, which would add real blocking of edits to approved specs and generated adapters in OpenCode, is specified in FEAT-009 (`specs/FEAT-009-plugin-packaging/`) and awaits human approval.
+Not shipped and not planned. An agent installs SMFF from its files with `.agents/INSTALL.md`, for any CLI; it is not in the marketplace of any of them. So nothing in OpenCode blocks edits to approved specs or generated adapters beyond its own permissions.

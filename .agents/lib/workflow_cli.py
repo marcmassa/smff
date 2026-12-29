@@ -10,16 +10,15 @@ import json
 import os
 import sys
 
-import handoffs
-import telemetry
+import events
+import optional
 import workflow_ops as ops
-from team_policy import load_active_policy
-from workflow import find_feature, validate_transition
+from workflow import active_policy, find_feature, validate_transition
 
 
 def _emit(result):
     print(json.dumps(result, sort_keys=True))
-    return 0
+    return 1 if result.get('hook_failed') else 0
 
 
 def _digest(args):
@@ -33,14 +32,14 @@ def _validate(args):
     record = ops.read_record(root_path, feature)
     return _emit(validate_transition(
         feature, args.target, record, (record or {}).get('evidence'),
-        load_active_policy(root_path),
+        active_policy(root_path),
         {'root': root_path, 'feature_data': data, 'reason': args.reason, 'revision': args.revision}))
 
 
 def _status_of(args):
     try:
         return find_feature(ops.load_state(args.root)[1], args.feature_id).get('status')
-    except Exception:  # noqa: BLE001 - telemetry never changes the command
+    except Exception:  # noqa: BLE001 - telling the event never changes the command
         return None
 
 
@@ -48,95 +47,44 @@ def _transition(args):
     before = _status_of(args)
     result = ops.mutate_transition(args.root, args.feature_id, args.target,
                                    {'reason': args.reason, 'revision': args.revision})
-    telemetry.emit(args.root, 'harness feature transitioned',
-                   {'feature_id': args.feature_id, 'from_status': before, 'to_status': args.target})
-    _emit(result)
-    return 1 if result.get('hook_failed') else 0
+    if before != args.target:  # else it noted a start of before
+        events.emit(args.root, 'feature transitioned',
+                    {'feature_id': args.feature_id, 'from_status': before, 'to_status': args.target},
+                    {'feature': args.feature_id, 'from': before, 'to': args.target})
+    return _emit(result)
 
 
-def _init(args):
-    lightweight = None
-    if (args.scope or args.risk_rationale or args.author_role or args.no_high_risk
-            or args.classified_by or args.classification_ref):
-        if not args.no_high_risk:
-            raise ValueError('lightweight work must state --no-high-risk explicitly')
-        lightweight = {'scope': args.scope, 'risk_rationale': args.risk_rationale,
-                       'author_role': args.author_role, 'classified_by': args.classified_by,
-                       'classification_ref': args.classification_ref}
-    return _emit(ops.create_record(args.root, args.feature_id, args.owner, args.branch,
-                                   args.worktree, args.dependency, lightweight))
+def _of_a_person(what):
+    if os.environ.get('SMFF_ORDER'):  # what an order starts has it
+        raise ValueError('an order cannot ' + what)
 
 
 def _approve(args):
-    return _emit(ops.record_approval(args.root, args.feature_id, args.reviewer, args.role,
-                                     args.evidence_ref, args.pull_request))
-
-
-def _scope_change(args):
-    return _emit(ops.record_scope_change(args.root, args.feature_id, args.reason, args.authorized_by,
-                                         args.affected_control, args.reapproval))
-
-
-def _evidence(args):
-    item = {'requirement_id': args.requirement, 'kind': args.kind, 'source': args.source,
-            'result': args.result, 'check_command': args.check_command,
-            'reviewer': args.reviewer, 'reviewer_role': args.reviewer_role}
-    return _emit(ops.add_evidence(args.root, args.feature_id,
-                                  {key: value for key, value in item.items() if value is not None}))
-
-
-def _evidence_remove(args):
-    return _emit(ops.remove_evidence(args.root, args.feature_id, args.requirement, args.source,
-                                     args.reason))
-
-
-def _run_hook(args):
-    result = ops.run_lifecycle_hook(args.root, args.feature_id, args.event)
-    _emit(result)
-    return 1 if result.get('hook_failed') else 0
-
-
-def _run_checks(args):
-    result = ops.run_checks(args.root, args.feature_id)
-    _emit(result)
-    return 0 if result['check'] == 'passed' else 1
+    _of_a_person('approve a spec: the person does it, in the panel or in their own terminal')
+    result = ops.record_approval(args.root, args.feature_id, args.reviewer, args.role,
+                                 args.evidence_ref, args.pull_request, args.spec_digest)
+    events.emit(args.root, 'approval recorded', log={'feature': args.feature_id})
+    return _emit(result)
 
 
 def _review(args):
-    return _emit(ops.record_review(args.root, args.feature_id, args.reviewer, args.role,
-                                   args.decision, args.evidence_ref, args.acceptance_evidence))
+    if args.decision == 'waived':
+        _of_a_person('waive a review: the owner does it outside the order, in their own terminal or conversation')
+    if active_policy(args.root) is not None:
+        return optional.gate('team', 'workflow_commands').review(args)
+    if args.role or args.acceptance_evidence:
+        raise ValueError('--role and --acceptance-evidence are for a project with a team_policy: take them out')
+    return _emit(ops.review_unmanaged(args.root, args.feature_id, decision=args.decision, reviewer=args.reviewer, reason=args.reason,
+                                      evidence_ref=args.evidence_ref, named=args.revision, only_records=args.only_records))
+
+
+def _run_hook(args):
+    return _emit(ops.run_lifecycle_hook(args.root, args.feature_id, args.event))
 
 
 def _recover(args):
     return _emit(ops.recover_hook(args.root, args.feature_id, args.event, args.authorized_by,
                                   args.evidence_ref))
-
-
-def _rollback(args):
-    return _emit(ops.rollback_mutation(args.root, args.authorized_by, args.evidence_ref))
-
-
-def _claim(args):
-    return _emit(handoffs.claim(args.root, args.feature_id, args.owner))
-
-
-def _reassign(args):
-    return _emit(handoffs.reassign(args.root, args.feature_id, args.new_owner, args.authorized_by,
-                                   args.evidence_ref, args.reason, args.branch, args.worktree))
-
-
-def _handoff(args):
-    fields = {'objective': args.objective, 'changes': args.changes, 'checks': args.checks,
-              'pending': args.pending, 'next_action': args.next_action}
-    return _emit(handoffs.record_handoff(args.root, args.feature_id, fields))
-
-
-def _resume(args):
-    return _emit(handoffs.resume(args.root, args.feature_id, args.owner, args.branch, args.worktree))
-
-
-def _migrate_session(args):
-    return _emit(handoffs.migrate_session(args.root, args.feature_id))
 
 
 def _check(args):
@@ -157,7 +105,9 @@ def _human_decision(command):
     command.add_argument('--evidence-ref', required=True)
 
 
-def parser():
+def parser(named=None):
+    """Of the commands of the core and, unless `named` is one of them, those of the module `team`: a core command
+    asks nothing of the catalogue of modules."""
     result = argparse.ArgumentParser(description=__doc__)
     result.add_argument('--root', default=os.getcwd())
     sub = result.add_subparsers(dest='command', required=True)
@@ -168,75 +118,43 @@ def parser():
         command.add_argument('--target', required=True)
         command.add_argument('--revision')
         command.add_argument('--reason')
-    init = _command(sub, 'init', _init)
-    init.add_argument('--owner', required=True)
-    init.add_argument('--branch')
-    init.add_argument('--worktree')
-    init.add_argument('--dependency', action='append', default=[])
-    init.add_argument('--scope')
-    init.add_argument('--risk-rationale')
-    init.add_argument('--author-role')
-    init.add_argument('--no-high-risk', action='store_true',
-                      help='the classifying human states that no high-risk flag applies')
-    init.add_argument('--classified-by', help='policy scope role of the classifying human')
-    init.add_argument('--classification-ref', help='reference to the classification decision')
     approve = _command(sub, 'approve', _approve)
     approve.add_argument('--reviewer', required=True, help='declared human reviewer')
     approve.add_argument('--role', help='policy role; required when team_policy is active')
     approve.add_argument('--evidence-ref', required=True)
+    approve.add_argument('--spec-digest', help='of the text that was read (`spec-digest` prints it): another is not approved')
     approve.add_argument('--pull-request', type=int,
                          help='repository mode: the pull request the provider review is on')
-    scope = _command(sub, 'scope-change', _scope_change)
-    scope.add_argument('--reason', required=True)
-    scope.add_argument('--authorized-by', required=True)
-    scope.add_argument('--affected-control', action='append', required=True)
-    scope.add_argument('--reapproval', required=True, choices=('required', 'not-required'))
-    evidence = _command(sub, 'evidence', _evidence)
-    evidence.add_argument('--requirement', required=True)
-    evidence.add_argument('--kind', required=True, choices=('automated', 'manual'))
-    evidence.add_argument('--source', required=True)
-    evidence.add_argument('--result', required=True, choices=('passed', 'failed', 'reviewed'))
-    evidence.add_argument('--check-command')
-    evidence.add_argument('--reviewer')
-    evidence.add_argument('--reviewer-role')
-    remove = _command(sub, 'evidence-remove', _evidence_remove)
-    remove.add_argument('--requirement', required=True)
-    remove.add_argument('--source', required=True)
-    remove.add_argument('--reason', required=True)
+    review = _command(sub, 'review', _review)
+    review.add_argument('--decision', required=True, help='approved, changes_requested or, without a team policy, waived')
+    review.add_argument('--reviewer', required=True, help='who reviewed it, or the owner who waives it')
+    review.add_argument('--evidence-ref', required=True, help='where they said it')
+    review.add_argument('--reason', help='why it is waived')
+    review.add_argument('--revision', help='the branch or the commit with the work, when no branch has the name of the feature')
+    review.add_argument('--only-records', action='store_true', help='the work changes no code')
+    review.add_argument('--role', help='policy role; required when team_policy is active')
+    review.add_argument('--acceptance-evidence', help='of lightweight work, when team_policy is active')
     hook = _command(sub, 'run-hook', _run_hook)
     hook.add_argument('--event', required=True, choices=sorted(ops.COMMAND_EVENTS))
-    _command(sub, 'run-checks', _run_checks)
-    review = _command(sub, 'review', _review)
-    review.add_argument('--reviewer', required=True)
-    review.add_argument('--role', required=True)
-    review.add_argument('--decision', required=True)
-    review.add_argument('--evidence-ref', required=True)
-    review.add_argument('--acceptance-evidence')
     recover = _command(sub, 'recover', _recover)
     recover.add_argument('--event', required=True)
     _human_decision(recover)
-    _human_decision(_command(sub, 'rollback', _rollback, feature=False))
-    _command(sub, 'claim', _claim).add_argument('--owner', required=True)
-    reassign = _command(sub, 'reassign', _reassign)
-    reassign.add_argument('--new-owner', required=True)
-    reassign.add_argument('--reason', required=True)
-    _human_decision(reassign)
-    handoff = _command(sub, 'handoff', _handoff)
-    for name in ('objective', 'changes', 'checks', 'pending', 'next-action'):
-        handoff.add_argument('--' + name, required=True)
-    resume = _command(sub, 'resume', _resume)
-    resume.add_argument('--owner', required=True)
-    for command in (reassign, resume):
-        command.add_argument('--branch')
-        command.add_argument('--worktree')
-    _command(sub, 'migrate-session', _migrate_session)
     _command(sub, 'check', _check, feature=False)
+    if named not in sub.choices:
+        if named:
+            optional.require_command('workflow-' + named)
+        team = optional.report('team', 'workflow_commands')
+        if team:
+            team.add(sub)
     return result
 
 
 def main(argv=None):
-    args = parser().parse_args(argv)
+    first = argparse.ArgumentParser(add_help=False)
+    first.add_argument('--root')
+    first.add_argument('command', nargs='?')
     try:
+        args = parser(first.parse_known_args(argv)[0].command).parse_args(argv)
         return args.function(args)
     except (ValueError, KeyError, TypeError, OSError, AttributeError) as error:
         print('[FAIL] workflow: {}'.format(error), file=sys.stderr)

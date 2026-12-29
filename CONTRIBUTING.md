@@ -1,25 +1,39 @@
 # Contributing
 
-This repository is the Harness SDD framework. A change here reaches every
+This repository is SMFF. A change here reaches every
 project on its next update, so each one goes through the same gates the
 framework asks of its users.
 
 ## Set up
 
-Requires Bash, Git, and Python 3.10 or later. No package is installed.
+Requires Bash, Git, Python 3.10 or later and stable Rust with Cargo, rustfmt and Clippy.
+Python uses only the standard library. Fetch Rust dependencies from crates.io before checking offline.
 
 ```sh
 git config --local core.hooksPath .githooks   # enables the staged-file size hook
 ./.agents/bootstrap.sh <your-cli>             # generates your CLI's adapter (git-ignored)
+cargo fetch --locked --manifest-path=rs/Cargo.toml
 ./check.sh --quiet                            # must pass before and after your change
 ```
 
-The hook rejects a staged authored file above 20,000 bytes. Split the file by
+The hook rejects staged authored text above 20,000 bytes. In `feature_list.json` it counts each feature apart. Split the file by
 responsibility; do not exempt it. Details: [.githooks/README.md](.githooks/README.md).
+
+Run `bash tests/test_rust.sh` for the workspace alone. It checks a copy, using only cached crates.
+Keep Rust safe. A command is in one language: its switch to Rust deletes its Python,
+and Python that `rs/ported.txt` calls `ported` changes only together with its crate. Put Rust tests in
+the crate's `tests/` directory. Each Rust file counts in full toward the file limit.
+`tests/rust_check.py` sets source limits per module (excluding tests) and the release executable limit.
+
+Use the standard library first. A dependency needs owner approval, an MIT or Apache-2.0 license
+and a reason in `rs/crates.txt` for every added crate, including indirect dependencies.
+Only add one for work that would require unsafe code or for tables that need regular updates.
+See [how to build and run](docs/framework-overview.md#commands-in-rust).
 
 ## Make a change
 
-1. Branch from `main`. One feature in progress at a time.
+1. Branch from `main`. At most four features are in progress at a time (`rules.maxConcurrent` in
+   `feature_list.json`); one whose review is approved or waived waits for its merge and does not count.
 2. For a feature with `"sdd": true`, write the spec and wait for a human to
    approve it before implementing: [docs/sdd.md](docs/sdd.md). A small
    maintenance change is registered in `feature_list.json` with `"sdd": false`.
@@ -62,11 +76,11 @@ tags, packages, or publishes.
 1. Set `framework_version` in `.agents/schemas/versions.json`. A change to the
    manifest, work-record, or inventory format adds a format version and keeps
    the previous one in `supported` until a migration exists.
-2. Run `./check.sh` and confirm CI is green on `main`. Record that run in
-   `releases/<version>/ci.json`, and run `./.agents/bootstrap.sh release-readiness <version>`:
+2. Run `./check.sh` and confirm that it passes for the candidate on Ubuntu and macOS, each with Python 3.10 and 3.13,
+   in hosted CI or on the maintainer's machines. Record the four results in `releases/<version>/ci.json` and run `./.agents/bootstrap.sh release-readiness <version>`:
    it lists the evidence still missing ([docs/pilots/README.md](docs/pilots/README.md)).
 3. Exercise an update from the previous release with
-   `./.agents/bootstrap.sh update-plan` on an exported copy of that release.
+   `./.agents/bootstrap.sh update-plan <project>` on an exported copy of that release.
 4. Tag and publish. Publication is a separate step that requires the
    maintainer's explicit authorization each time.
 

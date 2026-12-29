@@ -20,7 +20,7 @@ SDD prioritizes **traceability** and **early human approval** over code writing 
 
 **Input:** A feature in `feature_list.json` with `status: "pending"` and `"sdd": true`.
 
-**Who:** The `spec_author` agent (typically a quality-agent).
+**Who:** `architect-qa` by default, or the optional `spec-author`.
 
 **What it produces:**
 - `specs/<ID>-<name>/requirements.md` — requirements in EARS.
@@ -33,10 +33,9 @@ SDD prioritizes **traceability** and **early human approval** over code writing 
 - The spec_author reads `specs/templates/` and `docs/sdd.md` before starting.
 - The folder in `specs/` is named `<ID>-<name>` from the feature's `id` and `name` in `feature_list.json`
   (`specs/FEAT-010-web-foundation/`), so a spec is found by either. A project created before this rule
-  may still hold `specs/<name>/`; the tools read it until `./.agents/bootstrap.sh spec-dirs --migrate`
-  renames it (without `--migrate`, a dry run that lists each directory and the files that cite it).
+  may still hold `specs/<name>/`; the tools read it while the new folder does not exist.
 - Each file follows the templates in `specs/templates/`.
-- Upon completion, update `feature_list.json`: `status: "spec_ready"`.
+- After `spec-check`, run `./.agents/bootstrap.sh workflow-transition --feature-id <ID> --target spec_ready`.
 
 ### 2.2 spec_ready → ⏸ Human
 
@@ -50,27 +49,29 @@ SDD prioritizes **traceability** and **early human approval** over code writing 
 - `tasks.md`: Are tasks in logical order? Does each R<n> have a test?
 
 **Result:**
-- **Approve** → change `status: "in_progress"` and launch implementation.
+- **Approve** → `/approve` records who approved (`workflow-approve`) and moves the feature to `in_progress`. By default, the transition refuses a feature without that record.
 - **Request changes** → the spec_author fixes and re-submits.
 
 ### 2.3 in_progress → done
 
 **Input:** Feature with `status: "in_progress"`.
 
-**Who:** The `implementer` and the `tester-agent`.
+**Who:** An implementer and an independent reviewer.
 
-**Workflow:**
-1. The implementer executes `tasks.md` from top to bottom, marking `[x]`.
+**Default workflow** (for a team policy, see [the team steps](workflow-contract.md#commands-under-a-team-policy)).
+1. The implementer follows `tasks.md` by phase, marking `[x]`. `/done` handles the `Closure` phase.
 2. For each implementation task: write code, configuration, or infrastructure.
 3. For each test task: write tests that verify the referenced R<n>.
 4. Document traceability `R<n> ↔ test` in `progress/impl_<feature>.md`.
-5. Run `./check.sh` — it must pass clean.
-6. The **reviewer** (human or quality-agent) verifies:
-   - All tasks are marked `[x]`.
+5. Commit. `/done` then runs `./check.sh`, before the review: it must pass clean.
+6. The **reviewer** (a person, or an agent that did not build it) verifies:
+   - All implementation tasks are marked `[x]`.
    - Each R<n> has at least one test.
    - `check.sh` passes.
    - No undocumented side effects.
-7. If approved → `status: "done"`, record in `progress/progress.md`.
+7. If approved, record it with `workflow-review`, finish the closure tasks and merge into the main line.
+8. `workflow-transition --feature-id <ID> --target done` asks for the three proofs (checks, review, merge) and closes the feature. The rule, and how a
+   person waives a review: [Closing with evidence](workflow-contract.md#closing-with-evidence). Then record it in `progress/progress.md`.
 
 ## 3. EARS — Easy Approach to Requirements Syntax
 
@@ -158,21 +159,24 @@ Every task should reference at least one R<n>. If a task covers no requirement, 
 One spec covers ONE feature. If two features are related but can be implemented separately, create separate specs and manage dependencies in `progress/backlog.md`.
 
 ### ❌ Implementing without approval
-If the spec is in `spec_ready` but the human hasn't approved, NO code is written. The spec_author waits.
+If the spec is in `spec_ready` but the human hasn't approved, NO code is written. The spec_author waits. By default, the transition to `in_progress` is refused until the approval is recorded.
 
 ## 6. FAQ
 
 ### Can I have specs for features that are not sdd:true?
-Technically yes, but the process doesn't validate or require them. For complex features, it's recommended to write them anyway.
+Without a team policy, yes: nothing validates or requires them. Under a team policy, a feature with a spec cannot be lightweight work. For complex features, use `sdd: true`.
 
 ### What if a feature changes during implementation?
-Stop and ask the human. Changed requirements or design need a new approval of the exact text (`workflow-approve`); changed task text needs a human-authorized `workflow-scope-change`. Only the `[x]` markers in `tasks.md` change without one.
+Stop and ask the human. Changed requirements or design need a new approval of the exact text (`workflow-approve`); changed task text needs a new human approval too; if `team_policy` is declared, it needs a human-authorized `workflow-scope-change` instead. Only the `[x]` markers in `tasks.md` change without one.
 
 ### What if the reviewer is an AI agent?
-The AI reviewer verifies traceability and task completeness. Final (human) approval is still required for the spec. The AI reviewer is complementary, not a substitute.
+The AI reviewer verifies traceability and task completeness. Without a team policy its review counts to close a feature, if it did not build it and `workflow-review` records it. The human approval of the spec is always required. If `team_policy` is declared, a human also gives the closing review of a feature with a spec.
 
 ### When do I use sdd: false?
-For trivial tasks: typos, name changes, dependency updates, purely mechanical refactors. If in doubt, use `sdd: true`.
+For small, low-risk changes: typos, name changes, dependency updates, purely mechanical refactors. It has no spec to approve, and ends with the same proofs; under a team policy, with those of lightweight work (`docs/team-policy.md`). If in doubt, use `sdd: true`.
+
+### Where do defects go?
+If `.agents/lib/verify.py` exists, defects go through `/fix`, with no entry in `feature_list.json`: a failing test first, the smallest change, and a merge through `integrate`, which moves the main branch only when the full verification of that merge passes. Without that file, the same by hand: a branch, a test that fails, the smallest change, `./check.sh` and the merge. A fix restores agreed behaviour; anything that adds or changes behaviour is a feature and starts with `/spec`.
 
 ## 7. Lifecycle Hooks
 
@@ -184,22 +188,22 @@ automatically at specific transition points. Hooks are declared in
 
 | Event | When it fires | Triggered by |
 |-------|--------------|-------------|
-| `on_spec_created` | After spec-author creates `specs/<ID>-<name>/` and sets `spec_ready` | `/spec` |
-| `on_spec_approved` | After human approves and sets `in_progress` | `/approve` |
+| `on_spec_created` | After the transition to `spec_ready` | `/spec` |
+| `on_spec_approved` | After the transition to `in_progress` | `/approve` |
 | `on_implementation_start` | Before implementer begins executing `tasks.md` | `/implement` |
-| `on_implementation_complete` | After all tasks are marked `[x]` | `/implement` |
+| `on_implementation_complete` | When `next-phase` reports `done`, before closure tasks | `/implement` |
 | `on_review_start` | Before reviewer verifies traceability | `/done` |
-| `on_review_complete` | After reviewer checks R↔test and runs `check.sh` | `/done` |
+| `on_review_complete` | After passing checks and recording the review | `/done` |
 | `on_feature_done` | After feature is marked `done` in `feature_list.json` | `/done` |
 | `on_check_pass` | After `check.sh` exits successfully | `/check` |
 | `on_code_edit` | After an agent edits a code file (advisory) | `on-edit` (native edit hook where the CLI has one) |
 | `on_phase_complete` | When a phase of `tasks.md` is all `[x]` | `next-phase`, `phase-checks` |
-| `on_run_end` | When an agent or sub-agent run ends; stale context digests are refreshed first ([context-digest.md](context-digest.md)) | `on-run-end` (Claude Code `Stop`/`SubagentStop`); elsewhere `hooks/run-hooks.sh on_run_end` |
+| `on_run_end` | When an agent or sub-agent run ends; if the project declares `context_digest`, stale digests are refreshed first (`docs/context-digest.md`) | `on-run-end` (Claude Code `Stop`/`SubagentStop`); elsewhere `hooks/run-hooks.sh on_run_end` |
 
 ### 7.2 Hook Scripts
 
 Each hook is a shell script in `hooks/`. They receive context via environment
-variables:
+variables: the first two always, the others when the command knows them.
 
 - `HOOK_EVENT` — the lifecycle event name
 - `ROOT_DIR` — project root
@@ -212,7 +216,7 @@ variables:
 Execute all hooks for an event with:
 
 ```bash
-hooks/run-hooks.sh on_spec_created --feature-id "FEAT-003" --feature-name "steering"
+hooks/run-hooks.sh on_spec_created --feature-id "FEAT-003" --feature-name "book-a-room"
 ```
 
 The runner executes hooks in declaration order. Each hook's `on_failure` policy
@@ -220,11 +224,11 @@ controls the behavior on failure:
 
 | Policy | Behavior |
 |--------|----------|
-| `warn` | Show warning, continue execution (default) |
-| `error` | Stop immediately, abort the workflow |
-| `ignore` | Continue silently regardless of failure |
+| `warn` | Show a warning and continue; the runner exits 1 at the end (default) |
+| `error` | Stop at once. A transition already written stands, and the feature waits for `workflow-recover` |
+| `ignore` | Continue; the failure is only printed |
 
-The runner fails closed. An unreadable manifest stops with an error. A script
+The runner fails closed: a manifest that cannot be read stops with an error (without one there are no hooks to run). A script
 that is missing, not executable, or outside the repository (absolute path,
 `..`, or a symlink leading out) counts as a failed hook and follows the same
 policy; an unknown policy is treated as `error`. Each hook has a time limit:
@@ -241,4 +245,4 @@ canonical file and copy it, never the installed one.
 ./.agents/bootstrap.sh --list-hooks
 ```
 
-See `specs/FEAT-004-hooks/` for the full feature spec and implementation details.
+`./.agents/bootstrap.sh --help` lists the commands; some say more with `<command> --help`.

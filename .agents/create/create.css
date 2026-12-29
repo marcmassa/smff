@@ -1,0 +1,15 @@
+/* Creating a project */
+.way { display: flex; flex-wrap: wrap; gap: 6px 18px; font-size: 13px; color: var(--ink-2) }
+.way li { display: flex; align-items: center; gap: 6px }
+.way i { display: grid; place-items: center; width: 20px; height: 20px; border-radius: 50%; background: var(--fill); font-style: normal; font-size: 12px }
+.way [aria-current] { color: var(--ink); font-weight: 600 }
+.way [aria-current] i { background: var(--accent); color: var(--on-accent) }
+.do, .create .further { display: grid; grid-template-columns: minmax(0, 1fr); gap: 14px }
+.do h3 { font-size: 20px; font-weight: 650 }
+.create .pill { justify-self: start }
+.create pre { max-height: 420px; padding: 12px 14px; overflow: auto; border-radius: 10px; background: var(--fill); white-space: pre-wrap; overflow-wrap: anywhere }
+.create pre code { padding: 0; background: none; font-size: 13px }
+.create #create-holder { max-width: none }
+.create [role=status]:empty { position: absolute }
+.create pre:not(.md pre) { margin: 0 }
+.create .files { padding: 0; margin: 0 }

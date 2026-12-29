@@ -6,16 +6,16 @@ removed. A file the project changed, a project-owned (seed) file, and anything
 the inventory does not list are kept and reported. Git configuration, hooks
 configuration, and generated adapters are not touched: remove adapters first
 with `bootstrap.sh clean --all`. Every removed file is backed up, and
-`update-restore` puts it back. Standard library only.
+`update-restore` puts it back; one that fails removes nothing. Standard library only.
 """
-import hashlib
-import json
 from pathlib import Path
 import shutil
 
 import inventory
 from inventory import INVENTORY
-from update import BACKUPS, _blocked, _copy, _journal_state, _state, _write_json
+import update_journal
+from update_files import sealed, shown
+from update_journal import BACKUPS, RECORD as GENERATED, _state, refuse_interrupted, run
 
 
 def plan_removal(root):
@@ -23,12 +23,8 @@ def plan_removal(root):
     root = Path(root).resolve()
     document = inventory.load(root)
     if document is None:
-        raise ValueError('the project has no {}; nothing is known to be framework-owned'
-                         .format(INVENTORY))
-    base = root / BACKUPS
-    if base.is_dir() and not base.is_symlink() and any(
-            _journal_state(folder) == 'started' for folder in base.iterdir()):
-        raise ValueError('an interrupted update must be restored first (update-restore)')
+        raise ValueError('the project has no {}; nothing is known to be framework-owned'.format(INVENTORY))
+    refuse_interrupted(root)
     actions = []
     for relative, entry in sorted(document['files'].items()):
         current, blocked = _state(root, relative)
@@ -39,60 +35,40 @@ def plan_removal(root):
         elif current is None:
             action, reason = 'gone', 'already absent'
         elif entry['sha256'] is None:
-            action, reason = 'keep', 'uncertain baseline (legacy adoption)'
+            action, reason = 'keep', 'accepted, and still yours: update-apply did not replace it' if 'accepted' in entry else 'uncertain baseline (legacy adoption)'
         elif current != entry['sha256']:
             action, reason = 'keep', 'changed locally'
         else:
             action, reason = 'remove', 'unchanged since install'
         actions.append({'path': relative, 'action': action, 'reason': reason, 'current': current})
-    body = {'framework_version': document['framework_version'], 'actions': actions}
-    body['plan_digest'] = hashlib.sha256(
-        json.dumps(body, sort_keys=True).encode('utf-8')).hexdigest()
-    return body
+    return sealed({'framework_version': document['framework_version'], 'actions': actions})
 
 
 def apply_removal(root, plan_digest):
-    """Remove exactly what the reviewed plan listed, after backing it up."""
+    """Remove exactly what the reviewed plan listed, after backing it up, or nothing if something fails."""
     root = Path(root).resolve()
-    plan = plan_removal(root)
-    if plan['plan_digest'] != plan_digest:
-        raise ValueError('the project changed since the removal plan was reviewed; run '
-                         'update-remove again')
-    if _blocked(root, BACKUPS + '/x'):
-        raise ValueError('.harness must not contain symlinks')
-    identifier = 'remove-' + plan_digest[:12]
-    folder = root / BACKUPS / identifier
-    if folder.exists():
-        raise ValueError('removal {} was already applied'.format(identifier))
-    work = [item for item in plan['actions'] if item['action'] == 'remove']
-    folder.mkdir(parents=True)
-    shutil.copy2(str(root / INVENTORY), str(folder / 'installed.json'))
-    for item in work:
-        _copy(root / item['path'], folder / 'before' / item['path'])
-    journal = {'id': identifier, 'state': 'started', 'from': plan['framework_version'],
-               'to': 'removed', 'conflicts': [],
-               'actions': [{'path': item['path'], 'action': 'remove', 'before': item['current'],
-                            'after': None} for item in work]}
-    _write_json(folder / 'journal.json', journal)
-    document = inventory.load(root)
-    for item in work:
-        current, blocked = _state(root, item['path'])
-        if blocked or current != item['current']:
-            raise ValueError('{} changed after planning; nothing more was removed'.format(item['path']))
-        (root / item['path']).unlink()
-        document['files'].pop(item['path'], None)
-        _prune_empty_parents(root, item['path'])
-    for item in plan['actions']:
-        if item['action'] == 'gone':
-            document['files'].pop(item['path'], None)
-    document['removed'] = identifier
-    _write_json(root / INVENTORY, document)
-    journal['state'] = 'complete'
-    _write_json(folder / 'journal.json', journal)
-    kept = [item for item in plan['actions'] if item['action'] == 'keep']
-    return {'removed': len(work), 'kept': [{'path': item['path'], 'reason': item['reason']}
-                                           for item in kept],
-            'backup': '{}/{}'.format(BACKUPS, identifier)}
+    with update_journal._turn(root) as turn:
+        plan = plan_removal(root)
+        if plan['plan_digest'] != plan_digest:
+            raise ValueError('the project changed since the removal plan was reviewed; run update-remove again')
+        work = [dict(item, new=None) for item in plan['actions'] if item['action'] == 'remove']
+        removed = [item['path'] for item in work]
+        record, blocked = _state(root, GENERATED)
+        if record and not blocked:  # a later install must not take for generated what the team puts there
+            work.append({'path': GENERATED, 'action': 'remove', 'current': record, 'new': None})
+        identifier = 'remove-' + plan_digest[:12]
+        document = inventory.load(root)
+        for item in plan['actions']:
+            if item['action'] in ('remove', 'gone'):
+                document['files'].pop(item['path'], None)
+        document['removed'] = identifier
+
+        def prune(_folder, _journal, _turn):
+            for path in removed:
+                _prune_empty_parents(root, path)
+        journal = run(root, None, {'id': identifier, 'from': plan['framework_version'], 'to': 'removed'}, work, document, turn, last=prune)
+    return {'removed': len(removed), 'backup': '{}/{}'.format(BACKUPS, journal['id']),
+            'kept': [{'path': item['path'], 'reason': item['reason']} for item in plan['actions'] if item['action'] == 'keep']}
 
 
 def _prune_empty_parents(root, relative):
@@ -120,4 +96,4 @@ def render_plan(plan):
     lines.append('summary: ' + ', '.join('{} {}'.format(counts[name], name) for name in sorted(counts)))
     lines.append('Project-owned files, files changed locally, and anything outside the inventory stay.')
     lines.append('plan digest: ' + plan['plan_digest'])
-    return '\n'.join(lines)
+    return '\n'.join(map(shown, lines))

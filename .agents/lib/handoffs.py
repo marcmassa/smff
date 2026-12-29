@@ -8,10 +8,12 @@ owner silently.
 import hashlib
 
 from classification import require_human_decision
+import git_candidate
 import git_state
 import ownership
 import safe_fs
-from workflow_io import managed, read_record_text, update_record
+from workflow_io import create_exclusive, managed, update_record
+from workflow_state import read_record_text
 from workflow import find_feature
 
 FIELDS = (('objective', 'Objective'), ('changes', 'Changes'), ('checks', 'Check results'),
@@ -105,7 +107,7 @@ def record_handoff(root, feature_id, fields, kind='handoff'):
         revision = git_state.head(root_path)
         content = _render(feature, number, record, revision, kind, values)
         try:
-            safe_fs.create_exclusive(root_path, relative, content)
+            create_exclusive(root_path, relative, content)
         except FileExistsError:
             raise ValueError('{} already exists; handoffs are never overwritten'.format(relative))
         created.append((root_path, relative))
@@ -133,11 +135,11 @@ def resume(root, feature_id, new_owner, branch=None, worktree=None):
             raise ValueError('{} has no handoff to resume from; abandoned work needs '
                              'workflow-reassign'.format(feature_id))
         ownership.verify_handoff(root_path, feature['name'], pointer)
-        git_state.require_commit(root_path, pointer['revision'], 'handoff revision')
+        git_candidate.require_commit(root_path, pointer['revision'], 'handoff revision')
         head = git_state.head(root_path)
-        git_state.require_ancestor(root_path, pointer['revision'], head, 'handoff revision')
-        moved = [path for path in git_state.changed_paths(root_path, pointer['revision'], head)
-                 if not git_state.only_state_paths([path])]
+        git_candidate.require_ancestor(root_path, pointer['revision'], head, 'handoff revision')
+        moved = [path for path in git_candidate.changed_paths(root_path, pointer['revision'], head)
+                 if not git_candidate.only_state_paths([path])]
         if moved:
             raise ValueError('stale handoff: {} changed since revision {} ({}); the owner records '
                              'a new handoff, or a human reassigns'.format(

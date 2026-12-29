@@ -68,15 +68,21 @@ def _merged_in(workdir, base):
     return names
 
 
+def _uncommitted_work(workdir):
+    """Whether a file is changed and not committed, apart from the records that every feature changes."""
+    names = (_git(workdir, 'diff', '--name-only', 'HEAD') or '') + (_git(workdir, 'ls-files', '--others', '--exclude-standard') or '')
+    return any(not name.startswith(('progress/', 'specs/', 'feature_list.json')) for name in names.splitlines())
+
+
 def _base(workdir, base):
     if base is None:
         for candidate in ('main', 'master'):
             found = _git(workdir, 'merge-base', 'HEAD', candidate)
             if found:
                 base = found.strip()
-                if base == (_git(workdir, 'rev-parse', 'HEAD') or '').strip():
-                    raise ValueError('HEAD is already merged into {}: run trace in the feature branch before the '
-                                     'merge, or pass --base <the commit it started from>'.format(candidate))
+                if base == (_git(workdir, 'rev-parse', 'HEAD') or '').strip() and not _uncommitted_work(workdir):
+                    raise ValueError('HEAD has no commit that {} lacks, and nothing else is changed: write the tests first or, '
+                                     'if the feature is already merged, pass --base <the commit it started from>'.format(candidate))
                 break
     return base
 

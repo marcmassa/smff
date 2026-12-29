@@ -42,7 +42,7 @@ To verify the rendered files are in sync with the manifest, run
 - **Slash commands are generated copies**: each `.toml` embeds its canonical
   body from `.agents/commands/`. Edit the canonical and regenerate. A body
   containing `'''` cannot be embedded and falls back to a pointer.
-- **No run-end hook**: no verified event fires when a run ends, so context digests
+- **No run-end hook**: no verified event fires when a run ends, so, if the project declares `context_digest`, its digests
   (`docs/context-digest.md`) are refreshed by `next-phase`, or by running
   `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`) at the end of a run.
 

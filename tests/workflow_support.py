@@ -6,6 +6,7 @@ from pathlib import Path
 import subprocess
 import sys
 import tempfile
+from types import SimpleNamespace
 import unittest
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -13,7 +14,11 @@ LIB = ROOT / '.agents/lib'
 sys.path.insert(0, str(LIB))
 
 import team_policy  # noqa: E402
-import workflow_ops as ops  # noqa: E402
+import workflow_ops  # noqa: E402
+import workflow_updates  # noqa: E402
+
+# The operations of the core and those of the module `team`; where both have a name, the core's is the entry point.
+ops = SimpleNamespace(**dict(vars(workflow_updates), **vars(workflow_ops)))
 
 BOOTSTRAP = ROOT / '.agents/bootstrap.sh'
 REQUIREMENTS = '# Requirements\n\n### R1 — First\nWHEN x, the system SHALL y.\n\n### R2 — Second\nWHEN a, the system SHALL b.\n'
@@ -28,6 +33,7 @@ DECISION_PATH = 'progress/fixture-scenario-decision.json'
 def clean_env():
     env = {key: value for key, value in os.environ.items() if not key.startswith('GIT_')}
     env.pop('ROOT_DIR', None)
+    env['GIT_CONFIG_GLOBAL'] = '/dev/null'  # not the settings of the person
     return env
 
 

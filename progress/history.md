@@ -48,3 +48,62 @@ rollback through a directory symlink, stale journal overwrite, historical
 exemption for active work, and retrospective lightweight registration.
 FEAT-010 remains in_progress; M3 has not passed review and T13 remains partial.
 Review: progress/claude-M3-review.md. Verification: progress/impl_hybrid-team-stable-release.md.
+
+## 2026-12-27 — FEAT-019 done: create a project from the panel
+Module `create` (74,885 bytes of 75,000). Two real creations, with Claude Code and Codex, seven orders. Two independent reviews.
+Record: progress/impl_panel-create.md.
+
+## 2026-12-27 — Feature list size trial
+Compared archiving, a path exemption and a per-entry byte check in progress/impl_finished-features.md.
+Counted for each entry: approved by the owner and reviewed. No list, workflow or core changes.
+
+## 2026-12-27 — FEAT-021 phase 1
+The program is built from its source, kept in a store, and asked for by a project: T1 to T3. Written by Codex. See progress/impl_rust-base.md.
+
+## 2026-12-27 — Known faults before closing
+Checked both lists and recursive submodules. Fixed test isolation and the check entry path, and documented older installations.
+An independent review found two faults in them, corrected: suites out of the limits of the check, and a retired command that stayed.
+The backlog records outstanding decisions, reserved work and accepted risks.
+
+## 2026-12-28 — Rust panel on feat/panel-rust-3
+Corrected gap 12 for architects on pending features. Added order views and activity, shared releases and update history (20, 21, 17, 24).
+The offline comparisons, Rust tests without sockets, formatting, Clippy and the release build passed. Run `python3 -B panel-rs/parity/check_offline.py`.
+
+## 2026-12-28 — Rust panel decisions, differences and plans
+Gaps 22, 25 and 23 add read-only spec decisions, bounded conflict comparisons and current fleet plans. No project render runs.
+The offline suite, including 19 new Python comparisons, Rust tests, formatting and Clippy, passed. The release build passed.
+The two tests that open sockets remain for an environment with loopback. Changes are uncommitted on `feat/panel-rust-3`.
+
+## 2026-12-28 — Review of Rust panel gaps 17, 20, 21 and 24
+Order readers now report failures per project, bound record size and check candidate approvals against one ledger snapshot.
+The helpers exclude listed roots and worktrees. Journal ordering handles large integers. The long cache path test now checks the shortened reason.
+Reproduced the five findings and verified all four regression tests with deliberate changes in an isolated copy. The offline suite and release build passed.
+
+## 2026-12-28 — Review of Rust panel gaps 22, 23 and 25
+Verified the three helper fixes in `7989857` and extended PATH filtering to Git and release exports.
+Spec decisions report read errors and name mismatches. Differences distinguish unsafe paths, read errors and changes during comparison.
+Tests caught ten deliberate regressions in an isolated copy. The offline suite and release build passed.
+## 2026-12-28 — FEAT-021 phase 4
+T9 to T11 cover the offline Rust suite, failure cases and installer guide. The suite passed in 34.57 seconds.
+The two installer links are in a tested patch. See progress/impl_rust-base.md for the T16 core line count.
+
+## 2026-12-28 — FEAT-021 done: the base for Rust
+Six phases, by Claude Code (2, 3) and Codex (1, 4, 5, 6), with two security reviews and a final one by agents that did not write it.
+SMFF can have commands in Rust: built once for each version, kept in a private store, checked before each run. No command changed its language.
+Next: FEAT-023, the first part of the complete migration. Record: progress/impl_rust-base.md.
+
+## 2026-12-28 — FEAT-023 done: the first part of the complete migration to Rust
+Ten phases, by Claude Code (1, 2, 4, 8, 9, 10) and Codex (3, 5, 6, 7), with security reviews and a final one by an agent that built nothing of it.
+The hook of the agents runs in Rust in about half the time (0.47), and its program arrives built, packed or taken with its digest; without it all else works.
+Run on macOS and Linux in ARM. The panel and the other commands go on in Python. Record: progress/impl_rust-complete.md, with the table beside it.
+Next: the retirement of old parts, then the stable version, and after it FEAT-024.
+
+## 2026-12-28 — The old parts are retired before 1.0
+`spec-dirs`, `harness.sh` with its `context/`, and FEAT-009, as the owner decided in FEAT-023 (Q2). Specs in `specs/<name>/` are still read; `docs/maintenance.md` names the last commit with the command.
+FEAT-009 is `blocked`, for there is no state `retired`. The reason: `INSTALL.md` puts SMFF on another computer, for any CLI. Nothing of it was built, and its approval stays as it was.
+
+## 2026-12-28 — FEAT-015 done: the changes as a workspace
+`changes`, the first command written in Rust from its start: what waits to enter the main line, what it changes, remarks for an agent, saving, and the next command. An optional module.
+Four real orders went through it (Claude Code and Codex, one correction each), and one `git fetch` in a repository of the owner, without a pull request open there: the owner accepted it so.
+The panel shows whole what Git could run in a change. Record: progress/impl_changes.md and impl_changes-trials.md.
+Next: FEAT-024, the gates in Rust.

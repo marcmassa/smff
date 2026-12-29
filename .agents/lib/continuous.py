@@ -7,7 +7,8 @@ Any agent CLI can call it; nothing here knows which one is running.
   on-edit --changed       the same for every project file changed since the last call
   on-edit --hook-input    read a tool-call event as JSON on stdin (CLIs with native hooks)
                           findings stay pending and are reported again until they are fixed
-  phase                   the checks whose `when` has "phase"
+  phase                   the checks whose `when` has "phase"; in a project with a plan (`check_plan`), also the
+                          light ones of the delivery that declare `paths`, side by side
   suggest                 print checks to declare for the stack found in the project
 
 Silent when everything passes. Findings are advisory: a few lines and exit 2, never a
@@ -27,7 +28,9 @@ import re
 import subprocess
 import sys
 
+import check_run
 import impl_log
+import optional
 import quality
 import spec_paths
 
@@ -41,12 +44,13 @@ TASK = re.compile(r'^\s*(?:[-*+]|\d+[.)])\s*\[( |x|X)\]\s')
 HEADING = re.compile(r'^#{1,6}\s+(.*\S)')
 SUGGESTIONS = (
     ('Cargo.toml', [
-        {'id': 'lint-on-edit', 'command': ['cargo', 'clippy', '--quiet', '--all-targets', '--', '-D', 'warnings'],
+        {'id': 'lint-on-edit', 'command': ['cargo', 'clippy', '--quiet', '{owners:cargo}', '--all-targets', '--',
+                                           '-D', 'warnings'],
          'when': ['edit'], 'paths': ['**/*.rs', '**/Cargo.toml'], 'required': False, 'worktrees': False},
-        {'id': 'unit-tests', 'command': ['cargo', 'test', '--quiet', '--workspace', '--lib', '--bins'],
+        {'id': 'unit-tests', 'command': ['cargo', 'test', '--quiet', '{affected:cargo}', '--lib', '--bins'],
          'when': ['phase'], 'paths': ['**/*.rs', '**/Cargo.toml', 'Cargo.lock']},
-        {'id': 'tests', 'command': ['cargo', 'test', '--quiet', '--workspace'],
-         'when': ['delivery'], 'paths': ['**/*.rs', '**/Cargo.toml', 'Cargo.lock']}]),
+        {'id': 'tests', 'command': ['cargo', 'test', '--quiet', '{affected:cargo}'],
+         'when': ['delivery', 'full'], 'paths': ['**/*.rs', '**/Cargo.toml', 'Cargo.lock']}]),
     ('pyproject.toml', [
         {'id': 'lint-on-edit', 'command': ['ruff', 'check', '{file}'], 'when': ['edit'], 'paths': ['**/*.py'],
          'required': False},
@@ -136,38 +140,42 @@ def finished_phases(root, relative, tree=None):
 
 
 MISSING_TOOL = 127
+NO_TOOL = re.compile(r'exit {}( \(\d+\.\d s\))?$'.format(MISSING_TOOL))  # with a plan, the line ends in the seconds
 
 
 def _run(root, checks, files_for, report, failed=None):
     """Run each check once, or once per matching file when its command names {file}."""
     cache = quality.load_cache(root)
+    before = dict(cache)
     project = quality.project_files(root) if checks else []
     passed = True
-    for check in checks:
-        per_file = any('{file}' in part for part in check['command'])
-        targets = files_for(check) if per_file else [None]
-        for target in targets:
-            command = [part.replace('{file}', target) for part in check['command']] if target else check['command']
-            one = dict(check, command=command, id=check['id'] if target is None else '{} {}'.format(check['id'], target))
-            scope = dict(one, paths=[target]) if target else one
-            digest = quality.input_digest(root, scope, project)
-            ok = _quiet(lambda: quality.run_check(dict(one, required=True), root, cache, digest, True, 4000), report)
-            passed = passed and ok
-            if not ok and failed is not None:
-                failed.append(check['id'])
-    quality.save_cache(root, cache)
+    stacks = quality.run_stacks(root) if any(check.get('stack') for check in checks) else None
+    try:
+        for check in checks:
+            per_file = any('{file}' in part for part in check['command'])
+            targets = files_for(check) if per_file else [None]
+            for target in targets:
+                command = [part.replace('{file}', target) for part in check['command']] if target else check['command']
+                one = dict(check, command=command, id=check['id'] if target is None else '{} {}'.format(check['id'], target))
+                scope = dict(one, paths=[target]) if target else one
+                digest = quality.input_digest(root, scope, project)
+                ok = _keep_findings(check_run.run_check(dict(one, required=True), root, cache, digest, True, 4000,
+                                                        stacks=stacks), report)
+                passed = passed and ok
+                if not ok and failed is not None:
+                    failed.append(check['id'])
+    finally:
+        if stacks is not None:
+            stacks.close()
+        quality.save_changes(root, cache, before)
     return passed
 
 
-def _quiet(call, report):
-    """Capture what a check prints and keep its last lines for the report."""
-    import contextlib
-    import io
-    buffer = io.StringIO()
-    with contextlib.redirect_stdout(buffer):
-        ok = call()
-    lines = buffer.getvalue().strip().splitlines()
-    if not ok and lines and lines[0].rstrip().endswith('exit {}'.format(MISSING_TOOL)):
+def _keep_findings(result, report):
+    """Add to the report the first and the last lines of a check that failed; whether it passed."""
+    ok = result.passed
+    lines = '\n'.join(result.lines).strip().splitlines()
+    if not ok and lines and NO_TOOL.search(lines[0].rstrip()):
         name = lines[0].split(']', 1)[-1].split('(', 1)[0].strip()
         report.append('{} not run: a tool it needs is not installed in this tree (exit {}); install the '
                       'project dependencies there'.format(name, MISSING_TOOL))
@@ -175,6 +183,21 @@ def _quiet(call, report):
         report.append(lines[0])
         report.extend(lines[1:][-LINES_SHOWN:])
     return ok
+
+
+def _run_planned(root, where, report, failed):
+    """The end of a phase in a project with a plan: the module `pace` runs it."""
+    refused = quality.refused_plan(root)
+    if refused:
+        report.append('[FAIL] check plan: {}'.format(refused))
+        return False
+    passed, results, names, said = optional.gate('pace', 'check_work').run(root, where)
+    for result in results:
+        _keep_findings(result, report)
+    report.extend(said)
+    if failed is not None:
+        failed.extend(names)
+    return passed
 
 
 def _fire(root, event, environment):
@@ -327,9 +350,12 @@ def phase(root, feature=None, report=None, workdir=None, failed=None, advise=Tru
     """
     root = Path(root).resolve()
     report = report if report is not None else []
-    checks = [check for check in quality.declared_checks(root) if 'phase' in quality.stages_of(check)]
     where = Path(workdir).resolve() if workdir else root
-    passed = _run(where, checks, lambda check: [], report, failed) if checks else True
+    if optional.settings_on(root, 'pace'):
+        passed = _run_planned(root, where, report, failed)
+    else:
+        checks = [check for check in quality.declared_checks(root) if 'phase' in quality.stages_of(check)]
+        passed = _run(where, checks, lambda check: [], report, failed) if checks else True
     ok, said = _fire(root, 'on_phase_complete', {'FEATURE_NAME': feature or ''})
     if not ok:
         passed = False
@@ -339,12 +365,25 @@ def phase(root, feature=None, report=None, workdir=None, failed=None, advise=Tru
     return passed
 
 
+def _has_library(root):
+    """Whether a Rust package of the project has a library."""
+    paths = [root / name for name in quality.project_files(root) if 'target' not in name.split('/')]
+    return any(path.parts[-2:] == ('src', 'lib.rs') or path.name == 'Cargo.toml' and '[lib]' in path.read_text(errors='replace')
+               for path in paths if path.is_file())
+
+
 def suggest(root):
     root = Path(root).resolve()
     found = []
     for marker, checks in SUGGESTIONS:
         if (root / marker).is_file() or any(root.glob('*/' + marker)):
             found.extend(dict(check, id='{}-{}'.format(marker.split('.')[0].lower(), check['id'])) for check in checks)
+    for check in found:  # cargo refuses `--lib` when no package has one; `--tests` also runs those of a library that comes later
+        if '--lib' in check['command'] and not _has_library(root):
+            check['command'] = check['command'][:-2] + ['--tests']
+    if not optional.installed('pace'):  # nothing there to say which packages: all of them
+        for check in found:
+            check['command'] = ['--workspace' if part in optional.SELECTORS else part for part in check['command']]
     return found
 
 

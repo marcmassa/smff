@@ -1,0 +1,12 @@
+[package]
+name = "flow"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+proofs = { path = "../proofs" }
+
+[lints]
+workspace = true

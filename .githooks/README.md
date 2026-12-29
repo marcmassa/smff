@@ -23,6 +23,9 @@ policy therefore checks all authored text and excludes non-authored artifacts:
 - Common generated protobuf files, minified JS/CSS, and JS/CSS source maps.
 - Files with recognizable generated headers in their first 8 KiB.
 - Binary assets containing a NUL byte.
+- `feature_list.json` at the root is counted in parts: each feature, and the rest of the file, up to 20,000 bytes each. Its keys and
+  ids are not repeated, and each feature has an `id`, a `name` and a `status`; if not, the whole file is counted.
+- `.harness/installed.json`, the list of installed files, while it is exactly as the installer writes it.
 - Paths with staged Git attributes `linguist-generated`, `generated`, or
   `token-limit-ignore` set to true (bare attribute, `true`, or `1`).
 
@@ -43,8 +46,8 @@ feature with shared fixtures. Keep every resulting authored file at or below
 `git diff --cached`, and retry. The error message repeats these steps.
 
 A local Git hook is a developer guardrail and can be bypassed with Git options;
-it is not an authorization boundary. Run `tests/test_token_limit.sh` to verify
-its behavior independently of the currently staged files.
+it is not an authorization boundary. Its tests, `tests/test_token_limit.sh`,
+are not in an installed project.
 
 ## CI revision mode
 

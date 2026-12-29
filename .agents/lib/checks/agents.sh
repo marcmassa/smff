@@ -2,7 +2,7 @@
 section "Sub-Agents"
 declared_subagents=""
 if [ -f ".agents/agentic.json" ]; then
-	declared_subagents=$(python3 -c "
+	declared_subagents=$(python3 -I -c "
 import json
 m = json.load(open('.agents/agentic.json'))
 names = []
@@ -28,7 +28,7 @@ fi
 
 # ── SOUL.md check — declared subagents must have SOUL.md ──────────────
 if [ -f ".agents/agentic.json" ]; then
-python3 - <<'PYEOF'
+python3 -I - <<'PYEOF'
 import json, sys, os
 root = os.getcwd()
 manifest = json.load(open(".agents/agentic.json"))
@@ -68,7 +68,7 @@ if [ -x "./.agents/bootstrap.sh" ] && [ -f ".agents/agentic.json" ]; then
 		for o in $orphans; do
 			echo "       - $o"
 		done
-		echo "       Run ./.agents/bootstrap.sh prune to clean up, or restore the entry in .agents/agentic.json."
+		echo "       Run ./.agents/bootstrap.sh prune to clean up, or restore the entry in .agents/agentic.json. A role that you changed stays: move it or delete it yourself."
 	fi
 
 	section "Init Validation"
@@ -79,17 +79,17 @@ if [ -x "./.agents/bootstrap.sh" ] && [ -f ".agents/agentic.json" ]; then
 	#   - leftover scaffolds (_template_subagents_examples[]) on a non-fresh install
 	# This is INFORMATIONAL on first run (init may not have been run yet).
 	# Once /init has been run, this MUST be green.
-	init_json=$(python3 ./.agents/adapters/_common/render.py --validate-init --root "$(pwd)" 2>/dev/null)
+	init_json=$(python3 ./.agents/adapters/_common/render.py --validate-init --root "$PWD" 2>/dev/null)
 	init_rc=$?
 	if [ $init_rc -eq 0 ] && [ -n "${init_json}" ]; then
 		pass "/init completion gate: manifest is shaped correctly"
 	else
-		init_state=$(echo "${init_json}" | python3 -c "import sys, json; print(json.load(sys.stdin).get('state','?'))" 2>/dev/null || echo "?")
+		init_state=$(echo "${init_json}" | python3 -I -c "import sys, json; print(json.load(sys.stdin).get('state','?'))" 2>/dev/null || echo "?")
 		if [ "${init_state}" = "FRESH" ] || [ "${init_state}" = "EMPTY" ]; then
 			info "/init has not been run yet (state: ${init_state}). The agent should run /init to shape the manifest."
 		else
 			fail "/init completion gate: state=${init_state} — the manifest is not correctly shaped. Run /init (or ./.agents/bootstrap.sh init --validate) for details."
-			echo "${init_json}" | python3 -c "
+			echo "${init_json}" | python3 -I -c "
 import sys, json
 try:
     d = json.load(sys.stdin)
@@ -102,4 +102,12 @@ except Exception:
 " 2>/dev/null
 		fi
 	fi
+
+	# A new project is complete when nothing is left to write in it. Until /init has run there is nothing to say.
+	case "$init_json" in *'"state": "INITIALIZED"'*)
+		if ! init_left=$(python3 ./.agents/lib/pending.py --new 2>&1); then
+			fail "This project is not complete: something is left to write in it (./.agents/bootstrap.sh init --pending)"
+			printf '%s\n' "$init_left" | sed 's/^/       /'
+		fi ;;
+	esac
 fi

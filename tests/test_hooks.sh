@@ -1,6 +1,7 @@
 #!/bin/bash
 # Test: sistema de hooks — runner, ejemplo hooks, y política on_failure=error (FEAT-004)
 set -euo pipefail
+. "$(dirname "$0")/isolated.sh"
 
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 cd "$ROOT_DIR"

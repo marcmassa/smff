@@ -1,13 +1,13 @@
 # Sourced by .agents/bootstrap.sh; shares its root and adapter context.
 list_steering() {
-    python3 -c "
-import json
-m = json.load(open('$ROOT_DIR/.agents/agentic.json'))
+    python3 -I -c "
+import json, sys
+m = json.load(open(sys.argv[1]))
 for s in m.get('steering', []):
     print(f'{s[\"name\"]}  file={s[\"file\"]}  applies_to={s.get(\"applies_to\",[\"*\"])}  {s.get(\"description\",\"\")}')
 if not m.get('steering'):
     print('(no steering files active)')
-"
+" "$ROOT_DIR/.agents/agentic.json"
 }
 
 add_steering_run() {
@@ -58,7 +58,7 @@ add_steering_run() {
     # A new steering file is written ready to edit: real frontmatter, no instructions to delete.
     if [ ! -f "$ROOT_DIR/$file" ]; then
         STEERING_NAME="$name" STEERING_DESCRIPTION="$description" STEERING_APPLIES="$applies_to" \
-            python3 - "$ROOT_DIR/specs/templates/steering.md" "$ROOT_DIR/$file" <<'PY'
+            python3 -I - "$ROOT_DIR/specs/templates/steering.md" "$ROOT_DIR/$file" <<'PY'
 import os, sys
 template, target = sys.argv[1:3]
 fallback = ('---\nname: {name}\ndescription: "{description}"\napplies_to:\n{applies_to}\n---\n\n'
@@ -82,29 +82,20 @@ PY
         echo "Steering file already exists: $file (reusing)"
     fi
 
-    # Add entry to agentic.json
-    python3 -c "
+    # Add entry to agentic.json, in place of one with the same name. The values are arguments, never code.
+    python3 -I - "$ROOT_DIR/.agents/agentic.json" "$name" "$file" "$description" "$applies_to" <<'EOF' || return 1
 import json, sys
-manifest_path = '$ROOT_DIR/.agents/agentic.json'
-with open(manifest_path) as f:
+path, name, file, description, applies_to = sys.argv[1:]
+with open(path) as f:
     m = json.load(f)
-name = '$name'
-# Remove if already exists (update)
 m['steering'] = [h for h in m.get('steering', []) if h.get('name') != name]
-# Parse applies_to list
-applies_raw = '$applies_to'
-applies_list = [a.strip() for a in applies_raw.split(',') if a.strip()]
-m['steering'].append({
-    'name': name,
-    'file': '$file',
-    'description': '$description',
-    'applies_to': applies_list,
-})
-with open(manifest_path, 'w') as f:
+m['steering'].append({'name': name, 'file': file, 'description': description,
+                      'applies_to': [a.strip() for a in applies_to.split(',') if a.strip()]})
+with open(path, 'w') as f:
     json.dump(m, f, indent=2, ensure_ascii=False)
     f.write('\n')
-print(f'Added steering entry: {name}')
-"
+print('Added steering entry: ' + name)
+EOF
 
     echo ""
     echo "Re-rendering adapters for all CLIs..."
@@ -127,23 +118,21 @@ remove_steering_run() {
         return 1
     fi
 
-    python3 -c "
+    python3 -I - "$ROOT_DIR/.agents/agentic.json" "$name" <<'EOF' || return 1
 import json, sys
-manifest_path = '$ROOT_DIR/.agents/agentic.json'
-with open(manifest_path) as f:
+path, name = sys.argv[1:]
+with open(path) as f:
     m = json.load(f)
-name = '$name'
-before = len(m.get('steering', []))
-m['steering'] = [h for h in m.get('steering', []) if h.get('name') != name]
-after = len(m['steering'])
-with open(manifest_path, 'w') as f:
+before = m.get('steering', [])
+m['steering'] = [h for h in before if h.get('name') != name]
+with open(path, 'w') as f:
     json.dump(m, f, indent=2, ensure_ascii=False)
     f.write('\n')
-if before == after:
-    print(f'Steering entry \"{name}\" not found in agentic.json (no change)')
+if len(before) == len(m['steering']):
+    print('Steering entry "{}" not found in agentic.json (no change)'.format(name))
 else:
-    print(f'Removed steering entry: {name} (file on disk NOT deleted)')
-"
+    print('Removed steering entry: {} (file on disk NOT deleted)'.format(name))
+EOF
 
     echo ""
     echo "Re-rendering adapters for all CLIs..."
@@ -152,14 +141,14 @@ else:
 }
 
 list_hooks() {
-    python3 -c "
-import json
-m = json.load(open('$ROOT_DIR/.agents/agentic.json'))
+    python3 -I -c "
+import json, sys
+m = json.load(open(sys.argv[1]))
 for h in m.get('hooks', []):
     print(f'{h[\"event\"]:<28} script={h[\"script\"]}  on_failure={h.get(\"on_failure\",\"warn\")}  {h.get(\"description\",\"\")}')
 if not m.get('hooks'):
     print('(no hooks registered)')
-"
+" "$ROOT_DIR/.agents/agentic.json"
 }
 
 add_hook_run() {
@@ -203,6 +192,12 @@ add_hook_run() {
         return 1
     fi
 
+    # Both are written in a script: the event is a plain name, and the description stays in one line, in its comment.
+    if [[ ! "$event" =~ ^[A-Za-z_][A-Za-z0-9_]*$ ]]; then
+        echo "ERROR: an event is a name of letters, digits and '_'" >&2
+        return 1
+    fi
+    description="${description//[$'\n\r']/ }"
     if [ -z "$description" ]; then
         description="Hook for event: $event"
     fi
@@ -223,25 +218,19 @@ EOF
         echo "Script already exists: $script (reusing)"
     fi
 
-    # Add entry to agentic.json
-    python3 -c "
-import json
-manifest_path = '$ROOT_DIR/.agents/agentic.json'
-with open(manifest_path) as f:
+    # Add entry to agentic.json, in place of one for the same event and script. The values are arguments, never code.
+    python3 -I - "$ROOT_DIR/.agents/agentic.json" "$event" "$script" "$description" "$on_failure" <<'EOF' || return 1
+import json, sys
+path, event, script, description, on_failure = sys.argv[1:]
+with open(path) as f:
     m = json.load(f)
-# Remove existing entry for same event+script (update)
-m['hooks'] = [h for h in m.get('hooks', []) if not (h.get('event') == '$event' and h.get('script') == '$script')]
-m['hooks'].append({
-    'event': '$event',
-    'script': '$script',
-    'description': '$description',
-    'on_failure': '$on_failure',
-})
-with open(manifest_path, 'w') as f:
+m['hooks'] = [h for h in m.get('hooks', []) if (h.get('event'), h.get('script')) != (event, script)]
+m['hooks'].append({'event': event, 'script': script, 'description': description, 'on_failure': on_failure})
+with open(path, 'w') as f:
     json.dump(m, f, indent=2, ensure_ascii=False)
     f.write('\n')
-print(f'Added hook: {event} -> {script}')
-"
+print('Added hook: {} -> {}'.format(event, script))
+EOF
 
     echo ""
     echo "Re-rendering adapters for all CLIs..."
@@ -284,22 +273,21 @@ remove_hook_run() {
         return 1
     fi
 
-    python3 -c "
-import json
-manifest_path = '$ROOT_DIR/.agents/agentic.json'
-with open(manifest_path) as f:
+    python3 -I - "$ROOT_DIR/.agents/agentic.json" "$event" "$script" <<'EOF' || return 1
+import json, sys
+path, event, script = sys.argv[1:]
+with open(path) as f:
     m = json.load(f)
-before = len(m.get('hooks', []))
-m['hooks'] = [h for h in m.get('hooks', []) if not (h.get('event') == '$event' and h.get('script') == '$script')]
-after = len(m['hooks'])
-with open(manifest_path, 'w') as f:
+before = m.get('hooks', [])
+m['hooks'] = [h for h in before if (h.get('event'), h.get('script')) != (event, script)]
+with open(path, 'w') as f:
     json.dump(m, f, indent=2, ensure_ascii=False)
     f.write('\n')
-if before == after:
-    print(f'Hook ({event}=\"$event\", script=\"$script\") not found in agentic.json (no change)')
+if len(before) == len(m['hooks']):
+    print('Hook {} -> {} not found in agentic.json (no change)'.format(event, script))
 else:
-    print(f'Removed hook: {event}=$event script=$script (file on disk NOT deleted)')
-"
+    print('Removed hook: {} -> {} (file on disk NOT deleted)'.format(event, script))
+EOF
 
     echo ""
     echo "Re-rendering adapters for all CLIs..."

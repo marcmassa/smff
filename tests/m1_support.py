@@ -5,6 +5,9 @@ from pathlib import Path
 import subprocess
 import tempfile
 import unittest
+from unittest import mock
+
+from install_support import complete
 
 ROOT = Path(__file__).resolve().parents[1]
 
@@ -14,10 +17,14 @@ class RepositoryTest(unittest.TestCase):
         self.temp = tempfile.TemporaryDirectory(prefix='harness-m1-')
         self.addCleanup(self.temp.cleanup)
         self.root = Path(self.temp.name)
+        settings = mock.patch.dict(os.environ, {'GIT_CONFIG_GLOBAL': '/dev/null'})  # not those of the person
+        settings.start()
+        self.addCleanup(settings.stop)
         self.env = os.environ.copy()
         for key in list(self.env):
             if key.startswith('GIT_') or key == 'ROOT_DIR':
                 self.env.pop(key)
+        self.env['GIT_CONFIG_GLOBAL'] = '/dev/null'
 
     def command(self, *args, cwd=None, ok=True, env=None):
         result = subprocess.run([str(arg) for arg in args], cwd=str(cwd or self.root),
@@ -35,6 +42,7 @@ class RepositoryTest(unittest.TestCase):
         (root / '.agents/agentic.json').write_text(json.dumps(manifest, indent=2) + '\n')
 
     def initialize(self, root):
+        complete(root)
         manifest = json.loads((root / '.agents/agentic.json').read_text())
         manifest['subagents'] = [{
             'name': 'fixture-engineer', 'mode': 'subagent', 'default': True,

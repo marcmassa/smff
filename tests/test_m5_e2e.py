@@ -9,6 +9,8 @@ import sys
 import tempfile
 import unittest
 
+from install_support import complete
+
 ROOT = Path(__file__).resolve().parents[1]
 sys.path.insert(0, str(ROOT / '.agents/lib'))
 
@@ -97,6 +99,7 @@ class CleanInstallTests(ExportedProject):
     def test_install_render_check_remove_and_restore(self):
         self.source('export', self.project)
         self.assertEqual(self.local('version').stdout.count('0 modified, 0 missing'), 1)
+        complete(self.project)
         self.shape()
         self.local('init', '--validate')
         self.assert_five_entry_points()
@@ -124,6 +127,7 @@ class CleanInstallTests(ExportedProject):
         for gone in ('.agents/lib/workflow.py', '.agents/bootstrap.sh', 'check.sh',
                      '.agents/adapters/_common/render.py'):
             self.assertFalse((self.project / gone).exists(), gone)
+        self.assertFalse((self.project / '.harness/generated.json').exists())  # a later install believes no old record
         self.assertFalse((self.project / '.agents/lib').exists())  # emptied directories are pruned
         self.assertEqual(self.source('update-remove', self.project, '--plan', 'f' * 64, ok=False)
                          .returncode, 1)
@@ -186,7 +190,7 @@ class LegacyUpgradeTests(ExportedProject):
         # The upgraded project works with the new tooling, on all five entry points.
         self.shape()
         self.assert_five_entry_points()
-        self.assertIn('Harness SDD brief', self.local('brief').stdout)
+        self.assertIn('SMFF brief', self.local('brief').stdout)
         self.local('clean', '--all')
         # Its own old gateway is a conflict; once the maintainer accepts the new one, it passes.
         self.source('update-accept', self.project, 'check.sh')

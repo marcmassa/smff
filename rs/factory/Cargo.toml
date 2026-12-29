@@ -1,0 +1,14 @@
+[package]
+name = "factory"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+checks = { path = "../checks" }
+proofs = { path = "../proofs" }
+flow = { path = "../flow" }
+
+[lints]
+workspace = true

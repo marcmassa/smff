@@ -1,31 +1,22 @@
 """State-changing workflow operations; each one validates the state it writes.
 
-Transitions and record creation live here. Record-only updates are in
-workflow_updates and repository validation in workflow_check; both are
-re-exported so existing callers keep one entry point.
+Transitions, command hooks, approval and hook recovery live here. What needs a work
+record is in workflow_updates (module `team`). Repository validation is in
+workflow_check, re-exported so existing callers keep one entry point.
 """
 import copy
 from pathlib import Path
 import subprocess
 
 from approval import digest_from_spec_dir
-from classification import (require_lightweight_history, require_new_record,
-                            validate_classification)
-import git_state
-import ownership
-from spec_paths import gate_spec_dir
-from team_policy import HIGH_RISK, load_active_policy, repository_path
-from workflow import (find_feature, spec_directory, spec_state, validate_record,
-                      validate_transition)
+import optional
+import proofs
+from workflow import (active_policy, find_feature, spec_directory, spec_state, validate_transition)
 from workflow_check import check_repository  # noqa: F401
-from workflow_io import (FEATURE_LIST, UNMANAGED, load_state, load_state_text,  # noqa: F401
-                         managed, read_record, read_record_text, record_relative)
-from workflow_store import (StateConflict, commit_transition, load_json, refuse_incomplete,
-                            render_json, workflow_lock, write_state_json)
-from workflow_updates import (add_evidence, record_approval, record_review,  # noqa: F401
-                              record_scope_change, recover_hook, remove_evidence,
-                              rollback_mutation, run_checks)
-import safe_fs
+from workflow_state import (_approve_unmanaged, _recover_unmanaged, check_record, load_state,  # noqa: F401
+                            load_state_text, read_record, read_record_text, record_relative)
+from workflow_store import (FEATURE_LIST, StateConflict, load_json, refuse_incomplete, render_json,
+                            repository_path, workflow_lock, write_state_json)
 
 HOOKS = {'spec_ready': 'on_spec_created', 'in_progress': 'on_spec_approved',
          'done': 'on_feature_done'}
@@ -54,29 +45,6 @@ def _run_hooks(root_path, event, feature):
 def _started(event, target):
     return {'event': event, 'target': target, 'state': 'started',
             'recovery': 'human-confirmation-required'}
-
-
-def _next_record(record, target, context, validation):
-    updated = copy.deepcopy(record)
-    current = record['status']
-    updated['status'] = target
-    if target == 'blocked':
-        updated['blocked_from'] = current
-        updated['blocked_reason'] = context['reason']
-    elif current == 'blocked':
-        updated.pop('blocked_from', None)
-        updated.pop('blocked_reason', None)
-    if current == 'done' and target == 'in_progress':
-        updated.setdefault('completion_history', []).append({
-            'reason': context['reason'], 'revision': record['revision'],
-            'evidence': record.get('evidence'), 'checks': record.get('checks'),
-            'closing_review': record.get('closing_review')})
-        updated['evidence'] = []
-        updated.pop('checks', None)
-        updated.pop('closing_review', None)
-    if validation.get('revision'):
-        updated['revision'] = validation['revision']
-    return updated
 
 
 def _settle_hooks(root_path, feature, event, hooks):
@@ -116,7 +84,7 @@ def _settle_hooks(root_path, feature, event, hooks):
                 record.setdefault('hook_warnings', []).append(failure)
             outcome = {'hook_failed': False, 'hook_warning': event}
         if record is not None:
-            validate_record(record)
+            check_record(root_path, record)
             write_state_json(root_path, record_relative(current), record_text, record)
         else:
             write_state_json(root_path, FEATURE_LIST, list_text, data)
@@ -126,13 +94,14 @@ def _settle_hooks(root_path, feature, event, hooks):
 def mutate_transition(root, feature_id, target, context=None):
     """Validate the on-disk state under the lock, commit it with CAS, then run hooks."""
     root_path = Path(root).resolve()
+    optional.require_configured(root_path)
     with workflow_lock(root_path):
         _root, list_text, data = load_state_text(root_path)
         refuse_incomplete(root_path)
         feature = find_feature(data, feature_id)
-        if target == feature.get('status'):
+        policy, same = active_policy(root_path), target == feature.get('status')
+        if same and not (policy is None and target == 'in_progress' and not proofs.noted(root_path, feature)):
             raise ValueError('transition must change status')
-        policy = load_active_policy(root_path)
         record_text, record = read_record_text(root_path, feature)
         if policy is None and record is not None:
             raise ValueError('work records exist but team_policy is not active')
@@ -143,7 +112,7 @@ def mutate_transition(root, feature_id, target, context=None):
         updated_feature = find_feature(updated, feature_id)
         updated_feature['status'] = target
         event = HOOKS.get(target)
-        hooks = registered_hooks(root_path, event)
+        hooks = [] if same else registered_hooks(root_path, event)
         if record is None:
             # Without a record the origin lives on the feature, so blocking cannot skip a gate.
             updated_feature.pop('blocked_from', None)
@@ -157,12 +126,16 @@ def mutate_transition(root, feature_id, target, context=None):
                     assurance='recorded-at-transition-not-a-human-decision')
             if hooks:
                 updated_feature['pending_hook'] = _started(event, target)
+            if target == 'in_progress':
+                updated_feature['proofs'] = proofs.start(root_path, feature)
+            elif target == 'done':
+                proofs.close(root_path, feature, validation['closed'])
             write_state_json(root_path, FEATURE_LIST, list_text, updated)
         else:
-            new_record = _next_record(record, target, merged, validation)
+            new_record = optional.gate('team', 'workflow_managed').next_record(record, target, merged, validation)
             if hooks:
                 new_record['pending_hook'] = _started(event, target)
-            commit_transition(root_path, feature_id, target, [
+            optional.gate('team', 'workflow_io').commit_transition(root_path, feature_id, target, [
                 (record_relative(feature), record_text, render_json(new_record)),
                 (FEATURE_LIST, list_text, render_json(updated))])
     outcome = {'status': target, 'hook_failed': False, 'legacy': validation['legacy']}
@@ -170,6 +143,8 @@ def mutate_transition(root, feature_id, target, context=None):
         outcome['assurance'] = validation['approval']['assurance']
     elif validation['legacy']:
         outcome['assurance'] = validation['assurance']
+    if 'closed' in validation:
+        outcome['closed'] = validation['closed']
     if hooks:
         outcome.update(_settle_hooks(root_path, updated_feature, event, hooks))
     return outcome
@@ -186,7 +161,7 @@ def run_lifecycle_hook(root, feature_id, event):
         refuse_incomplete(root_path)
         feature = find_feature(data, feature_id)
         record_text, record = read_record_text(root_path, feature)
-        if load_active_policy(root_path) is not None and record is None:
+        if active_policy(root_path) is not None and record is None:
             raise ValueError('active team policy requires a work record for ' + feature_id)
         holder = record if record is not None else feature
         if holder.get('pending_hook'):
@@ -203,60 +178,40 @@ def run_lifecycle_hook(root, feature_id, event):
     return outcome
 
 
-def create_record(root, feature_id, owner, branch, worktree, dependencies=(), lightweight=None):
-    """Register work before it starts; a deleted record is restored, never re-registered."""
+def record_approval(root, feature_id, reviewer, role, evidence_ref, pull_request=None, read=None):
+    """Store a declared human decision bound to current spec bytes, those of the digest `read` if it is given. Not authentication.
+
+    In repository mode the decision names the pull request whose provider review
+    the trusted verifier will check; until then it is pending-trusted-verification.
+    """
     with workflow_lock(root):
-        root_path, _text, data, policy = managed(root)
+        root_path, text, data = load_state_text(root)
+        if active_policy(root_path) is None:
+            return _approve_unmanaged(root_path, text, data, feature_id, reviewer, evidence_ref,
+                                      pull_request, read)
+    return optional.gate('team', 'workflow_updates').record_approval(root, feature_id, reviewer, role, evidence_ref,
+                                                                     pull_request, read)
+
+
+def review_unmanaged(root, feature_id, **said):
+    """Record the review of a feature, or who waived it, in a project without a team policy."""
+    with workflow_lock(root):
+        root_path, _text, data = load_state_text(root)
+        refuse_incomplete(root_path)
         feature = find_feature(data, feature_id)
-        relative = record_relative(feature)
-        full = feature.get('sdd') is not False
-        status = feature.get('status')
-        if full and lightweight:
-            raise ValueError('sdd features use the full route; lightweight fields do not apply')
-        if full and status not in ('pending', 'spec_ready'):
-            raise ValueError('a full SDD record is created before implementation (pending or '
-                             'spec_ready); {} is {}'.format(feature_id, status))
-        if safe_fs.exists(root_path, relative):
-            raise ValueError('work record already exists; existing owner was not replaced')
-        require_new_record(root_path, relative, feature)
-        ownership.check_dependencies({item.get('id') for item in data['features']}, feature['id'],
-                                     list(dependencies))
-        revision = git_state.head(root_path)
-        record = {'format_version': 1, 'feature_id': feature['id'], 'status': status,
-                  'owner': owner, 'claim': ownership.new_claim(owner, revision),
-                  'branch': branch, 'worktree': worktree,
-                  'dependencies': list(dependencies), 'revision': revision,
-                  'risk': 'full' if full else 'lightweight',
-                  'spec_dir': gate_spec_dir(root_path, feature) if full else None,
-                  'approval': None, 'handoff': None, 'evidence': []}
-        if not full:
-            record['lightweight'] = _lightweight_intake(root_path, policy, feature, status,
-                                                        lightweight)
-        validate_record(record)
-        try:
-            safe_fs.create_exclusive(root_path, relative, render_json(record))
-        except FileExistsError:
-            raise ValueError('work record already exists; existing owner was not replaced')
-    return {'created': relative, 'risk': record['risk']}
+        if feature.get('status') != 'in_progress':
+            raise ValueError('{} is {}: only a feature in progress is reviewed'.format(feature_id, feature.get('status')))
+        return proofs.review(root_path, feature, **said)
 
 
-def _lightweight_intake(root_path, policy, feature, status, lightweight):
-    if not lightweight:
-        raise ValueError('non-sdd work requires scope, rationale, author role, and a human '
-                         'classification decision')
-    if status != 'pending':
-        raise ValueError('lightweight classification is recorded before work starts; {} is {}'
-                         .format(feature['id'], status))
-    classification = {'decision': 'lightweight', 'authorized_by': lightweight.get('classified_by'),
-                      'evidence_ref': lightweight.get('classification_ref'),
-                      'risk_flags_declared_false': sorted(HIGH_RISK)}
-    intake = {'scope': lightweight.get('scope'), 'risk_rationale': lightweight.get('risk_rationale'),
-              'author_role': lightweight.get('author_role'),
-              'risk_flags': {flag: False for flag in sorted(HIGH_RISK)},
-              'classification': classification}
-    validate_classification(policy, intake)
-    require_lightweight_history(root_path, feature)
-    return intake
+def recover_hook(root, feature_id, event, authorized_by, evidence_ref):
+    """Record a human decision to continue; side effects are deliberately not rerun."""
+    with workflow_lock(root):
+        root_path, text, data = load_state_text(root)
+        if active_policy(root_path) is None:
+            return _recover_unmanaged(root_path, text, data, feature_id, event, authorized_by,
+                                      evidence_ref)
+    return optional.gate('team', 'workflow_updates').recover_hook(root, feature_id, event, authorized_by, evidence_ref)
 
 
 def spec_digest_for(root, relative):

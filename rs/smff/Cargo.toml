@@ -1,0 +1,29 @@
+[package]
+name = "smff"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+log = { path = "../log" }
+insight = { path = "../insight" }
+checks = { path = "../checks" }
+pace = { path = "../pace" }
+proofs = { path = "../proofs" }
+flow = { path = "../flow" }
+briefs = { path = "../briefs" }
+factory = { path = "../factory" }
+team = { path = "../team" }
+render = { path = "../render" }
+gates = { path = "../gates" }
+shell = { path = "../shell" }
+update = { path = "../update" }
+release = { path = "../release" }
+changes = { path = "../changes" }
+look = { path = "../look" }
+orders = { path = "../orders" }
+create = { path = "../create" }
+panel = { path = "../panel" }
+
+[lints]
+workspace = true

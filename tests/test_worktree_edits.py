@@ -11,6 +11,7 @@ import test_staged_checks  # a module, so that its tests do not run twice
 sys.path.insert(0, str(ROOT / '.agents/lib'))
 
 import continuous  # noqa: E402
+from check_run import Result  # noqa: E402
 
 
 class WorktreeEditTest(RepositoryTest):
@@ -107,25 +108,19 @@ class WorktreeEditTest(RepositoryTest):
 
 class MissingToolTest(unittest.TestCase):
     def test_a_check_whose_tool_is_not_installed_reports_one_line(self):
-        def call():
-            print('[FAIL] web-format (required): exit 127')
-            print('$ biome check --write .')
-            print('/bin/bash: biome: command not found')
-            print('error: script "format" exited with code 127')
-            return False
+        result = Result(False, ['[FAIL] web-format (required): exit 127', '$ biome check --write .',
+                                '/bin/bash: biome: command not found',
+                                'error: script "format" exited with code 127'], 0.1, False)
         report = []
-        self.assertFalse(continuous._quiet(call, report))
+        self.assertFalse(continuous._keep_findings(result, report))
         self.assertEqual(len(report), 1)
         self.assertIn('web-format not run', report[0])
         self.assertIn('not installed', report[0])
 
     def test_an_ordinary_failure_keeps_its_output(self):
-        def call():
-            print('[FAIL] web-lint (required): exit 1')
-            print('src/a.ts:1 unused variable')
-            return False
+        result = Result(False, ['[FAIL] web-lint (required): exit 1', 'src/a.ts:1 unused variable'], 0.1, False)
         report = []
-        continuous._quiet(call, report)
+        continuous._keep_findings(result, report)
         self.assertEqual(report[0], '[FAIL] web-lint (required): exit 1')
         self.assertIn('src/a.ts:1 unused variable', report)
 

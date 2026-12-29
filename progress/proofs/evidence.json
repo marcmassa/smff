@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "feature_id": "FEAT-020",
+  "since": null,
+  "review": {
+    "decision": "approved",
+    "reviewer": "independent review agent (security lens), four passes",
+    "evidence_ref": "session of 2026-12-26: approved commit 6e6b4a5; summary in progress/impl_evidence.md",
+    "reason": "",
+    "branch": "feat/evidence",
+    "revision": "6e6b4a570399758550a60f01e640dd6892db8843",
+    "code": "cb422060ff435c4ae4bec2047b6fc3519c147ab69fe8feac1d6e724fc3fb7a50",
+    "only_records": false,
+    "at": "2026-12-26T15:56:15Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "fb445ceee56390fc095575033293c948c0b53ed2",
+      "into": "main",
+      "commits_after_it": 0
+    },
+    "checks": {
+      "commit": "fb445ceee56390fc095575033293c948c0b53ed2",
+      "at": "2026-12-26T15:54:53Z",
+      "full": true
+    },
+    "not_in_the_main_line": "the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree J (fix/panel-loose-ends); the worktree smff-panel-rust (feat/panel-rust); the worktree I (feat/panel-rust-2)",
+    "project_checks": 0,
+    "not_required": []
+  }
+}

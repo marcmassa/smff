@@ -52,6 +52,12 @@ class BriefContentTests(BriefTest):
         self.assertIn('cancelled 1', text)
         self.assertIn('Next: finish T2', text)
 
+    def test_a_spec_that_waits_is_named_with_its_folder_in_either_form(self):
+        self.features()
+        for folder in ('specs/feat-b', 'specs/F-B-feat-b'):
+            self.write(folder + '/tasks.md', TASKS)
+            self.assertIn('awaiting human approval: F-B feat-b ({}/)\n'.format(folder), session_brief.brief(self.root))
+
     def test_size_does_not_grow_with_closed_features(self):
         self.features()
         small = len(session_brief.brief(self.root))
@@ -188,7 +194,7 @@ class RepositoryContractTests(unittest.TestCase):
         result = subprocess.run([str(ROOT / '.agents/bootstrap.sh'), 'brief'], text=True,
                                 capture_output=True)
         self.assertEqual(result.returncode, 0, result.stderr)
-        self.assertTrue(result.stdout.startswith('Harness SDD brief\nfeatures: '))
+        self.assertTrue(result.stdout.startswith('SMFF brief\nfeatures: '))
 
     def gateway(self, folder, project):
         modules = folder / '.agents/lib/checks'

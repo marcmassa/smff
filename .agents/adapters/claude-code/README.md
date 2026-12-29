@@ -44,11 +44,20 @@ To verify all generated files are in sync with the manifest, run
 | Event | Runs | Purpose |
 |---|---|---|
 | `PostToolUse` (`Edit\|Write\|MultiEdit\|Bash`) | `on-edit --hook-input` | Advisory checks of what was just edited |
-| `Stop`, `SubagentStop` | `on-run-end --hook-input` | End of a run: refresh stale context digests (`docs/context-digest.md`), then the project's `on_run_end` hooks |
+| `Stop`, `SubagentStop` | `on-run-end --hook-input` | End of a run: if the project declares `context_digest`, refresh stale context digests (`docs/context-digest.md`), then the project's `on_run_end` hooks |
+| `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop` | `on-agent --hook-input` | Only with the module `insight`, after the entries above: one line in the local activity log, with the type of the sub-agent and a short hash of each identifier |
+| `UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt` | `on-agent --hook-input` | The same, for the turns: the line has the session alone, never what was asked or answered. It costs each prompt about 40 ms |
 
 Verified 2026-12-14 against code.claude.com/docs/en/hooks: `Stop` and `SubagentStop` take no
 matcher, and exit 0 lets Claude stop. Only exit 2 or a JSON `decision: "block"` would keep it
 working; `on-run-end` always exits 0 and writes nothing on standard output.
+
+Verified 2026-12-21 against the same page, with Claude Code 2.1.353: the four events give
+`session_id`, and those of a sub-agent also `agent_id` and `agent_type`; nothing in them says
+which feature it works on. `on-agent` drops the rest of the input, answers nothing and always
+exits 0, because what `SessionStart` prints is added to the context and a `SubagentStop` that
+exits 2 keeps the sub-agent working. `SessionEnd` hooks have 1.5 seconds by default; the
+`timeout` of this one raises it to 5.
 
 ## Field mapping (`.agents/agentic.json` → Claude Code)
 
