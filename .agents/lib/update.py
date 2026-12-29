@@ -254,7 +254,7 @@ def main(argv=None):
     parser.add_argument('--id', help='restore: the update to undo, with what was accepted after it')
     parser.add_argument('--through', help='restore: only if this is the last one that it undoes')
     parser.add_argument('--current', help='accept: only if the file of the project has this digest (SHA-256), or is `absent`')
-    args = parser.parse_args(argv)
+    args = parser.parse_intermixed_args(argv)  # up to Python 3.12 the other one takes no path after an option
     try:
         if args.render and args.operation not in ('plan', 'apply') or args.id is not None and args.operation != 'restore':
             raise ValueError('--render is for update-plan and update-apply, and --id for update-restore')

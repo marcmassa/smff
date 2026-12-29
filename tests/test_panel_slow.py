@@ -32,9 +32,9 @@ class SlowTests(ServedTest):
         def slowly(root):
             if 'slow' in str(root):
                 self.reads.append(root)
-                self.go.wait(20)
+                self.go.wait(60)
             return stamp(root)
-        for patch in (mock.patch.object(panel_read, 'stamp', slowly), mock.patch.object(panel_projects, 'PATIENCE', 0.4), mock.patch.object(panel_projects, 'AGAIN', 0.1)):
+        for patch in (mock.patch.object(panel_read, 'stamp', slowly), mock.patch.object(panel_projects, 'PATIENCE', 1.5), mock.patch.object(panel_projects, 'AGAIN', 0.1)):
             patch.start()
             self.addCleanup(patch.stop)
 
@@ -46,7 +46,7 @@ class SlowTests(ServedTest):
     def soon(self, path='/data'):
         began = time.monotonic()
         found = self.data(path)
-        self.assertLess(time.monotonic() - began, 2, path)
+        self.assertLess(time.monotonic() - began, 6, path)  # far less than the slow one takes
         return found
 
     def test_r4_r9_r15_a_project_that_is_slow_holds_no_other_and_says_of_when_it_is(self):
@@ -69,6 +69,9 @@ class SlowTests(ServedTest):
         self.features(feature(1, 'store', 'done'), folder=self.root / 'slow')
         self.features(feature(1, 'store', 'done'))
         slow, other = self.soon()
+        end = time.monotonic() + 10  # on a busy computer the other one can need more than one answer, and the slow one is held all the time
+        while other['overview']['stages']['main'] != 1 and time.monotonic() < end:
+            slow, other = self.soon()
         self.assertEqual((slow['overview']['stages']['building'], other['overview']['stages']['main']), (1, 1), 'the last that is known, and what is now')
         self.assertTrue(before - 5 < slow['late'] <= time.time())
         self.assertIn('timeline', self.soon('/line')[0])
@@ -80,7 +83,7 @@ class SlowTests(ServedTest):
     def test_r4_many_slow_projects_leave_room_for_the_others(self):
         many = panel_projects.READERS[0] + 2
         self.listed(*[self.slow('slow-{}'.format(number)) for number in range(many)], self.project)
-        end = time.monotonic() + 3
+        end = time.monotonic() + 20
         while 'overview' not in self.soon()[-1]:
             self.assertLess(time.monotonic(), end)
         self.assertEqual(['overview' in one for one in self.soon()], [False] * many + [True])
@@ -121,7 +124,7 @@ class SlowTests(ServedTest):
             time.sleep(0.05)
             now.pop()
             return look(raw)
-        with mock.patch.object(panel_read, 'look', counted):
+        with mock.patch.object(panel_read, 'look', counted), mock.patch.object(panel_projects, 'PATIENCE', 10), mock.patch.object(panel_projects, 'AGAIN', 10):
             for _ in range(panel_projects.ASKED):
                 self.data()
             self.assertGreater(max(most), 1, 'Git is asked again after a reading')

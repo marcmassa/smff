@@ -291,7 +291,10 @@ class LinkTests(OrdersTest):
         self.assertRaises(ValueError, order_record.read_json, self.root, 'pipe')
         turn = order_record.turn(self.root, self.shop)
         os.mkfifo(turn)
-        self.assertRaises(OSError, order_record.holder, turn)
+        if sys.platform == 'darwin':
+            self.assertRaises(OSError, order_record.holder, turn)
+        else:  # Linux gives the lock of a pipe as that of a file
+            self.assertEqual(order_record.holder(turn), ['', ''])
         turn.unlink()
         turn.symlink_to(away)
         self.assertRaises(OSError, order_record.holder, turn)

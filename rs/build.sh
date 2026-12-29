@@ -45,6 +45,8 @@ cleanup() {
 }
 trap cleanup EXIT
 work="$(cd "$work" && pwd -P)"
+# Neither remapped path may introduce another encoded Cargo flag.
+[[ "$work" != *[[:cntrl:]]* ]] || refuse "the build folder has a control character. Set TMPDIR to another folder"
 mkdir "$work/src" "$work/home" "$work/cargo" "$work/cargo/registry"
 
 # Copy only the files in the digest, from the folder where this is called. A checkout can already have a large rs/target.
@@ -138,6 +140,7 @@ rustup="${RUSTUP_HOME:-${HOME:-}/.rustup}"
 # Ask from / which Rust this is, and use it directly: rustup would read a toolchain file in a folder above. It is not to
 # download one that is missing.
 sysroot="$(cd / && env -i PATH="$tools:/usr/bin:/bin" HOME="$work/home" RUSTUP_HOME="$rustup" RUSTUP_AUTO_INSTALL=0 rustc --print sysroot 2>/dev/null)" || sysroot=
+[[ "$sysroot" != *[[:cntrl:]]* ]] || refuse "the Rust sysroot has a control character"
 tools="$sysroot/bin"
 [ -n "$sysroot" ] && [ -x "$tools/cargo" ] && [ -x "$tools/rustc" ] ||
     refuse "rustc does not say where a whole Rust is. With rustup: rustup default stable"

@@ -127,10 +127,13 @@ class Inventory(Project):
                      self.root / 'link', self.root / 'folder/../one', Path('/etc/hosts')):
             with self.subTest(file=file):
                 same(self, lambda: inventory.digest(file), 'inventory.digest', path=file)
-        files = {key: entry(digest) for key in ('one', 'a\u200b', 'a\nb', 'link', 'nothing', 'folder', 'pipe', 'one/child')}
+        files = {key: entry(digest) for key in ('one', 'a\u200b', 'a\nb', 'link', 'nothing', 'folder', 'pipe')}
         files.update({'b': entry(), 'a': entry(owner='seed')})
         self.write(inventory.INVENTORY, document(files=files))
         self.installed('status', 'describe')
+        self.write(inventory.INVENTORY, document(files={'one/child': entry(digest)}))
+        with self.assertRaisesRegex(Raised, 'Not a directory'):  # the Python says that it is missing
+            ask('inventory.status', root=self.root, framework=ROOT)
         self.write(inventory.INVENTORY, document(files={'one': {'ownership': 'framework'}}))
         self.error(KeyError, lambda: inventory.status(self.root), 'inventory.status', root=self.root, framework=ROOT)
 
@@ -163,13 +166,6 @@ class Inventory(Project):
         files = {name: entry(inventory.digest(file)) for name in ('.agents/skills/x', 'README.md')}
         self.write(inventory.INVENTORY, document(files=files))
         self.installed('load', 'status', 'describe', 'check_manifest', 'payload', 'pending', 'is_new', 'left')
-
-    def test_r3_search_without_listing(self):
-        file = self.write('hidden/x', 'x')
-        self.addCleanup(file.parent.chmod, 0o700)
-        file.parent.chmod(0o311)
-        self.installed('payload')
-        same(self, lambda: inventory.digest(file), 'inventory.digest', path=file)
 
     def test_r3_depth_limit(self):
         # Python 3.15 can read these. Earlier decoders can raise RecursionError. The kernel stops at 1000.

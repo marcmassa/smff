@@ -1,0 +1,88 @@
+"""R2/R4/R6/R7. Break one protection at a time in the private instrumented executable."""
+from pathlib import Path
+import runpy
+import unittest
+from unittest.mock import patch
+
+from test_rs_integrate import Proofs, build
+from twins import observe
+
+here = Path(__file__)
+git = runpy.run_path(str(here.with_suffix('.git.py')))
+race = runpy.run_path(str(here.with_suffix('.race.py')))
+review = runpy.run_path(str(here.with_suffix('.review.py')))
+race['setUpModule']()
+# Only the selected change is active in each child. A compiler failure, timeout
+# or unrelated assertion cannot stand in for the expected observation.
+changes = [
+    ('last ignored file', 'advance', '"--no-overwrite-ignore"',
+     'if BAD { "--overwrite-ignore" } else { "--no-overwrite-ignore" }', race['Races'], 'r4_r7_last_ignored', '0 != 2'),
+    ('receiving submodule', 'advance', 'LOCAL, "merge"', 'if BAD { "submodule.recurse=true" } else { LOCAL }, "merge"',
+     git['Child'], 'r3_r4_receiving_submodule', "'true' != 'false'"),
+    ('same checkout', 'advance', 'if holder(caller, into)?', 'if !BAD && holder(caller, into)?',
+     git['Obstructions'], 'r4_r7_checkout_during_check', '0 != 2'),
+    ('shallow', 'integrate', 'return Ok(git(tree, &["rev-parse", "--is-shallow-repository"])',
+     'return Ok(BAD || git(tree, &["rev-parse", "--is-shallow-repository"])',
+     review['Entries'], 'r4_r7_shallow', '1 != 2'),
+    ('verified alone', 'integrate', 'if reusable &&', 'if (BAD && verified) || reusable &&',
+     Proofs, 'r2_r6_only_verified', 'True != False'),
+    ('full alone', 'integrate', 'Ok(hit) => Ok(hit),', 'Ok(hit) => Ok((BAD || hit.0, hit.1)),',
+     Proofs, 'r2_r6_only_full', 'True != False'),
+    ('judge of run', 'integrate', 'kept.get(&digest).is_some_and(|run| run.full == Some(true))',
+     '(BAD || kept.get(&digest).is_some_and(|run| run.full == Some(true)))', Proofs, 'r6_other_run', 'True != False'),
+    ('judge of tree', 'verify', 'if judge == kind =>', 'if BAD || judge == kind =>',
+     Proofs, 'r6_other_verified', 'True != False'),
+    ('candidate', 'integrate', 'let candidate = candidate::of(caller.root(), id)?;',
+     'if BAD && verify::kept(&held.place, verify::RESULTS)?.is_some() { return Ok(0); } let candidate = candidate::of(caller.root(), id)?;',
+     Proofs, 'r6_condition_1', '0 != 2'),
+    ('first look', 'integrate', 'if let Some(holder) = top.as_deref()',
+     'if !BAD && let Some(holder) = top.as_deref()',
+     git['Obstructions'], 'r2_r3_staged_tracked_hidden', '2 != 1'),
+    ('retry', 'integrate', '0..ATTEMPTS {', '0..(if BAD { 1 } else { ATTEMPTS }) {',
+     race['Moving'], 'r2_r7_once', '1 != 0'),
+    ('old value', 'advance', '(root, &update[..])',
+     '(root, if BAD { &update[..4] } else { &update[..] })',
+     race['Races'], 'r7_compare_and_swap', "'[RETRY]' not found"),
+    ('full changed', 'integrate', 'before == read()?', '(BAD || before == read()?)',
+     race['Races'], 'r6_r7_changed_full', "'full verification of' not found"),
+    ('verification changed', 'integrate', 'proof(self.out)? == (true, why.clone())', '(BAD || proof(self.out)? == (true, why.clone()))',
+     race['Races'], 'r6_r7_changed_verified', "'full verification of' not found"),
+    ('attached', 'integrate', 'None, None)?.code != 1', 'None, None)?.code != 1 && !BAD',
+     git['Git'], 'r3_r4_detached', '0 != 2'),
+    ('wrong tip', 'integrate', 'as_deref() != Some(old)', 'as_deref() != Some(old) && !BAD',
+     git['Git'], 'r3_r4_tip', 'no longer detached at the tip'),
+    ('third parent', 'integrate', '!= format!("{new} {old} {topic}\\n")', '!= format!("{new} {old} {topic}\\n") && !BAD',
+     git['Git'], 'r3_r4_parents', '0 != 2'),
+    ('case', 'advance', 'for name in over.difference(&tracked) {', 'for name in over.difference(&tracked) { if BAD {break;}',
+     git['Obstructions'], 'r3_other_case', '2 != 1'),
+    ('retire', 'verify', 'revoked.map_err', 'if BAD { Ok(()) } else { revoked }.map_err',
+     race['Races'], 'r4_r6_cannot_retire', '0 != 2'),
+    ('new attributes', 'integrate', 'note.commit = new.into();',
+     'if BAD { note.rules = rules(tree, new)?.unwrap_or_default(); } note.commit = new.into();',
+     git['Git'], 'r3_merged_attributes', "b'a"),
+    ('two checkouts', 'advance', 'if let Some(first) = found {', 'if let Some(first) = found && !BAD {',
+     review['Receive'], 'r4_single_checkout', '0 != 2'),
+    ('old checkout note', 'verify', 'format!("original {hash}")',
+     'if BAD { hash } else { format!("original {hash}") }', review['Original'], 'r3_old_note_after_replacement_removed', '0 != 7'),
+    ('replace in checkout', 'verify', 'if !replacements(tree)?.is_empty()', 'if !BAD && !replacements(tree)?.is_empty()',
+     review['Original'], 'r3_reused_tree', '0 != 7'),
+    ('cached check', 'verify', 'fresh || !replacements(root)?.is_empty()', 'fresh || !BAD && !replacements(root)?.is_empty()',
+     review['Original'], 'r3_verify_blob', '0 != 7'),
+    ('replacement pass', 'integrate', 'verify::replacements(caller.root())?.is_empty()',
+     '(BAD || verify::replacements(caller.root())?.is_empty())', review['Original'], 'r3_r6_replaced_pass', '0 != 7'),
+    ('files first', 'advance', '(top, &merge[..])', '(top, if BAD { &update[..] } else { &merge[..] })',
+     race['ends']['Cuts'], 'r7_r8_cut_moved', "'a' != 'changed'"),
+]
+for index, (_, module, before, after, *_) in enumerate(changes):
+    path = build.RS / f'factory/src/{module}.rs'
+    text = path.read_text()
+    assert text.count(before) == 1, before
+    path.write_text(text.replace(before, after.replace('BAD', f'(std::env::var("FAULT").as_deref() == Ok("{index}"))')))
+build.build()
+normal = observe.environment
+for index, (fault, _, _, _, case, name, wanted) in enumerate(changes):
+    result = unittest.TestResult()
+    with patch.object(observe, 'environment', lambda world: dict(normal(world), FAULT=str(index))):
+        case('test_' + name).run(result)
+    assert not result.errors and len(result.failures) == 1 and wanted in result.failures[0][1], (fault, result.errors, result.failures)
+    print(f'{fault}: test_{name} caught it')

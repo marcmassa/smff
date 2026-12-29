@@ -1,36 +1,23 @@
 """Small deterministic adaptations of invent.py and hostile.py in panel-rs/parity on feat/panel-rust-3."""
+from contextlib import contextmanager
+from functools import cache
 import errno
 import json
 import os
+from pathlib import Path
 import shutil
+import subprocess
 import sys
+import tempfile
+import unittest
 
-from .observe import Failure, run
+from . import gates, machine
+from .observe import Failure
+from .seed import git, repository
 
-PROJECTS = {'normal', 'no-git', 'empty', 'odd-list', 'not-json', 'git-broken', 'git-names',
+PROJECTS = gates.PROJECTS | {'normal', 'no-git', 'empty', 'odd-list', 'not-json', 'git-broken', 'git-names',
             'fifo', 'link', 'log-link', 'runs', 'linked-root', 'linked-folder', 'submodule',
             'worktree', 'names', 'unreadable'}
-
-
-def git(world, *args, data=b''):
-    _, code, out, err = run(world, ['git', *args], data)
-    if code:
-        raise Failure(f'git {args[0]} preparing project: {err!r}')
-    return out
-
-
-def repository(world, project, files, child=None):
-    # As in invent.Import, a fixed history with a real tree and index. No local templates or hooks.
-    here = ('-C', str(project))
-    git(world, *here, 'init', '-q', '--template=', '-b', 'main')
-    story = bytearray(b'commit refs/heads/main\ncommitter A <a@example.invalid> 1766318400 +0000\ndata 5\nstart\n')
-    for name in files:
-        body = (project / name).read_bytes()
-        story.extend(f'M 100644 inline {name}\ndata {len(body)}\n'.encode() + body + b'\n')
-    if child:
-        story.extend(b'M 160000 ' + child + b' child\n')
-    git(world, *here, 'fast-import', '--quiet', data=bytes(story) + b'\ndone\n')
-    git(world, *here, 'read-tree', 'HEAD')
 
 
 def names(project):
@@ -45,6 +32,25 @@ def names(project):
         else:
             if name not in os.listdir(os.fsencode(project)):
                 print(f'twins: disk did not preserve name {name!r}', file=sys.stderr)
+
+
+@cache
+def lacks(kind):
+    """Says why this Git cannot make that project, if it cannot. Only links that are relative survive a copy."""
+    if kind not in ('worktree', 'branch-worktree'):
+        return None
+    # It ends with 129 after its options. Outside a repository it ends with 128, and says nothing of them.
+    said = subprocess.run(['git', 'worktree', 'add', '-h'], capture_output=True, text=True)
+    if said.returncode != 129 or 'relative-paths' in said.stdout + said.stderr:
+        return None
+    why = f'SKIPPED the project {kind}: this Git has no `worktree add --relative-paths`'
+    print(why, file=sys.stderr, flush=True)
+    return why
+
+
+def need(kind):
+    if why := lacks(kind):
+        raise unittest.SkipTest(why)
 
 
 def worktree(world, project):
@@ -105,12 +111,17 @@ def build(world, kind, command):
     if kind in {'no-git', 'link'}:
         return
     files.extend(['.agents/agentic.json', 'feature_list.json', 'a.txt'])
+    if kind in gates.PROJECTS and kind != 'dirty-submodule':
+        return gates.build(world, kind, files)
+    # Replay keeps the exact historical input of the already switched listener.
+    if kind in {'runs', 'dirty-submodule'} and command != 'on-agent':
+        files.append(gates.check_script(project))
     child = None
     if kind == 'runs':
         (project / '.gitattributes').write_bytes(b'*.txt filter=test\n')
         files.append('.gitattributes')
         (project / 'a.txt').write_bytes(b'A\n')
-    elif kind == 'submodule':
+    elif kind in {'submodule', 'dirty-submodule'}:
         folder = project / 'child'
         folder.mkdir()
         (folder / 'a.txt').write_bytes(b'leaf\n')
@@ -119,6 +130,8 @@ def build(world, kind, command):
         (project / '.gitmodules').write_bytes(b'[submodule "child"]\n\tpath = child\n\turl = ./child\n')
         files.append('.gitmodules')
     repository(world, project, files, child)
+    if kind == 'dirty-submodule':
+        (project / 'child/a.txt').write_bytes(b'dirty\n')
     store = project / '.git'
     if kind == 'linked-root':
         project.rename(world / 'real project')
@@ -162,4 +175,19 @@ def build(world, kind, command):
         with (store / 'config').open('ab') as settings:
             settings.write(b'[filter "test"]\n\tclean = .git/program\n\tsmudge = tr A-Z a-z\n'
                            b'[diff]\n\texternal = .git/program\n')
+        if command != 'on-agent':
+            # A detached verification checkout has a .git file. Use the original
+            # checkout in this same copy, including when its path contains spaces.
+            git(world, 'config', 'filter.test.clean', '"$HOME/../project/.git/program"')
         (project / 'a.txt').write_bytes(b'a\n')
+
+
+@contextmanager
+def temporary(kind, *, holder='python'):
+    """One named world, ready for either language. Use observe.environment(world) for a custom driver."""
+    need(kind)
+    with tempfile.TemporaryDirectory(prefix='twins ') as folder:
+        world = Path(folder).resolve() / 'case'
+        prepare(world, kind)
+        with machine.held(world, kind, holder):
+            yield world

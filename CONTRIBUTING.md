@@ -19,7 +19,8 @@ cargo fetch --locked --manifest-path=rs/Cargo.toml
 The hook rejects staged authored text above 20,000 bytes. In `feature_list.json` it counts each feature apart. Split the file by
 responsibility; do not exempt it. Details: [.githooks/README.md](.githooks/README.md).
 
-Run `bash tests/test_rust.sh` for the workspace alone. It checks a copy, using only cached crates.
+Run `bash tests/test_rust_code.sh` for the workspace alone. It checks a copy, using only cached crates, and builds again only
+what changed; `--fresh` builds all.
 Keep Rust safe. A command is in one language: its switch to Rust deletes its Python,
 and Python that `rs/ported.txt` calls `ported` changes only together with its crate. Put Rust tests in
 the crate's `tests/` directory. Each Rust file counts in full toward the file limit.

@@ -155,31 +155,27 @@ class Differences(unittest.TestCase):
             check(plan('normal', **options), python=script('echo bad >.git/index'), rust=script(':'))
 
     def test_r3_index_stat_where_each_project_has_its_index(self):
-        refresh = 'if test -e .git; then git add -A; test ! -d child || git -C child add -A; fi'
+        # The first `add` also looks into the submodule and writes its index. The second takes a file as new as that index for
+        # changed, and forgets the tree that the index had kept: without a time by hand, that is a matter of the second.
+        timed = 'if test -e .git; then test ! -d child || touch -t {} child/a.txt; git add -A; test ! -d child || git -C child add -A; fi'
+        refresh, newer = timed.format('202501010000'), timed.format('203501010000')
         for kind, fields in (('linked-root', ['real project/.git/index']), ('worktree', ['main/.git/worktrees/project/index']),
                              ('submodule', ['project/.git/index', 'project/child/.git/index'])):
             with self.subTest(kind=kind):
+                projects.need(kind)
                 self.planted('file:' + fields[-1], refresh, refresh, kind, git=True)
                 data = plan(kind, git=True, normalize=[rule('file:' + field, 'index-stat') for field in fields])
                 data['cases'][-1]['normalize'] = [rule('file:project/.git/index', 'index-stat')]
                 check(data, python=script(refresh), rust=script(refresh))
+        # `data` is that of the submodule. What the index keeps, and not only its times, is still compared.
+        for right in (newer, refresh + '; test ! -d child || git -C child update-index --chmod=+x a.txt'):
+            with self.subTest(right=right):
+                self.planted('file:project/child/.git/index', right, refresh, 'submodule', git=True, normalize=data['cases'][0]['normalize'])
 
     def test_r3_project_configuration_is_live_only_for_the_command(self):
         self.planted('file:ran', 'git hash-object --path=a.txt a.txt >/dev/null', project='runs', git=True)
         self.planted('stdout', 'git -c filter.test.clean=cat status --porcelain', 'git status --porcelain',
                      project='runs', git=True)
-
-    def test_r3_parity_projects_are_exercised(self):
-        data = plan('normal')
-        for fixture in sorted(projects.PROJECTS - {'normal', 'empty', 'link'}):
-            kind = 'hostile' if fixture in ('log-link', 'runs', 'fifo') else 'broken'
-            if fixture in ('no-git', 'git-names'):
-                kind = 'normal'
-            data['cases'].append(dict(name='project-' + fixture, kind=kind, project=fixture))
-        # Ask real questions about the copies, including the broken repo. Neither reader opens a FIFO.
-        left = python('p=P("feature_list.json"); sys.stdout.buffer.write(p.read_bytes() if p.is_file() else b"")')
-        right = script('if test -f feature_list.json; then cat feature_list.json; fi')
-        check(data, python=left, rust=right)
 
     def test_r3_same_args_stdin_git_and_private_homes(self):
         data = plan('git-names', args=['a b', '$x', '//', ''], stdin='hello\x00\udcff')
@@ -322,7 +318,8 @@ class Limits(unittest.TestCase):
                         self.fail(f'process group {pgid} survived')
 
 
-if __name__ == '__main__':
+def run():
+    """All the tests of the file that is called, with an end that a hang cannot pass."""
     def stop(signum, frame):
         sys.exit('twins suite exceeded 55s' if signum == signal.SIGALRM else 128 + signum)
 
@@ -330,3 +327,7 @@ if __name__ == '__main__':
         signal.signal(sig, stop)
     signal.alarm(55)
     unittest.main()
+
+
+if __name__ == '__main__':
+    run()

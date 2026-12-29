@@ -8,12 +8,10 @@ use base::json::Value;
 
 use crate::{git_state, optional};
 
-/// The names and the values that an event is told with.
 pub type Fields = [(String, Value)];
 
 /// A file of the `listeners` of the catalogue. The binary gives those that it has; only those of an installed module are told.
 pub trait Listener {
-    /// The module and the path that the catalogue gives it.
     fn place(&self) -> (&'static str, &'static str);
 
     /// `properties` are for telemetry, and None sends nothing; `log` has only what the table knows, and is None for an event
@@ -21,7 +19,6 @@ pub trait Listener {
     fn receive(&self, root: &Path, event: &str, properties: Option<&Fields>, log: Option<&Fields>) -> Found<()>;
 }
 
-/// The values that a field can have.
 #[derive(Clone, Copy, Debug, PartialEq)]
 pub enum Kind {
     Count,
@@ -105,7 +102,6 @@ pub const KNOWN: &[(&str, Kinds)] = &[
 ];
 
 impl Kind {
-    /// `KINDS`: whether a value is one of these.
     pub fn holds(self, value: &Value) -> bool {
         match self {
             Self::Count => matches!(value, Value::Int(0..1_000_000_000_000_000)),

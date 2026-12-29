@@ -26,10 +26,15 @@ const QUIET: [(&str, &str); 7] = [
     ("GIT_NO_REPLACE_OBJECTS", "1"),
     ("GIT_ADVICE", "0"), // a hint would be heard as a warning
 ];
-/// The first two run a program. The third would write a part of the new index in the project, and the last gives a warning for
-/// each end of line that Git changes.
-const OFF: [(&str, &str); 4] =
-    [("core.fsmonitor", "false"), ("core.hooksPath", "/dev/null"), ("core.splitIndex", "false"), ("core.safecrlf", "false")];
+/// The first two run a program. The third would write a part of the new index in the project, the next warns of each end of line
+/// that Git changes, and in Git 2.39 the last wins over `QUIET`.
+const OFF: [(&str, &str); 5] = [
+    ("core.fsmonitor", "false"),
+    ("core.hooksPath", "/dev/null"),
+    ("core.splitIndex", "false"),
+    ("core.safecrlf", "false"),
+    ("core.useReplaceRefs", "false"),
+];
 pub type Settings = Vec<(String, String)>;
 
 /// Git says it for each pattern that it leaves out, in two lines, and goes on as if it was not there.

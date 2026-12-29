@@ -38,3 +38,43 @@ fn a_place_without_a_repository_has_neither_history_nor_a_head() {
     assert_eq!(head(root).unwrap_err().said(), "workflow revision checks require a Git repository");
     assert_eq!(historical_versions(root, "file").unwrap_err(), head(root).unwrap_err());
 }
+
+#[test]
+fn r4_ancestry_uses_the_original_parents() {
+    let dir = std::env::temp_dir().join(format!("ancestry-{}", std::process::id()));
+    std::fs::create_dir(&dir).unwrap();
+    let run = |args: &[&str], input| {
+        let reply = git(&dir, args, input).unwrap();
+        assert!(reply.well(), "{args:?} {reply:?}");
+        reply.text().trim().to_owned()
+    };
+    run(&["init", "--template=", "-q", "-b", "main"], None);
+    let history = b"commit refs/heads/main\ncommitter A <a@b> 1700000000 +0000\ndata 1\na\n\n\
+                    commit refs/heads/main\ncommitter A <a@b> 1700000001 +0000\ndata 1\nb\n\ndone\n";
+    run(&["fast-import", "--quiet"], Some(history));
+    let first = run(&["rev-parse", "HEAD^"], None);
+    run(&["replace", "HEAD", &first], None);
+    run(&["config", "core.useReplaceRefs", "true"], None);
+    let answer = is_ancestor(&dir, &first, "HEAD");
+    std::fs::remove_dir_all(dir).unwrap();
+    assert!(answer.unwrap());
+}
+
+#[test]
+fn r5_the_places_of_a_worktree_with_a_line_break_in_its_name() {
+    let dir = resolve(&std::env::temp_dir()).join(format!("places-{}", std::process::id()));
+    for (main, side) in [("main", "side"), ("ma\nin", "side\n"), ("main\n/.git", "\nside")] {
+        let (main, side) = (dir.join(main), dir.join(side));
+        std::fs::create_dir_all(&main).unwrap();
+        let run = |args: &[&str]| assert!(git(&main, args, None).unwrap().well(), "{args:?}");
+        run(&["init", "--template=", "-q", "-b", "main"]);
+        run(&["-c", "user.name=a", "-c", "user.email=a@b", "commit", "-q", "--allow-empty", "-m", "a"]);
+        run(&["worktree", "add", "-q", "--detach", side.to_str().unwrap()]);
+        let (own, other) = (places(&main).unwrap(), places(&side).unwrap());
+        assert_eq!(own, [main.clone(), main.join(".git"), main.join(".git")]);
+        assert_eq!((&other[0], &other[1], other[2].parent()), (&side, &own[1], Some(own[1].join("worktrees").as_path())));
+        assert_eq!((kept(&side, &own[1], &other[2]).unwrap(), kept(&main, &own[1], &other[2]).unwrap()), (true, false));
+        std::fs::remove_dir_all(&dir).unwrap();
+    }
+    assert!(places(Path::new("/")).is_err());
+}

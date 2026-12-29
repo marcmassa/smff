@@ -28,3 +28,43 @@ fn a_command_that_lasts_too_long_is_ended_with_all_that_it_started() {
     assert_eq!(found, Err(Trouble::Late("a sleep took more than 1 seconds".into())));
     assert!(began.elapsed() < Duration::from_secs(5));
 }
+
+#[test]
+fn r5_ended_sees_the_end_and_leaves_it_to_who_collects() {
+    let mut child = Command::new("sh").args(["-c", "read x; exit 7"]).stdin(Stdio::piped()).spawn().unwrap();
+    assert!(!ended(&child).unwrap());
+    drop(child.stdin.take());
+    let began = std::time::Instant::now();
+    while !ended(&child).unwrap() {
+        assert!(began.elapsed() < Duration::from_secs(10));
+        std::thread::sleep(Duration::from_millis(5));
+    }
+    // Its number is still its own: a group can be ended by it.
+    assert!(ended(&child).unwrap());
+    assert_eq!(child.wait().unwrap().code(), Some(7));
+    assert!(ended(&child).is_err());
+}
+
+#[test]
+fn r4_a_killed_command_did_not_answer() {
+    let mut command = Command::new("sh");
+    command.args(["-c", "echo part; kill -9 $$"]);
+    let Err(Trouble::Other(why)) = Commands::new(1).execute(command, "a tool", 5) else { panic!("it gave an answer") };
+    assert!(why.starts_with("a tool was killed"), "{why}");
+}
+
+#[test]
+fn r5_one_that_is_only_stopped_has_not_ended() {
+    use rustix::process::{Pid, Signal, WaitId, WaitIdOptions, kill_process, waitid};
+    let mut child = Command::new("sleep").arg("30").spawn().unwrap();
+    let id = Pid::from_child(&child);
+    kill_process(id, Signal::STOP).unwrap();
+    // Until the system has stopped it.
+    waitid(WaitId::Pid(id), WaitIdOptions::STOPPED | WaitIdOptions::NOWAIT).unwrap();
+    let stopped = ended(&child).unwrap();
+    kill_process(id, Signal::CONT).unwrap();
+    let going = ended(&child).unwrap();
+    child.kill().unwrap();
+    child.wait().unwrap();
+    assert_eq!((stopped, going), (false, false));
+}

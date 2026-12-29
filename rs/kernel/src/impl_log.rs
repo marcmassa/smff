@@ -1,17 +1,16 @@
 //! `impl_log.py`: which sections of the log of a feature, `progress/impl_<name>.md`, somebody has to read.
 use std::collections::BTreeMap;
-use std::fs;
 use std::path::Path;
 
 use base::chars::{digit, is_space, is_word};
 use base::error::{Found, wrong};
-use base::files::MANIFEST;
+use base::files::{LIST, MANIFEST};
 use base::json::{Value, parse};
 use base::text::{lines, number, squeezed, strip};
 
+use crate::look;
 use crate::python::str_of;
 
-/// Lines that the section of a phase can have, unless the manifest says another number.
 pub const BUDGET: i64 = 40;
 const LISTED: usize = 20;
 
@@ -23,10 +22,8 @@ pub struct Section {
     pub title: String,
 }
 
-/// A section, and why it is to be read.
 pub type Chosen = (Section, Vec<&'static str>);
 
-/// Relative to the root; `feature` is its entry of `feature_list.json`.
 pub fn path(feature: &Value) -> String {
     format!("progress/impl_{}.md", str_of(feature.get("name").unwrap_or(&Value::Null)))
 }
@@ -93,12 +90,10 @@ fn phase(title: &str) -> Option<u64> {
     (digits > 0).then(|| number(&rest[..digits]))
 }
 
-/// The number that the title of a phase gives, else its place from 1.
 pub fn phase_number(position: usize, title: &str) -> u64 {
     phase(&folded(title)).unwrap_or(position as u64 + 1)
 }
 
-/// The title that the section of a phase takes in the log.
 pub fn phase_heading(position: usize, title: &str) -> String {
     if phase(&folded(title)).is_some() { format!("## {title}") } else { format!("## Phase {} — {title}", position + 1) }
 }
@@ -236,9 +231,9 @@ pub fn for_review(sections: &[Section]) -> Vec<Chosen> {
     choose(wanted)
 }
 
-fn read(root: &Path, log: &str) -> Option<Vec<Section>> {
-    let bytes = fs::read(root.join(base::text::path(log))).ok()?;
-    Some(index(&String::from_utf8_lossy(&bytes)))
+fn read(root: &Path, log: &str) -> Found<Option<Vec<Section>>> {
+    let bytes = look::read(&root.join(base::text::path(log)), LIST)?;
+    Ok(bytes.map(|bytes| index(&String::from_utf8_lossy(&bytes))))
 }
 
 /// The lines of a brief that name the sections of `log` that `choose` takes. `shown` writes its path; `what` needs them.
@@ -250,8 +245,10 @@ pub fn pointers(
     what: &str,
 ) -> Vec<String> {
     let name = shown(log);
-    let Some(entries) = read(root, log) else {
-        return vec![format!("- No implementation log yet (`{name}`): nothing recorded to read.")];
+    let entries = match read(root, log) {
+        Ok(Some(entries)) => entries,
+        Ok(None) => return vec![format!("- No implementation log yet (`{name}`): nothing recorded to read.")],
+        Err(why) => return vec![format!("- `{name}` cannot be read, so nobody knows what it records: {why}")],
     };
     if entries.is_empty() {
         return vec![format!("- `{name}` has no headings to point into: search it for what you need; do not read it whole.")];
@@ -277,12 +274,13 @@ pub fn pointers(
     lines
 }
 
-fn json(file: &Path) -> Option<Value> {
-    parse(&fs::read_to_string(file).ok()?)
+// One that is broken says nothing, as in Python. One that cannot be read is an error.
+fn json(file: &Path) -> Found<Option<Value>> {
+    Ok(look::read(file, LIST)?.and_then(|bytes| parse(std::str::from_utf8(&bytes).ok()?)))
 }
 
 pub fn budget(root: &Path) -> Found<i64> {
-    let data = json(&root.join(MANIFEST));
+    let data = json(&root.join(MANIFEST))?;
     match data.as_ref().and_then(|v| v.get("impl_log")).and_then(|settings| settings.get("phase_section_lines")) {
         None => Ok(BUDGET),
         Some(Value::Int(n)) if *n > 0 => Ok(*n),
@@ -291,14 +289,14 @@ pub fn budget(root: &Path) -> Found<i64> {
     }
 }
 
-fn active(root: &Path) -> Vec<String> {
-    let data = json(&root.join("feature_list.json"));
+fn active(root: &Path) -> Found<Vec<String>> {
+    let data = json(&root.join("feature_list.json"))?;
     let features = data.as_ref().and_then(|v| v.get("features")).and_then(Value::list).unwrap_or_default();
-    features
+    Ok(features
         .iter()
         .filter(|item| item.get("status").and_then(Value::text) == Some("in_progress"))
         .filter_map(|item| item.get("name").filter(|v| v.is_true()).map(str_of))
-        .collect()
+        .collect())
 }
 
 /// A line for each section over the budget, in the logs of these features, or of those in progress. It only advises.
@@ -312,13 +310,22 @@ pub fn over_budget(root: &Path, names: Option<&[String]>) -> Vec<String> {
     let names = match names {
         Some(names) => names,
         None => {
-            in_progress = active(root);
+            in_progress = active(root).unwrap_or_else(|error| {
+                said.push(format!("log budget: {error}"));
+                Vec::new()
+            });
             &in_progress
         }
     };
     for name in names {
         let log = format!("progress/impl_{name}.md");
-        let Some(sections) = read(root, &log) else { continue };
+        let sections = match read(root, &log) {
+            Ok(sections) => sections.unwrap_or_default(),
+            Err(error) => {
+                said.push(format!("log budget: {error}"));
+                continue;
+            }
+        };
         for Section { start, end, title } in sections {
             let size = end - start + 1;
             if size > limit as usize && phase(&folded(&title)).is_some() {

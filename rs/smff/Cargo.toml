@@ -25,5 +25,9 @@ orders = { path = "../orders" }
 create = { path = "../create" }
 panel = { path = "../panel" }
 
+[features]
+# Only test stores may expose the gates before their switch.
+unswitched = []
+
 [lints]
 workspace = true

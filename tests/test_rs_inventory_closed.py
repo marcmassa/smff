@@ -20,7 +20,7 @@ class Closed(Project):
                 told = dict(root=self.root, framework=ROOT)
                 with self.assertRaisesRegex(Raised, 'Permission denied'):
                     ask(module.__name__ + '.' + name, **told)
-                if sys.version_info < (3, 14):  # later ones hide it
+                if sys.version_info < (3, 14) and (folder, name) != ('.', 'pending'):  # later ones hide it, and that one is another place
                     same(self, lambda: getattr(module, name)(self.root), module.__name__ + '.' + name, **told)
 
     def test_r3_a_newer_inventory_that_cannot_be_read(self):
@@ -47,6 +47,14 @@ class Closed(Project):
         self.write(inventory.INVENTORY, document(files={pending.BRIEF: entry()}))
         self.write('steering/a.md', '<!-- smff:write x -->')
         self.closed('steering', 'pending', 'left', mode=0o600)
+
+    def test_r3_search_without_listing(self):
+        file = self.write('hidden/x', 'x')
+        self.addCleanup(file.parent.chmod, 0o700)
+        file.parent.chmod(0o311)
+        with self.assertRaisesRegex(Raised, 'Permission denied'):  # the Python leaves it out (R4 of FEAT-024)
+            ask('inventory.payload', root=self.root, framework=ROOT)
+        same(self, lambda: inventory.digest(file), 'inventory.digest', path=file)
 
 
 if __name__ == '__main__':

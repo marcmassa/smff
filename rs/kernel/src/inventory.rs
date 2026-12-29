@@ -1,19 +1,18 @@
 //! The framework versions and the baseline of the files it installed, as in inventory.py.
 use std::ffi::CStr;
-use std::fs::{File, Metadata};
-use std::io::{self, Read};
+use std::fs::Metadata;
 use std::os::fd::OwnedFd;
-use std::os::unix::fs::MetadataExt;
 use std::path::{Path, PathBuf};
 
 use base::digest::sha256;
 use base::error::{Found, Trouble, wrong};
-use base::files::MANIFEST;
+use base::files::{LIST, MANIFEST};
 use base::json::Value;
 use base::text::{from_os, from_system, path, quoted};
 use rustix::fs::{AtFlags, Dir, FileType, Mode, OFlags, open, openat, statat};
 use rustix::io::Errno;
 
+use crate::look;
 use crate::optional::there;
 use crate::python::{Broken, loads, os_error, repr, str_of, utf8};
 use crate::safe_fs::resolved;
@@ -39,21 +38,8 @@ enum ReadAs {
     Owned,
 }
 
-impl ReadAs {
-    fn metadata(self, file: &Path) -> io::Result<Metadata> {
-        match self {
-            Self::Owned | Self::Inventory => file.symlink_metadata(),
-            Self::Required | Self::Document => file.metadata(),
-        }
-    }
-}
-
-fn same_file(a: &Metadata, b: &Metadata) -> bool {
-    a.dev() == b.dev() && a.ino() == b.ino() && a.len() == b.len() && a.mtime() == b.mtime() && a.mtime_nsec() == b.mtime_nsec()
-}
-
 /// Only what does not exist is not there. What may not be looked at is refused, or a gate would take it for "not installed".
-pub(crate) fn seen(look: io::Result<Metadata>, file: &Path) -> Found<Option<Metadata>> {
+pub(crate) fn seen(look: fn(&Path) -> Found<Option<Metadata>>, file: &Path) -> Found<Option<Metadata>> {
     there(look, file).map_err(refused)
 }
 
@@ -65,51 +51,19 @@ fn refused(error: Trouble) -> Trouble {
     }
 }
 
-fn read_with(file: &Path, how: ReadAs, read: impl FnOnce(&mut File) -> io::Result<Vec<u8>>) -> Found<Option<Vec<u8>>> {
-    let before = match how.metadata(file) {
-        Ok(meta) => meta,
-        Err(why) if how == ReadAs::Required => return Err(os_error(&why, file)),
-        look => match seen(look, file)? {
-            Some(meta) => meta,
-            None => return Ok(None),
-        },
+fn read(file: &Path, how: ReadAs) -> Found<Option<Vec<u8>>> {
+    let follow = matches!(how, ReadAs::Required | ReadAs::Document);
+    let Some(found) = seen(if follow { look::seen } else { look::entry }, file)? else {
+        return if how == ReadAs::Required { Err(os_error(&Errno::NOENT.into(), file)) } else { Ok(None) };
     };
-    if how == ReadAs::Inventory && before.is_symlink() {
+    if how == ReadAs::Inventory && found.is_symlink() {
         return wrong(format!("{INVENTORY} must not be a symlink"));
     }
-    if !before.is_file() {
-        if how != ReadAs::Required {
-            return Ok(None);
-        }
-        if before.is_dir() {
-            return Err(os_error(&Errno::ISDIR.into(), file));
-        }
-        return wrong(format!("{} must be a regular file", from_os(file.as_os_str())));
+    // `status` says of an owned one that it is missing.
+    if !found.is_file() && how == ReadAs::Owned {
+        return Ok(None);
     }
-    // Opening the path directly needs only search permission on the directories above the file.
-    let mut flags = OFlags::RDONLY | OFlags::CLOEXEC | OFlags::NONBLOCK;
-    if matches!(how, ReadAs::Inventory | ReadAs::Owned) {
-        flags |= OFlags::NOFOLLOW;
-    }
-    let failure = |why: io::Error| refused(os_error(&why, file));
-    let changed = || Trouble::Late(format!("{} changed while it was being read", from_os(file.as_os_str())));
-    let mut handle = File::from(open(file, flags, Mode::empty()).map_err(|why| failure(why.into()))?);
-    if !same_file(&before, &handle.metadata().map_err(failure)?) {
-        return Err(changed());
-    }
-    let bytes = read(&mut handle).map_err(failure)?;
-    if bytes.len() as u64 != before.len() || !how.metadata(file).is_ok_and(|after| same_file(&before, &after)) {
-        return Err(changed());
-    }
-    Ok(Some(bytes))
-}
-
-fn read(file: &Path, how: ReadAs) -> Found<Option<Vec<u8>>> {
-    read_with(file, how, |handle| {
-        let mut bytes = Vec::new();
-        handle.take(handle.metadata()?.len()).read_to_end(&mut bytes)?;
-        Ok(bytes)
-    })
+    look::read_as(file, follow, LIST, look::all).map_err(refused)
 }
 
 pub(crate) fn document(root: &Path, name: &str) -> Found<Option<Vec<u8>>> {
@@ -132,23 +86,30 @@ fn folder(root: &Path, relative: &str) -> rustix::io::Result<OwnedFd> {
     Ok(fd)
 }
 
-fn payload_entry(parent: &OwnedFd, name: &CStr) -> Option<(String, FileType)> {
+fn payload_entry(parent: &OwnedFd, name: &CStr) -> rustix::io::Result<Option<(String, FileType)>> {
     if matches!(name.to_bytes(), b"." | b"..") {
-        return None;
+        return Ok(None);
     }
-    let info = statat(parent, name, AtFlags::SYMLINK_NOFOLLOW).ok()?;
-    Some((from_system(name.to_bytes()), FileType::from_raw_mode(info.st_mode)))
+    match statat(parent, name, AtFlags::SYMLINK_NOFOLLOW) {
+        Ok(info) => Ok(Some((from_system(name.to_bytes()), FileType::from_raw_mode(info.st_mode)))),
+        Err(Errno::NOENT) => Ok(None),
+        Err(error) => Err(error),
+    }
 }
 
-/// Like os.walk, skip unreadable folders and files that disappear between listing and inspection.
+/// Skip what disappears meanwhile. A folder that cannot be read is an error. With os.walk a release would lack its files.
 pub fn payload(root: &Path) -> Found<Vec<String>> {
     let root = resolved(root)?;
     let mut found = Vec::new();
     let mut folders = vec![String::new()];
     while let Some(here) = folders.pop() {
-        let Ok(parent) = folder(&root, &here) else { continue };
-        let Ok(items) = Dir::read_from(&parent) else { continue };
-        for (name, kind) in items.flatten().filter_map(|item| payload_entry(&parent, item.file_name())) {
+        let failed = |error: Errno| os_error(&error.into(), &root.join(path(&here)));
+        let parent = match folder(&root, &here) {
+            Err(Errno::NOENT) => continue,
+            parent => parent.map_err(failed)?,
+        };
+        for item in Dir::read_from(&parent).map_err(failed)? {
+            let Some((name, kind)) = payload_entry(&parent, item.map_err(failed)?.file_name()).map_err(failed)? else { continue };
             let place = if here.is_empty() { name.clone() } else { format!("{here}/{name}") };
             match kind {
                 FileType::RegularFile if !name.ends_with(".pyc") => found.push(place),
@@ -184,7 +145,7 @@ pub(crate) fn missing_get(data: &Value) -> String {
     format!("'{kind}' object has no attribute 'get'")
 }
 
-fn json(root: &Path, name: &str) -> Found<Option<Value>> {
+pub(crate) fn json(root: &Path, name: &str) -> Found<Option<Value>> {
     let required = name == VERSIONS;
     let how = match name {
         VERSIONS => ReadAs::Required,
@@ -354,8 +315,7 @@ pub fn status(root: &Path, framework: &Path) -> Found<Option<(Value, Status)>> {
     for (relative, entry) in files {
         let name = path(relative);
         let file = root.join(&name);
-        let plain =
-            from_os(name.as_os_str()) == *relative && seen(file.symlink_metadata(), &file)?.is_some_and(|meta| meta.is_file());
+        let plain = from_os(name.as_os_str()) == *relative && seen(look::entry, &file)?.is_some_and(|meta| meta.is_file());
         let group = if !plain {
             &mut result.missing
         } else {

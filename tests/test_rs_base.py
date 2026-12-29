@@ -2,6 +2,7 @@
 import json
 import os
 from pathlib import Path
+import re
 import shlex
 import shutil
 import subprocess
@@ -16,6 +17,8 @@ from test_rs_base_review import ReviewCases
 PROBE = sys.argv.pop(1)
 PLACE = Path(tempfile.gettempdir())
 GIT = shutil.which('git')
+# 2.39.5 is seen to run none for a range of lines, and 2.54 to run it.
+OLD = tuple(map(int, re.findall(r'\d+', subprocess.check_output([GIT, 'version'], text=True))[:2])) < (2, 40)
 
 
 def script(path, body):
@@ -48,7 +51,9 @@ def repository(root):
     (root / '.gitattributes').write_text('file filter=sample diff=sample merge=sample\n')
     head = snapshot(root, signature=True)
     git(root, 'update-ref', 'HEAD', head)
-    (root / 'file').write_text('changed\n')
+    # The same size: until Git 2.55, another size is a change without a look inside, so without the filter.
+    (root / 'file').write_text('two\n')
+    os.utime(root / 'file', (1, 1))
     return head
 
 
@@ -144,7 +149,10 @@ class Reads(ReviewCases, unittest.TestCase):
         for args in [['diff'], ['log', '-p'], ['show'], ['log', '-G', 'one'], ['log', '-L1,1:file'],
                      ['blame', 'file'], ['grep', '--textconv', 'one', 'HEAD'], ['cat-file', '--textconv', 'HEAD:file']]:
             with self.subTest(args=args):
-                self.control(*args, label='convert')
+                if OLD and args[-1] == '-L1,1:file':
+                    print('skipped the control: this Git runs no textconv for', *args, flush=True)
+                else:
+                    self.control(*args, label='convert')
                 self.guarded(*args, refused=args[0] not in ('diff', 'log', 'show') or len(args) > 1 and args[1] != '-p')
 
     def test_external_alias_signer(self):

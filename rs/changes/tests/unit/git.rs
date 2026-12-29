@@ -8,7 +8,7 @@ fn r12_each_program_of_the_settings_is_off_by_its_whole_name() {
     for name in ["filter.a=b.clean", "filter.a.b.process"] {
         assert_eq!(of(name), Some(""));
     }
-    for name in ["filter.a=b.required", "filter.a.b.required", "hook.c.enabled", "core.fsmonitor"] {
+    for name in ["filter.a=b.required", "filter.a.b.required", "hook.c.enabled", "core.fsmonitor", "core.useReplaceRefs"] {
         assert_eq!(of(name), Some("false"));
     }
     assert_eq!(of("core.hooksPath"), Some("/dev/null"));

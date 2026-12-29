@@ -13,8 +13,9 @@ from test_m5_e2e import ROOT, ExportedProject, clean_env
 import inventory
 import update_text
 
-# 0.9.0 as it was on the main line before the retirement.
-BEFORE = '8ed1ed564f826567849cdc2c93a5f52fae172271'
+# 0.9.0 before the retirement, a commit that every clone has. The Python that went to Rust and the list of the commands came after it:
+# they are added by hand.
+BEFORE = '857a55b'
 QUEUE, SCRIPT, SCOPE = '.agents/harness/context/task-queue.json', '.agents/harness/harness.sh', '.agents/lib/spec_scope.py'
 EVENTS = '.agents/lib/agent_events.py'
 RETIRED = {QUEUE, SCRIPT, SCOPE, '.agents/harness/context/agent-results/.gitkeep', '.agents/lib/spec_migrate.py', '.agents/lib/spec_links.py'}
@@ -35,6 +36,9 @@ def setUpModule():
     old.mkdir()
     archive = subprocess.run(['git', '-C', str(ROOT), 'archive', BEFORE], env=clean_env(), capture_output=True, check=True).stdout
     subprocess.run(['tar', '-x', '-C', str(old)], input=archive, check=True)
+    for name in update_text.SWITCHED:
+        (old / name).write_text('"""It listened to the agents."""\n')
+    (old / '.agents/lib/help.txt').write_text('  ./.agents/bootstrap.sh spec-dirs [--migrate]\n')
     subprocess.run([str(old / '.agents/bootstrap.sh'), 'export', str(made)], cwd=str(old), env=clean_env(), capture_output=True, check=True)
 
 

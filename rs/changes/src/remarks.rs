@@ -65,7 +65,7 @@ impl Remarks {
         let (folder, file) = (place(project, change, root), Name::new(&file(change))?);
         let mut notes = Vec::new();
         // Without this one nobody knows what was said.
-        let written = safe_fs::read(folder, &file, Some(LARGEST + 1))?;
+        let written = safe_fs::read_start(folder, &file, Some(LARGEST))?;
         let length = written.as_ref().map_or(0, Vec::len);
         if written.is_some() && !joins(folder)? {
             notes.push(format!(
@@ -78,7 +78,7 @@ impl Remarks {
         let mut all = [
             (false, Ok(written)),
             (false, committed(project, tips[0], &file)),
-            (true, own.map_or(Ok(None), |own| safe_fs::read(own, &file, Some(LARGEST + 1)))),
+            (true, own.map_or(Ok(None), |own| safe_fs::read_start(own, &file, Some(LARGEST)))),
             (true, committed(project, &change.commit, &file)),
         ];
         let apart = project.main.folder.is_none();

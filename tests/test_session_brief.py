@@ -1,6 +1,7 @@
 """Session brief, quiet gateway, and context-budget regressions."""
 import datetime
 import json
+import os
 from pathlib import Path
 import shutil
 import subprocess
@@ -240,12 +241,13 @@ class RepositoryContractTests(unittest.TestCase):
             lines += ['', rule, '  ' + title, rule] + body
         with tempfile.TemporaryDirectory(prefix='harness-quiet-') as temp:
             fake = self.gateway(Path(temp) / 'bad', "cat <<'OUT'\n" + '\n'.join(lines) + '\nOUT\nexit 1\n')
-            result = subprocess.run([str(fake), '--quiet'], text=True, capture_output=True)
-        self.assertEqual(result.returncode, 1)
-        for expected in ('detail line', '[FAIL] broken', '[WARN]  heads up', 'check.sh: FAIL'):
-            self.assertIn(expected, result.stdout)
-        self.assertNotIn('[PASS] fine', result.stdout)
-        self.assertNotIn('  Good', result.stdout)
+            for more in ({}, {'LC_ALL': 'C'}):  # there, and in the awk of Debian, a character is several
+                result = subprocess.run([str(fake), '--quiet'], env=dict(os.environ, **more), encoding='utf-8', capture_output=True)
+                self.assertEqual(result.returncode, 1)
+                for expected in ('detail line', '[FAIL] broken', '[WARN]  heads up', 'check.sh: FAIL'):
+                    self.assertIn(expected, result.stdout)
+                self.assertNotIn('[PASS] fine', result.stdout)
+                self.assertNotIn('  Good', result.stdout)
 
 
 if __name__ == '__main__':

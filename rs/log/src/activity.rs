@@ -43,7 +43,8 @@ impl Listener for Activity<'_> {
     fn receive(&self, root: &Path, event: &str, _properties: Option<&Fields>, log: Option<&Fields>) -> Found<()> {
         let tests = event == "tests finished";
         let Some(log) = log else { return Ok(()) };
-        if !enabled(root)? || !tests && git_state::in_verification_tree(root) {
+        // A mark that cannot be looked at is none: a line too many harms nobody.
+        if !enabled(root)? || !tests && git_state::in_verification_tree(root).unwrap_or(false) {
             return Ok(());
         }
         let said = |text: &str| Value::Text(text.into());

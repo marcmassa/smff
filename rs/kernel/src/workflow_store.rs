@@ -110,7 +110,6 @@ pub fn render_json(value: &Value) -> Found<String> {
     Ok(rendered)
 }
 
-/// The text of a state file and what it says; None when it is not there.
 pub fn read_state_json(root: &Path, relative: &Name) -> Found<Option<(String, Value)>> {
     let Some(text) = safe_fs::read_text(root, relative)? else { return Ok(None) };
     let value = parse_json(&text, relative.label())?;
@@ -122,7 +121,6 @@ pub fn write_state_json(root: &Path, relative: &Name, expected: Option<&str>, va
     safe_fs::replace_if_unchanged(root, relative, expected, &render_json(value)?)
 }
 
-/// An error while there is a journal.
 pub fn refuse_incomplete(root: &Path) -> Found<()> {
     if safe_fs::exists(root, &Name::new(JOURNAL)?)? {
         return wrong(format!(

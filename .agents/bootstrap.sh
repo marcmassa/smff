@@ -84,7 +84,7 @@ case "${1:-}" in
             read -r -t 2 || kill -KILL -- "-$pid"
         } < <(
             set -m
-            tell_agent "$@" <&3 3<&- >/dev/null &
+            { tell_agent "$@" <&3 3<&- >/dev/null 2>&4 4>&- & } 4>&2 2>/dev/null  # what Bash 3.2 can say of the group
             set +m
             echo $!
             wait

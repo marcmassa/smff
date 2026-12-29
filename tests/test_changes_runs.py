@@ -172,6 +172,16 @@ class RunsTest(ChangesTest):
             self.look()
         self.assertFalse(self.ran.exists())
 
+    def test_r11_a_tree_is_the_one_of_its_commit_and_no_replacement(self):
+        """Needs `core.useReplaceRefs` off: in Git 2.39 a project that sets it wins over GIT_NO_REPLACE_OBJECTS."""
+        self.write('a.txt', 'another\n')
+        other, tree = self.save('other'), self.commit(self.first + '^{tree}')
+        listed = self.git('ls-tree', '-r', tree)
+        self.git('config', 'core.useReplaceRefs', 'true')
+        self.git('replace', tree, self.commit(other + '^{tree}'))
+        self.assertNotEqual(self.git('ls-tree', '-r', tree), listed)  # planted well
+        self.assertEqual(self.ask(folder=str(self.shop), inside=['ls-tree', '-r', tree]), listed)
+
     def test_r12_the_folder_that_is_looked_at_is_not_another_that_the_settings_name(self):
         self.git('config', 'core.worktree', str(self.root))
         with self.assertRaisesRegex(ValueError, 'core.worktree'):

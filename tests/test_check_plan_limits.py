@@ -1,6 +1,5 @@
 """The limits of the machine for a run with a plan, and what is measured of each check (.agents/lib/check_groups.py)."""
 import json
-import os
 import unittest
 
 from check_stop_support import PATIENCE, StopTest, check_resources
@@ -23,8 +22,7 @@ class LimitTests(StopTest):
         self.assertRegex(self.said(), r'\[FAIL\] group RSS \d+ MiB exceeds 250 MiB; checks that were running: fat\n')
 
     def test_r4_busy_checks_as_many_as_the_cores_are_not_stopped(self):
-        cores = min(4, (os.cpu_count() or 2) // 2)
-        names = ['busy{}'.format(number) for number in range(cores)]
+        names = ['busy{}'.format(number) for number in range(4)]  # the cores that the support gives to every run
         run = self.launch(*[self.work(name, *['until=+' + other for other in names], 'burn=8', **GOOD) for name in names],
                           patch='check_resources.BUSY = 3')
         self.assert_clean(run, 0, names)

@@ -12,8 +12,10 @@ class InterruptedInit(FreshProject):
         code = ('import os, resource, signal, sys; signal.signal(signal.SIGXFSZ, signal.SIG_IGN); '
                 'resource.setrlimit(resource.RLIMIT_FSIZE, (int(sys.argv[1]), resource.RLIM_INFINITY)); '
                 'os.execv(sys.argv[2], sys.argv[2:])')
+        # Python before 3.13 leaves its own `.pyc` cut too, and cannot read it afterwards: that is not what is tried here.
+        env = dict(clean_env(), PYTHONDONTWRITEBYTECODE='1')
         result = subprocess.run([sys.executable, '-c', code, str(limit), str(self.root / '.agents/bootstrap.sh'),
-                                 'init', '--apply', '--clis', 'codex', *args], cwd=self.root, env=clean_env(),
+                                 'init', '--apply', '--clis', 'codex', *args], cwd=self.root, env=env,
                                 text=True, capture_output=True)
         self.assertNotEqual(result.returncode, 0)
         self.assertIn('File too large', result.stderr)

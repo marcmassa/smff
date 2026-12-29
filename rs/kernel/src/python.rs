@@ -1,18 +1,16 @@
 //! What Python says of a value or of a file that is broken. Messages of today have these words in them.
-use std::fs::OpenOptions;
-use std::io::{self, Read};
-use std::os::unix::fs::OpenOptionsExt;
+use std::io;
 use std::path::Path;
 
 use base::error::{Found, Trouble, words, wrong};
 use base::files::LIST;
 use base::json::{Json, Value, parse};
 use base::text::{from_os, quoted};
-use rustix::fs::OFlags;
+
+use crate::look;
 
 /// Digits of a whole number that `int` takes.
 const DIGITS: usize = 4300;
-/// How deep `base::json` reads.
 const DEEPEST: usize = 1000;
 
 /// `repr` of what `json.loads` gave.
@@ -35,15 +33,18 @@ pub fn repr(value: &Value) -> String {
     }
 }
 
-/// `str` of the same.
 pub fn str_of(value: &Value) -> String {
     if let Value::Text(said) = value { said.clone() } else { repr(value) }
+}
+
+pub(crate) fn named(path: &Path) -> String {
+    quoted(&from_os(path.as_os_str()))
 }
 
 /// `str` of an `OSError` about a path. What is missing stays apart from the rest.
 pub fn os_error(error: &io::Error, path: &Path) -> Trouble {
     let said = match error.raw_os_error() {
-        Some(number) => format!("[Errno {number}] {}: {}", words(error), quoted(&from_os(path.as_os_str()))),
+        Some(number) => format!("[Errno {number}] {}: {}", words(error), named(path)),
         None => words(error),
     };
     if error.kind() == io::ErrorKind::NotFound { Trouble::Missing(said) } else { Trouble::Other(said) }
@@ -69,29 +70,19 @@ pub fn utf8(said: Vec<u8>) -> Found<String> {
     })
 }
 
-/// `Path.read_text(encoding='utf-8')`, which gives every end of a line as `\n`. It follows links, as there, but takes only a regular
-/// file of at most `LIST` bytes: a project can bring a link to `/dev/zero`.
+/// `Path.read_text(encoding='utf-8')`, which gives every end of a line as `\n`, for a regular file of at most `LIST` bytes. One that
+/// somebody writes meanwhile is read again.
 pub fn read_text(path: &Path) -> Found<String> {
-    let failed = |error: io::Error| os_error(&error, path);
-    let refused = |why: &str| Err(Trouble::Refused(format!("{} is {why}", quoted(&from_os(path.as_os_str())))));
-    // A pipe is opened without waiting for who writes in it.
-    let flags = (OFlags::NONBLOCK | OFlags::NOCTTY).bits() as i32;
-    let file = OpenOptions::new().read(true).custom_flags(flags).open(path).map_err(failed)?;
-    let kind = file.metadata().map_err(failed)?;
-    // To read a folder gives the error of Python.
-    if !kind.is_file() && !kind.is_dir() {
-        return refused("not a regular file");
+    let mut said = look::required(path, LIST);
+    for _ in 0..2 {
+        if matches!(said, Err(Trouble::Late(_))) {
+            said = look::required(path, LIST);
+        }
     }
-    let mut said = Vec::new();
-    file.take(LIST + 1).read_to_end(&mut said).map_err(failed)?;
-    if said.len() as u64 > LIST {
-        return refused(&format!("larger than {} MB", LIST / 1_000_000));
-    }
-    let said = utf8(said)?;
+    let said = utf8(said?)?;
     Ok(if said.contains('\r') { said.replace("\r\n", "\n").replace('\r', "\n") } else { said })
 }
 
-/// Why `json.loads` refuses a text.
 #[derive(Clone, Debug, PartialEq)]
 pub enum Broken {
     /// `RecursionError`, which is no `ValueError`.
@@ -100,7 +91,6 @@ pub enum Broken {
     Said(String),
 }
 
-/// `json.loads` of a text.
 pub fn loads(text: &str) -> Result<Value, Broken> {
     parse(text).ok_or_else(|| {
         let said: Vec<char> = text.chars().collect();

@@ -59,3 +59,28 @@ fn only_absolute_folders_can_grant_access() {
     }
     assert!(inside(&target, std::slice::from_ref(&target)).is_ok());
 }
+
+#[test]
+fn r4_a_look_that_fails_is_no_answer() {
+    use std::os::unix::fs::{PermissionsExt, symlink};
+    let home = std::env::temp_dir().join(format!("looks-{}", std::process::id()));
+    fs::create_dir_all(home.join("closed")).unwrap();
+    fs::write(home.join("file"), "x").unwrap();
+    symlink("nothing", home.join("link")).unwrap();
+    let place = |name: &str| from_os(home.join(name).as_os_str());
+    let answers = |name: &str| {
+        let place = place(name);
+        [is_file(&place), is_folder(&place), is_link(&place), is_there(&place)]
+    };
+    assert_eq!(answers("file"), [Ok(true), Ok(false), Ok(false), Ok(true)]);
+    assert_eq!(answers("closed"), [Ok(false), Ok(true), Ok(false), Ok(true)]);
+    assert_eq!(answers("link"), [Ok(false), Ok(false), Ok(true), Ok(true)]);
+    assert_eq!(answers("none/x"), [Ok(false), Ok(false), Ok(false), Ok(false)]);
+    assert_eq!((mark(&place("none")).unwrap(), mark(&place("file")).unwrap().is_some()), (None, true));
+    fs::set_permissions(home.join("closed"), fs::Permissions::from_mode(0o0)).unwrap();
+    for name in ["closed/x", "file/x"] {
+        assert!(answers(name).iter().all(Result::is_err) && mark(&place(name)).is_err(), "{name}");
+    }
+    fs::set_permissions(home.join("closed"), fs::Permissions::from_mode(0o700)).unwrap();
+    fs::remove_dir_all(&home).unwrap();
+}

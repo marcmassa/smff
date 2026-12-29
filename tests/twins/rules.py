@@ -8,10 +8,11 @@ import struct
 from .observe import Failure
 
 INDEXES = ['file:project/.git/index', 'file:real project/.git/index', 'file:main/.git/worktrees/project/index',
-           'file:project/child/.git/index']  # also those of linked-root, worktree and submodule
+           'file:project/child/.git/index', 'file:project/.git/worktrees/topic/index',
+           'file:upstream/.git/index', 'file:project/.git/worktrees/tree/index']
 MOMENT = rb'\d{4}-\d\d-\d\dT\d\d:\d\d:\d\dZ'
 TEMP = rb'[a-z0-9_]{8}'
-KINDS = {'root', 'pid', 'moment', 'temp', 'index-stat'}
+KINDS = {'root', 'pid', 'moment', 'temp', 'index-stat', 'iso-utc', 'run-id', 'seconds', 'part-order'}
 
 
 def index_stat(data):
@@ -61,16 +62,31 @@ def temp_path(fields, rule, token):
             fields[key] = new + path[len(old):]
 
 
+def order_parts(data, rule):
+    """Only contiguous, complete, single-line results for exactly this check may trade places."""
+    check, count = re.escape(rule['check'].encode()), rule['parts']
+    pattern = re.compile(rb'^\[(?:PASS|FAIL)\] ' + check + rb' ([1-9]\d*)/' + str(count).encode()
+                         + rb' \((?:required|optional)\): exit \d+ \((?:\d+\.\d|<seconds>) s\)\n', re.M)
+    found = list(pattern.finditer(data))
+    if (sorted(int(m[1]) for m in found) != list(range(1, count + 1))
+            or any(a.end() != b.start() for a, b in zip(found, found[1:]))):
+        raise Failure('part-order requires exactly one complete adjacent set of results')
+    ordered = b''.join(m[0] for m in sorted(found, key=lambda m: int(m[1])))
+    return data[:found[0].start()] + ordered + data[found[-1].end():]
+
+
 def normalize(fields, rules, world, pid):
     """Match literal context on both sides. A missing or ambiguous substitution is an error."""
-    temps = {}
+    temps, runs = {}, {}
 
     def token(raw):
         # A name printed by a command must still identify the same file after substitution.
         return temps.setdefault(raw, f'<temp-{len(temps)}>'.encode())
 
     patterns = dict(root=re.escape(os.fsencode(world)), pid=rb'(?<!\d)' + str(pid).encode() + rb'(?!\d)',
-                    moment=MOMENT, temp=TEMP)
+                    moment=MOMENT, temp=TEMP, seconds=rb'(?<![\d.\-+])(?:0|[1-9]\d*)(?:\.\d{1,3})?(?![\d.eE])')
+    patterns['iso-utc'] = MOMENT[:-1] + rb'\+00:00'
+    patterns['run-id'] = rb'[a-f0-9]{12}(?![A-Za-z0-9_-])'
     for rule in rules:
         if rule['field'] == 'path':
             temp_path(fields, rule, token)
@@ -82,18 +98,31 @@ def normalize(fields, rules, world, pid):
         data = fields.get(field)
         if not isinstance(data, bytes):
             raise Failure(f'no byte field {field!r} for {value}')
+        if value == 'part-order':
+            fields[field] = order_parts(data, rule)
+            continue
         if value == 'index-stat':
             fields[field] = index_stat(data)
             continue
         prefix, suffix = (re.escape(rule.get(key, '').encode()) for key in ('after', 'before'))
         pattern = prefix + b'(' + patterns[value] + b')' + suffix
         found = list(re.finditer(pattern, data))
+        if value == 'run-id':
+            if len(found) != rule.get('copies', 1) or len({m[1] for m in found}) != 1:
+                raise Failure(f'{field}: run-id needs the declared occurrences of one run')
+            marker = runs.setdefault(found[0][1], f'<run-{len(runs)}>'.encode())
+            if marker in original[field]:
+                raise Failure(f'{field}: literal run-id marker collides with normalization')
+            for match in reversed(found):
+                data = data[:match.start(1)] + marker + data[match.end(1):]
+            fields[field] = data
+            continue
         if len(found) != 1:
             raise Failure(f'{field}: {value} matched {len(found)} times')
         match = found[0]
-        if value == 'moment':
+        if value in ('moment', 'iso-utc'):
             try:
-                datetime.strptime(match[1].decode(), '%Y-%m-%dT%H:%M:%SZ')
+                datetime.strptime(match[1].decode()[:19], '%Y-%m-%dT%H:%M:%S')
             except ValueError as error:
                 raise Failure(f'{field}: invalid moment {match[1]!r}') from error
         first, last = match.span(1)
@@ -129,10 +158,25 @@ def validate(case):
                 accepted.add(field)
                 continue
             value = rule.get('value')
-            if not text(value) or value not in KINDS or set(rule) - {'field', 'reason', 'value', 'after', 'before'}:
+            if value == 'part-order':
+                if (field != 'stdout' or set(rule) != {'field', 'reason', 'value', 'check', 'parts'}
+                        or not text(rule['check']) or '\n' in rule['check']
+                        or type(rule['parts']) is not int or not 2 <= rule['parts'] <= 16):
+                    raise Failure('part-order needs a named check and its part count on stdout')
+                continue
+            keys = {'field', 'reason', 'value', 'after', 'before'}
+            if value == 'run-id':
+                keys.add('copies')
+                if (type(rule.get('copies', 1)) is not int or rule.get('copies', 1) not in (1, 2)
+                        or not text(rule.get('after')) or not rule['after'].endswith(('"run": "', '"run":"', 'run='))):
+                    raise Failure('run-id needs the run field and one or two copies')
+            if not text(value) or value not in KINDS or set(rule) - keys:
                 raise Failure(f'unknown normalization for {field}')
             if any(not isinstance(rule.get(k, ''), str) for k in ('after', 'before')):
                 raise Failure(f'{field} needs literal context')
+            if value == 'seconds' and not (rule.get('after', '').endswith(('"seconds": ', '"seconds":'))
+                                           or text(rule.get('after')) and rule.get('before', '').startswith(' s')):
+                raise Failure('seconds needs literal timing context')
             if value == 'index-stat':
                 if field not in INDEXES or 'before' in rule or 'after' in rule:
                     raise Failure(f'index-stat requires one of {INDEXES}')

@@ -29,7 +29,8 @@ fn files(function: &str, ask: &Ask) -> Found<Option<Value>> {
             // Python takes a signed length. It checks the length only after opening a regular file.
             let size = ask.maybe("limit").map(|_| ask.number("limit")).transpose()?.unwrap_or(-1);
             let limit = (size != -1).then_some(size.max(0) as u64);
-            match safe_fs::read(&root, &name, limit)? {
+            let read = if ask.maybe("start").is_some() { safe_fs::read_start } else { safe_fs::read };
+            match read(&root, &name, limit)? {
                 Some(_) if size < -1 => return wrong("read length must be non-negative or -1"),
                 Some(data) => bytes(&data),
                 None => Value::Null,

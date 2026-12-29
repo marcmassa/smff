@@ -7,5 +7,17 @@ edition.workspace = true
 base = { path = "../base" }
 kernel = { path = "../kernel" }
 
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+signal-hook = { version = "=0.3.18", default-features = false }
+
+[features]
+probe = []
+
+[[example]]
+name = "checks_probe"
+path = "tests/probe/probe.rs"
+required-features = ["probe"]
+
 [lints]
 workspace = true

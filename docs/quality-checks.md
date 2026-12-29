@@ -120,6 +120,10 @@ passes without running. Cargo refuses a target that no selected package has (`--
 `--test <name>`, `--bin <name>`, `--example <name>`, `--bench <name>`), so such a target is
 dropped, and a check left with none of the targets it named passes without running.
 
+Cargo's dependency graph misses files a package reads from another package through
+`include_str!` or a symlink. Include those files in `paths` and declare a check
+that runs `cargo test --workspace` without a package selector.
+
 ```json
 {"id": "clippy-on-edit", "command": ["cargo", "clippy", "{owners:cargo}", "--all-targets", "--", "-D", "warnings"],
  "when": ["edit"], "paths": ["**/*.rs", "**/Cargo.toml"]},

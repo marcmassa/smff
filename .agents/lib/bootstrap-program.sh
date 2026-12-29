@@ -124,7 +124,8 @@ ask_taken() {
 within() {
     local late= began=$SECONDS
     set -m
-    "$2" &
+    # Bash 3.2 can say "child setpgid: Operation not permitted" here, and the group is right all the same.
+    { "$2" 2>&4 4>&- & } 4>&2 2>/dev/null
     job=$!
     set +m
     while kill -0 "$job" 2>/dev/null; do

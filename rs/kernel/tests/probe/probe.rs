@@ -12,11 +12,39 @@ use std::io::Read;
 
 use base::error::{Found, Trouble, wrong};
 use base::json::{Json, Value, parse_bytes};
+use kernel::{judge, look};
 
 use ask::{Ask, Give};
 
+fn judged(judge: &judge::Judge) -> Value {
+    let kind = format!("{:?}", judge.kind()).to_lowercase();
+    ask::dict([("root", judge.root().give()), ("program", judge.program().give()), ("kind", kind.give())])
+}
+
 fn answer(ask: &Ask) -> Found<Value> {
     let name = ask.text("ask")?;
+    match name {
+        "judge.of" => return Ok(judged(&judge::of(&ask.root()?, ask.text("running")?)?)),
+        "judge.for_worktree" => {
+            return Ok(judged(&judge::of(&ask.root()?, ask.text("running")?)?.for_worktree(&ask.path("worktree")?)?));
+        }
+        "judge.of_candidate" => {
+            let kind = match ask.text("kind")? {
+                "commit" => judge::Kind::Commit,
+                "installation" => judge::Kind::Installation,
+                _ => return wrong("unknown judge kind"),
+            };
+            let result = judge::of_candidate(&ask.root()?, &ask.path("start")?, &ask.bytes("answered")?, kind)?;
+            return Ok(judged(&result));
+        }
+        "look.seen" => return Ok(look::seen(&ask.path("path")?)?.map(|m| m.len()).give()),
+        "look.entry" => return Ok(look::entry(&ask.path("path")?)?.map(|m| m.is_symlink()).give()),
+        "look.read" => {
+            let Ok(limit) = u64::try_from(ask.number("limit")?) else { return wrong("negative read limit") };
+            return Ok(look::read(&ask.path("path")?, limit)?.as_deref().map(ask::bytes).give());
+        }
+        _ => {}
+    }
     [files::answer, modules::answer, installed::answer, told::answer]
         .iter()
         .find_map(|answer| answer(name, ask))
@@ -33,10 +61,11 @@ fn main() {
             let kind = match why {
                 Trouble::Missing(_) => "missing",
                 Trouble::Late(_) => "late",
+                Trouble::Stopped(_) => "stopped",
                 Trouble::Refused(_) => "refused",
                 Trouble::Other(_) => "other",
             };
-            vec![("raised".to_string(), why.said().give()), ("kind".to_string(), kind.give())]
+            vec![("raised".to_string(), why.to_string().give()), ("kind".to_string(), kind.give())]
         }
     };
     println!("{}", Value::Dict(found).to_json());

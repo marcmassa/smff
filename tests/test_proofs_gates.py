@@ -240,14 +240,23 @@ class FactoryTests(CheckTest):
         self.addCleanup(place.stop)
         os.environ.pop('HARNESS_MAIN_BRANCH', None)
 
+    def start(self):
+        said = super().start()
+        self.known()
+        return said
+
+    def known(self):
+        """Who merges: where a computer has no whole name, Git does not make one up."""
+        for who in ('name', 'email'):
+            self.git('config', 'user.' + who, 't@example.invalid')
+
     def test_r9_r10_integrate_and_done_use_the_same_main_line_and_a_verified_tree(self):
         for line in ('master', 'develop'):
             shutil.rmtree(str(self.shop))
             os.environ['HARNESS_VERIFY_DIR'] = str(self.root / ('verified-' + line))
             self.project()
             self.git('init', '-q', '-b', line)
-            for who in ('name', 'email'):
-                self.git('config', 'user.' + who, 't@example.invalid')
+            self.known()
             self.write('feature_list.json', json.dumps({'features': [{'id': 'F-1', 'name': 'total', 'status': 'pending', 'sdd': False}]}))
             manifest = json.loads((self.shop / '.agents/agentic.json').read_text())
             self.save_manifest(self.shop, dict(manifest, verification={'require_full_before_done': True}))

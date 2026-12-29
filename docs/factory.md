@@ -33,10 +33,22 @@ without touching the working tree and without a hosted service:
 `verify --queue [REV]` records a commit and returns at once; `verify --drain` verifies the
 queued commits not yet verified, oldest first, and skips a commit that another queued commit
 contains, so a branch of ten commits costs one run. One drain runs per repository: another
-returns at once, and a commit queued while the running one finishes is still picked up. A
-commit that cannot run (no `check.sh`, say) is reported as failed and leaves the queue without a result, and the drain goes on.
+returns at once, and a commit queued while the running one finishes is still picked up.
+Gone commits and missing programs leave the queue without a result. In Rust, a missing blob,
+a busy tree or a `check.sh` without execute permission leaves the affected commit queued.
+The drain reports it, tries the others and exits 2. Only a completed check can cover earlier
+commits. Fix the problem and run `verify --drain` again. To drop a commit, wait until hooks and
+verification are idle, then remove its entry from the array in `queue.json`.
+
 `verify --start` (alone or with `--queue`) launches the drain in the background, in a session
-of its own, logging to `drain.log` of the verification place.
+of its own, logging to `drain.log` of the verification place. The session leader runs
+`<python> <project>/.agents/lib/verify.py --root <worktree> --drain`, or in the Rust test
+build, `<smff> verify --root <worktree> --drain`. All paths are absolute.
+The Rust leader first runs `/bin/bash -pc <script> verify <id-or-empty> <smff> <worktree>`.
+If `state.lock` stays busy for a second, the hook logs the id before handing it over.
+If it cannot write `drain.log`, the handoff still runs with output sent to `/dev/null`.
+The shell then runs `<smff> verify --root <worktree> --queue <id>` before it becomes the drain.
+An order that ends must leave both processes running.
 
 `verify --install-hooks` adds `verify --queue --start` to the `post-commit` and `post-merge`
 hooks (wherever `core.hooksPath` puts them), keeping what they already hold: every commit

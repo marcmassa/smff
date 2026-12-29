@@ -7,11 +7,11 @@ from pathlib import Path
 import re
 import tempfile
 
-from . import observe, projects, rules
+from . import machine, observe, projects, rules
 from .observe import Failure
 
 KINDS = {'normal', 'broken', 'hostile'}
-OPTIONS = {'name', 'kind', 'project', 'args', 'stdin', 'normalize', 'accept', 'expected_exit', 'LC_ALL', 'TZ', 'umask'}
+OPTIONS = {'name', 'kind', 'project', 'args', 'stdin', 'normalize', 'accept', 'expected_exit', 'LC_ALL', 'TZ', 'umask', 'decides', 'may_unsee', 'writes', 'env'}
 
 
 def read(path):
@@ -60,9 +60,13 @@ def validate(plan):
                     or not 0 <= given['code'] <= 255 or not rules.text(given['reason'])):
                 raise Failure(f'{name}: expected_exit needs an exit code and a reason')
         try:
+            observe.overrides(case)
             rules.validate(case)
         except Failure as error:
             raise Failure(f'{name}: {error}') from error
+    if any({'decides', 'may_unsee', 'writes'} & case.keys() for case in plan['cases']):
+        import unseen
+        unseen.validate(plan['cases'])
     if KINDS - kinds:
         raise Failure(f'{plan["command"]}: missing cases: {", ".join(sorted(KINDS - kinds))}')
     if plan['git'] and not any(case['project'] == 'runs' for case in plan['cases']):
@@ -83,12 +87,13 @@ def strings(fields):
             for key, value in fields.items()}
 
 
-def answer(world, initial, command, case, timeout):
+def answer(world, initial, command, case, timeout, holder):
     if strings(observe.snapshot(world)) != initial:
         raise Failure('copy differs from seed before command')
     argv = [str(world / 'project') if arg == '{project}' else arg for arg in (*command, *case.get('args', []))]
     data = case.get('stdin', '').encode('utf-8', 'surrogateescape')
-    pid, code, out, err = observe.run(world, argv, data, timeout, case=case)
+    with machine.held(world, case['project'], holder):
+        pid, code, out, err = observe.run(world, argv, data, timeout, case=case)
     fields = observe.snapshot(world)
     fields.update(exit=code, stdout=out, stderr=err)
     rules.normalize(fields, case.get('normalize', []), world, pid)
@@ -162,6 +167,8 @@ def check(plan, *, python=None, rust, mode='compare', answers=None, timeout=5):
     kept = saved(answers, plan) if mode in ('verify', 'replay') else {}
     records = {}
     for case in plan['cases']:
+        if mode != 'record' and projects.lacks(case['project']):
+            continue
         name, side = case['name'], 'setup'
         try:
             with tempfile.TemporaryDirectory(prefix='twins ') as folder:
@@ -177,7 +184,7 @@ def check(plan, *, python=None, rust, mode='compare', answers=None, timeout=5):
                 else:
                     observe.copy(seed, left)
                     side = 'python'
-                    expected = answer(left, initial, python, case, timeout)
+                    expected = answer(left, initial, python, case, timeout, 'rust')
                     if mode == 'verify':
                         compare(old, expected, sides='kept / python')
                     if mode == 'record':
@@ -185,7 +192,7 @@ def check(plan, *, python=None, rust, mode='compare', answers=None, timeout=5):
                                    if initial.get(key) != expected.get(key)}
                         records[name] = dict(seed=digest(initial), changes=changes)
                 side = 'rust'
-                actual = answer(right, initial, rust, case, timeout)
+                actual = answer(right, initial, rust, case, timeout, 'python')
                 side = 'comparison'
                 compare(expected, actual, case.get('accept', []))
                 if case['kind'] == 'normal' or 'expected_exit' in case:

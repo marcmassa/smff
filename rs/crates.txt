@@ -1,5 +1,7 @@
 # Crates from the registry in Cargo.lock, including target-specific dependencies.
 rustix  Safe Unix file opens and process group signals unavailable together in std.
+signal-hook  Record INT, TERM and HUP in an atomic flag so gates unwind workers and stacks.
+signal-hook-registry  Register the signal handlers used by signal-hook.
 bitflags  Flags for rustix.
 errno  Platform errors for rustix.
 libc  System interfaces for rustix and errno.

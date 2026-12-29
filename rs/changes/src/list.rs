@@ -148,7 +148,7 @@ pub fn places(git: &Git, root: &Path, common: &Path, notes: &mut Vec<String>) ->
         let mut note = |said: &str| notes.push(format!("{} is not looked at: {said}", named(&folder)));
         if !is_first(&folder) && !is_ours(&folder, common) {
             note("it is no more a folder of this repository");
-        } else if in_verification_tree(&folder) {
+        } else if in_verification_tree(&folder)? {
             // Anybody can write that mark, so it is said of one in another place.
             let place = std::env::var_os("HARNESS_VERIFY_DIR")
                 .map_or_else(|| verification_place(root, Some(common)), |own| Ok(own.into()))?;

@@ -232,7 +232,7 @@ class Crates(unittest.TestCase):
         members = re.search(r'members = \[(.*?)\]', (ROOT / 'rs/Cargo.toml').read_text(), re.S)[1]
         self.assertEqual(sorted(re.findall(r'"(\w+)"', members)), sorted(folders))
         self.assertEqual(sorted(rust_check.MODULE_BYTES), sorted(folders - {'smff'}))
-        asked = re.findall(r'^    (\w+)::serve,$', (ROOT / 'rs/smff/src/main.rs').read_text(), re.M)
+        asked = re.findall(r'\b(\w+)::serve[(),]', (ROOT / 'rs/smff/src/main.rs').read_text())
         self.assertEqual(sorted(asked), sorted(folders - {'smff', 'base', 'kernel'}))
         # Who opens an empty one reads that it is. `changes` is filled by its own feature (FEAT-015).
         for name in sorted(folders - {'changes'}):

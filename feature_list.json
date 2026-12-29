@@ -448,6 +448,46 @@
         "assurance": "declared-unmanaged-no-roles"
       },
       "proofs": 1
+    },
+    {
+      "id": "FEAT-024",
+      "name": "rust-gates",
+      "title": "The gates in Rust, built and not switched",
+      "description": "checks, pace, proofs, flow and factory in Rust, compared with the Python case by case. No project uses them until FEAT-025 switches them.",
+      "type": "feature",
+      "status": "in_progress",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S23",
+      "spec_approval": {
+        "spec_digest": "8d9cdc070cc9ac307a6cb339d29ce7ad3c83e8e485b6fd0a8725ca474906d578",
+        "task_digest": "a3fa2dd0e7f162d7f7a2752dc6dc920f2e8982ac6185be7cd8e46cd9e52cef29",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-28: «apruebo»; the name of a project taken out, 2026-12-29: «apruebo las dos»",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "proofs": 1
+    },
+    {
+      "id": "FEAT-026",
+      "name": "suite-passes",
+      "title": "A suite that passed is not run again for the same content",
+      "description": "SMFF keeps the pass of each of its own suites and does not repeat it before a merge while nothing that it depends on has changed. No project sees a change.",
+      "type": "feature",
+      "status": "in_progress",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S24",
+      "spec_approval": {
+        "spec_digest": "cfb3a8a79901a663257063b9f35152722dd0e609fae7f37c398074c536a28657",
+        "task_digest": "383f42678078f18936ea566a207e79c2fa31e792fd847f878059922c6a2f9a86",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-29: «apruebo las dos»",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "proofs": 1
     }
   ]
 }

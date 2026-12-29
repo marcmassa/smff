@@ -1,8 +1,8 @@
 """FEAT-021. Break one rule at a time in throwaway checkouts, using the same check as the suite."""
+from concurrent.futures import ThreadPoolExecutor
 import json
 import os
 from pathlib import Path
-import re
 import shlex
 import shutil
 import unittest
@@ -11,23 +11,13 @@ from unittest.mock import patch
 import rust_check
 import rust_crates
 from program_support import BOOT, PROGRAM, ROOT, ProgramTest, script, source_digest
+from rust_support import CATALOGUE, Small
 
-CATALOGUE = Path('.agents/schemas/modules.json')
+SUITES = ('test_rust', 'test_rust_code', 'test_rust_kept')
 FETCH = 'cargo fetch --locked --manifest-path=rs/Cargo.toml'
 
 
-class Rules(ProgramTest):
-    def setUp(self):
-        super().setUp()
-        self.here = self.checkout()
-        self.rs = self.here / 'rs'
-        (self.here / CATALOGUE).parent.mkdir()
-        shutil.copyfile(ROOT / CATALOGUE, self.here / CATALOGUE)
-
-    def rejected(self, reason):
-        with self.assertRaisesRegex(rust_check.Refusal, reason):
-            rust_check.check(self.here)
-
+class Rules(Small):
     def test_r8_crate_outside_the_list(self):
         path = self.rs / 'crates.txt'
         lines = path.read_text().splitlines(keepends=True)
@@ -63,7 +53,6 @@ class Rules(ProgramTest):
         config.parent.mkdir()
         config.touch()
         work = self.root / 'copy'
-        work.mkdir()
         with self.assertRaisesRegex(rust_check.Refusal, 'Cargo would read .*config'):
             rust_check.prepare(self.here, work)
 
@@ -113,58 +102,62 @@ class Rules(ProgramTest):
         script(self.here / 'bin/example', '#!/usr/bin/env python3\npass\n')
         self.rejected('new.*program.*bin/example')
 
-    def only_base(self):
-        """Leave `smff` with `base`: the faults are found the same, and the time does not grow with each unit."""
-        kept = ('smff', 'base')
-        for path in self.rs.glob('*/Cargo.toml'):
-            if path.parent.name not in kept:
-                shutil.rmtree(path.parent)
-        for name, pattern, new in (
-                ('Cargo.toml', r'(?s)members = \[.*?\]', f'members = {json.dumps(kept)}'),
-                ('smff/Cargo.toml', r'(?m)^(?!base )\w+ = \{ path = .*\n', ''),
-                ('smff/src/main.rs', r'(?s)const UNITS: .*?\];', 'const UNITS: [Serve; 0] = [];'),
-                ('Cargo.lock', r'(?ms)^\[\[package\]\]\nname = "(?!smff"|base")[^"]+"\nversion = "[^"]+"\n(?!source).*?(?=^\[\[|\Z)', ''),
-                ('Cargo.lock', r'(?s)(name = "smff".*?dependencies = \[).*?\]', r'\1\n "base",\n]')):
-            path = self.rs / name
-            text, count = re.subn(pattern, new, path.read_text())
-            self.assertTrue(count, name)
-            path.write_text(text)
+    faults = None
 
-    def test_r8_compiler_checks_in_a_copy(self):
-        self.only_base()
-        # Reuse the dependencies and target of this copy. Restore each file before the next fault.
-        marker = self.root / 'ran'
-        wrapper = script(self.root / 'planted', f'#!/bin/sh\ntouch {shlex.quote(str(marker))}\nexit 1\n')
-        folder = self.here / '.cargo'
-        folder.mkdir()
-        (folder / 'config.toml').write_text(f'[build]\nrustc-wrapper = {json.dumps(str(wrapper))}\n')
-        elsewhere = self.root / 'other target'
-        with patch.dict(os.environ, RUSTC_WRAPPER=str(wrapper), CARGO_TARGET_DIR=str(elsewhere)):
-            work = self.root / 'build'
-            work.mkdir()
-            rs, env = rust_check.prepare(self.here, work)
-            main = rs / 'smff/src/main.rs'
-            original = main.read_text()
-            (rs / 'smff/payload').write_bytes(bytes(rust_check.PROGRAM_BYTES))
-            for reason, source in (
-                    ('cargo fmt', 'fn main() {let   _x=1;}\n'),
-                    ('identity_op|identity-op', 'fn main() {\n    let _ = 1 + 0;\n}\n'),
-                    ('unsafe.*block', original + '\n#[test]\nfn bad() {\n    unsafe { std::env::remove_var("BAD") };\n}\n'),
-                    ('deliberately broken', original + '\n#[test]\nfn fails() {\n    panic!("deliberately broken");\n}\n'),
-                    (f'release/smff.*exceeds {rust_check.PROGRAM_BYTES}',
-                     original.replace('ExitCode {\n', 'ExitCode {\n    std::hint::black_box(include_bytes!("../payload"));\n', 1))):
-                with self.subTest(reason=reason):
-                    main.write_text(source)
-                    try:
-                        with self.assertRaisesRegex(rust_check.Refusal, reason):
-                            rust_check.verify(rs, env)
-                    finally:
-                        main.write_text(original)
-        self.assertFalse(marker.exists() or elsewhere.exists())
-        self.assertTrue((self.rs / 'target/release/smff').is_file())
+    @staticmethod
+    def break_code():
+        """From nothing each fault takes long: these begin with the first test."""
+        if not Rules.faults:
+            Rules.faults = ThreadPoolExecutor(1).submit(Rules('break_code').break_each)
+        return Rules.faults
+
+    def break_each(self):
+        made = self.make().result()[0]
+        wrapper = script(made / 'planted', f'#!/bin/sh\ntouch {shlex.quote(str(made / "wrapped"))}\nexit 1\n')
+        planted = dict(RUSTC_WRAPPER=str(wrapper), CARGO_TARGET_DIR=str(made / 'elsewhere'))
+        original, faults = (made / 'checkout/rs/smff/src/main.rs').read_text(), []
+        for reason, source in (
+                (f'release/smff.*exceeds {rust_check.PROGRAM_BYTES}',
+                 original.replace('ExitCode {\n', 'ExitCode {\n    std::hint::black_box(include_bytes!("../payload"));\n', 1)),
+                ('deliberately broken', original + '\n#[test]\nfn fails() {\n    panic!("deliberately broken");\n}\n'),
+                ('unsafe.*block', original + '\n#[test]\nfn bad() {\n    unsafe { std::env::remove_var("BAD") };\n}\n'),
+                ('identity_op|identity-op', 'fn main() {\n    let _ = 1 + 0;\n}\n'),
+                ('cargo fmt', 'fn main() {let   _x=1;}\n')):
+            there = made / f'fault {len(faults)}'
+            shutil.copytree(made / 'checkout', there)
+            script(there / '.cargo/config.toml', f'[build]\nrustc-wrapper = {json.dumps(str(wrapper))}\n')
+            (there / 'rs/smff/src/main.rs').write_text(source)
+            if 'payload' in source:
+                (there / 'rs/smff/payload').write_bytes(bytes(rust_check.PROGRAM_BYTES))
+            faults.append((reason, there))
+        with ThreadPoolExecutor(2) as pool:
+            said = list(pool.map(lambda fault: self.from_nothing(fault[1], **planted), faults))
+        return planted, [(*fault, *one) for fault, one in zip(faults, said)]
+
+    def test_r8_each_fault_of_the_code(self):
+        planted, faults = self.break_code().result()
+        self.assertEqual(len(faults), 5)
+        for reason, there, code, said in faults:
+            with self.subTest(reason=reason, after='nothing'):
+                self.told(reason, code, said)
+            with self.subTest(reason=reason, after='a good run'), patch.dict(os.environ, planted):
+                self.after_good(reason, there)
+            self.assertFalse((there / 'rs/target').exists())
+        self.assertFalse((self.made / 'wrapped').exists() or (self.made / 'elsewhere').exists())
+        self.assertTrue((self.folder / 'target/release/smff').is_file())
+
+    def test_r8_r10_missing_tools_after_a_good_run(self):
+        with patch.dict(os.environ, PATH='/nowhere'):
+            self.rejected('cargo in PATH')
+        with patch.dict(os.environ, BASE_REGISTRY=str(self.root / 'empty')):
+            self.rejected('cargo fetch --locked')
 
 
 class Installation(ProgramTest):
+    @classmethod
+    def setUpClass(cls):
+        Rules.break_code()
+
     def without_rust(self):
         tools = self.root / 'without Rust'
         tools.mkdir()
@@ -178,18 +171,19 @@ class Installation(ProgramTest):
         return str(tools)
 
     def test_r8_checkout_needs_rust(self):
-        said = self.command(ROOT, 'bash', 'tests/test_rust.sh', 'Installation.test_r8_suite_and_ci',
-                            PATH=self.without_rust(), HARNESS_CHECK_SESSION=str(os.getpid()), code=1)
-        self.assertIn('cargo', said.stderr)
-        self.assertIn('PATH', said.stderr)
+        path = self.without_rust()
+        for suite in SUITES:
+            said = self.command(ROOT, 'bash', f'tests/{suite}.sh', PATH=path, HARNESS_CHECK_SESSION=str(os.getpid()), code=1)
+            self.assertIn('cargo', said.stderr)
+            self.assertIn('PATH', said.stderr)
 
     def test_r8_one_fetch_line_for_an_empty_registry(self):
-        said = self.command(ROOT, 'bash', 'tests/test_rust.sh', 'Installation.test_r8_suite_and_ci',
-                            BASE_REGISTRY=str(self.root / 'empty'), HARNESS_CHECK_SESSION=str(os.getpid()), code=1)
-        [line] = (said.stdout + said.stderr).splitlines()
-        self.assertIn('cargo fetch', line)
-        self.assertEqual(shlex.split(line[line.index('cargo fetch'):]),
-                         ['cargo', 'fetch', '--locked', f'--manifest-path={ROOT}/rs/Cargo.toml'])
+        for suite in SUITES:
+            said = self.command(ROOT, 'bash', f'tests/{suite}.sh', BASE_REGISTRY=str(self.root / 'empty'),
+                                HARNESS_CHECK_SESSION=str(os.getpid()), code=1)
+            [line] = (said.stdout + said.stderr).splitlines()
+            self.assertEqual(shlex.split(line[line.index('cargo fetch'):]),
+                             ['cargo', 'fetch', '--locked', f'--manifest-path={ROOT}/rs/Cargo.toml'])
 
     def test_r8_project_passes_without_rust(self):
         project = self.root / 'project'
@@ -203,7 +197,8 @@ class Installation(ProgramTest):
 
     def test_r8_suite_and_ci(self):
         suites = (ROOT / 'tests/run-suites.sh').read_text().split('SUITES="', 1)[1].split('"', 1)[0].split()
-        self.assertEqual(suites.count('test_rust'), 1)
+        for suite in SUITES:
+            self.assertEqual(suites.count(suite), 1, f'{suite} in tests/run-suites.sh')
         ci = (ROOT / '.github/workflows/ci.yml').read_text()
         self.assertIn(FETCH, ci.split('run: ./check.sh')[0])
 

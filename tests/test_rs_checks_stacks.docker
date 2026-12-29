@@ -1,0 +1,93 @@
+# Installed first in PATH with the absolute test interpreter. A bad call fails even a negative test.
+import json
+import os
+from pathlib import Path
+import signal
+import sys
+
+env = os.environ
+try:
+    _, compose, option, argument, action, key, mark = sys.argv
+    assert (compose, option, argument) == ('compose', '-f', 'a file;$')
+    assert key in ('db', 'broker') and action in ('up', 'down')
+    assert mark == env['MARK'] and env['GIT_SENTINEL'] == 'kept'
+    assert os.fsencode(env['RAW']) == b'\xff'
+    assert os.getcwd() == env['EXPECT_ROOT']
+    name = env['HARNESS_STACK_NAME']
+    assert name.rsplit('-', 2)[1] == key
+    assert os.getpgrp() == os.getpid()
+    assert not any(k.startswith('_SMFF_') for k in env)
+    assert 'SERVICE' not in env
+    owner = int(name.split('-')[-1])
+    if action == 'up':
+        assert owner == os.getppid()
+        registry = Path(env['REGISTRY'])
+        # No concurrent writer in this test mode.
+        if env.get('REGISTERED'):
+            assert any(r['name'] == name and r['pid'] == owner for r in json.loads(registry.read_bytes()))
+    mode = env.get(action.upper(), '')
+    with open('log', 'a') as log:
+        print(action, name, os.getpid(), os.getsid(0), file=log)
+    if mode in ('large', 'large-error'):
+        if action == 'up':
+            os.write(1, b'EARLY=one\n')
+        for _ in range(70):
+            os.write(1, b'x' * (1 << 20))
+        os.write(1, b'\nLATE=two\n')
+        if mode == 'large-error':
+            os.write(2, ('prefix' + '🌔'*1499 + '!').encode())
+            sys.exit(6)
+    if mode == 'fail':
+        if action == 'up':
+            os.write(1, b'IGNORED=error\n' * 9000)
+            os.write(2, ('x' * 100000 + 'é' * 1499 + '!').encode())
+        else:
+            os.write(1, b'first')
+            os.write(2, b'-middle-')
+            os.write(1, b'last')
+        sys.exit(3)
+    if mode == 'signal':
+        os.kill(os.getpid(), signal.SIGTERM)
+    if mode in ('wait', 'stubborn', 'hold', 'left', 'closed'):
+        if mode in ('stubborn', 'left'):
+            signal.signal(signal.SIGTERM, signal.SIG_IGN)
+        if mode in ('wait', 'stubborn', 'left'):
+            # Handshake from the last generation. In 'left' even the leader is gone.
+            child = os.fork()
+            if child:
+                if mode == 'left':
+                    os._exit(0)
+                os.waitpid(child, 0)
+                sys.exit(0)
+        if mode == 'closed':
+            os.close(1)
+            os.close(2)
+        with open('events', 'w') as stream:
+            print(os.getpid(), file=stream)
+        if mode == 'hold':
+            signal.alarm(12)
+            assert os.read(0, 1) == b'x'
+        else:
+            signal.alarm(16)
+            signal.pause()
+    if action == 'up':
+        for port in range(43001, 43004):
+            try:
+                with open(str(port), 'x') as slot:
+                    slot.write(name)
+                break
+            except FileExistsError:
+                continue
+        else:
+            raise AssertionError('no free test port')
+        print('SERVICE=tcp://127.0.0.1:' + str(port))
+    else:
+        for slot in Path('.').glob('4300?'):
+            if slot.read_text() == name:
+                slot.unlink()
+        if env.get('CAUSE'):
+            with open('events', 'w') as stream:
+                print(os.getpid(), file=stream)
+except Exception:
+    Path(__file__).with_name('unexpected').write_text(repr(sys.argv))
+    raise

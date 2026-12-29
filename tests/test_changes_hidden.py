@@ -271,8 +271,11 @@ class HiddenTest(ChangesTest):
         self.save()
         closed.chmod(0o600)
         self.addCleanup(closed.chmod, 0o700)
-        with self.assertRaisesRegex(ValueError, 'closed/in.txt cannot be looked at'):
-            self.read()
+        # With a filter, as Git LFS leaves in the settings of a computer, it is Git that cannot enter.
+        for name, value in (('user.name', 'x'), ('filter.of-the-person.clean', 'cat')):
+            self.git('config', name, value)
+            with self.assertRaisesRegex(ValueError, "closed/in.txt cannot be looked at|unable to access 'closed/.gitattributes': Permission denied"):
+                self.read()
 
     def test_r3_an_object_that_is_not_here_of_a_file_that_nobody_touched(self):
         blob = self.commit('HEAD:b.txt')

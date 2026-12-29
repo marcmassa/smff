@@ -3,10 +3,8 @@
     test_rs_modules.sh [NAME ...]    those tests of today, each of their calls asked to both; without one, all of this and TODAY
 """
 from contextlib import redirect_stderr, redirect_stdout
-import inspect
 import io
 import json
-import os
 from pathlib import Path
 import random
 import sys
@@ -15,83 +13,12 @@ import unittest
 from unittest import mock
 
 import rs_probe
-from rs_probe import Raised, ask, ended
+from rs_modules_support import WORKS, LOOKS, ONE, PACE, SMALL, FILES, VALUES, BYTES, UNSEEN, DEEPEST, question, Case
 
 import optional  # noqa: E402  (rs_probe puts .agents/lib in the path)
 import spec_paths  # noqa: E402
 
 TODAY = ('test_spec_dirs', 'test_modules.CatalogueTests', 'test_modules.SelectionTests', 'test_modules.InstalledTests')
-# For `catalogue` and `gate` the Python answers in another way: only ModuleTests asks them.
-WORKS = {f'{module.__name__}.{name.lstrip("_")}': getattr(module, name) for module, names in (
-    (optional, '_manifest _valid _lacks selection owner missing installed settings_on needs require_configured require_command'),
-    (spec_paths, 'spec_dir_name dir_names spec_dir_relative spec_dir_forms find_spec_dir resolve_spec_dir accepted_spec_dirs gate_spec_dir '
-                 'feature_for_dir load_features')) for name in names.split()}
-WORDS = {'source': 'framework', 'where': 'place', 'dirname': 'folder', 'name': 'command'}
-# The Python ends with one of these, and a traceback, at a shape that it does not expect. The Rust says an error.
-CRASH = KeyError, TypeError, AttributeError, RecursionError, IndexError
-# Python 3.14 takes a path that cannot be looked at as one that is not there. The Rust stops, as those before it.
-LOOKS = unittest.skipUnless(sys.version_info < (3, 14) and os.geteuid(), 'no error to see')
-
-ONE = {'purpose': 'One', 'paths': ['.agents/lib/one.py', 'docs/one/', 'docs/one.md'], 'commands': ['go', 'go-on'],
-       'settings': ['one', 'on.enabled', 'deep.a.b'], 'listeners': ['.agents/lib/one.py']}
-PACE = {'purpose': '', 'paths': ['.agents/lib/affected.py'], 'settings': ['plan.enabled'], 'commands': []}
-ODD = {'purpose': 'ñ', 'needs': ['one'], 'paths': ['odd//a/./b.py', 'two/'], 'settings': [], 'commands': ['two']}
-SMALL = {'format_version': 1, 'on_by_default': ['on.enabled'], 'modules': {'one': ONE, 'pace': PACE, "it's": ODD}}
-FILES = '.agents/lib/one.py', 'docs/one/a', 'docs/one.md', '.agents/lib/affected.py', 'odd/a/b.py', 'two/.hidden'
-VALUES = (None, True, False, 0, 1, -0.0, 0.5, float('nan'), 10 ** 30, '', ' ', 'yes', [], [0], {}, {'a': None}, {'a': {}}, {'a': []}, {'a': [], 'b': 1},
-          {'enabled': False}, {'enabled': {'x': 0}}, {'a': {'b': 1}}, {'a': {'b': {}}}, {'a': {'b': 0}})
-BYTES = (b'', b'{', b'[]', b'null', b'{"a": 1 "b"}', b'{"a"\r\n: 1,\r\n x}', b'\xef\xbb\xbf{}', b'{"a": "\xff"}', b'{"a": "\xed\xa0\x80"}',
-         b'\xff\xfe{\x00}\x00', b'{"modules": ' + b'9' * 4400 + b'}', b'{} {}')
-DEEPEST = b'[' * 200000
-
-
-def question(name, *args, **more):
-    """What to ask to the Rust for a call of the Python, or None for a call that it says in another way."""
-    given = {WORDS.get(key, key): value for key, value in inspect.signature(WORKS[name]).bind(*args, **more).arguments.items()}
-    if name.startswith('optional.'):
-        given.update(framework=given.get('framework') or optional.ROOT, root=given.get('root', optional.ROOT))
-        modules = given.pop('valid', given.pop('modules', None))
-        other = modules is not None and modules != optional.catalogue()
-        if other or name == 'optional.require_configured' and Path(given['root']) != optional.ROOT:
-            return None
-    return None if given.pop('exists', None) else (name, given)
-
-
-class Case(unittest.TestCase):
-    def setUp(self):
-        directory = tempfile.TemporaryDirectory()
-        self.addCleanup(directory.cleanup)
-        self.root = Path(directory.name).resolve() / 'a project'
-        self.root.mkdir()
-
-    def put(self, relative, said=b''):
-        path = self.root / relative
-        path.parent.mkdir(parents=True, exist_ok=True)
-        path.write_bytes(said if isinstance(said, bytes) else json.dumps(said).encode())
-
-    def lose(self, *names):
-        for name in names:
-            (self.root / name).unlink()
-
-    def compare(self, mine, name, stricter=False, **values):
-        """Both say the same; with `stricter`, the Rust may say an error of its own."""
-        two = ended(ask, name, errors=Raised, **values)
-        try:
-            one = ended(mine)
-        except CRASH:
-            return self.assertEqual(two[0], 'raised', (name, values))
-        if not (stricter and two[0] == 'raised'):
-            self.assertEqual(json.dumps(one), json.dumps(two), (name, values))
-
-    def same(self, name, *args, stricter=False, **more):
-        name = f'{self.of}.{name}'
-        if 'root' in inspect.signature(WORKS[name]).parameters:
-            args = self.root, *args
-        self.compare(lambda: WORKS[name](*args, **more), name, stricter, **question(name, *args, **more)[1])
-
-    def refused(self, why, name, **values):
-        with self.assertRaisesRegex(Raised, why):
-            ask(f'{self.of}.{name}', root=self.root, **values)
 
 
 class ModuleTests(Case):
@@ -212,10 +139,10 @@ class ModuleTests(Case):
         (folder / 'a').unlink()
         folder.rmdir()
         one.unlink()
-        for path in (one, folder):
+        for path in (one, folder):  # R4 of FEAT-024: for Python a loop and what is below a file are not there
             for to in ('affected.py', '../two', 'one', 'one.py', 'none', '.', '/dev/null', 'affected.py/x', 'one.md'):
                 path.symlink_to(to)
-                self.files('one')
+                self.files('one', stricter=UNSEEN)
                 path.unlink()
         one.mkdir()
         self.put('docs/one')
@@ -225,13 +152,14 @@ class ModuleTests(Case):
     def test_r3_a_place_that_cannot_be_looked_at_is_an_error(self):
         for place, module in (('.agents/lib', 'one'), ('two', "it's")):
             (self.root / place).chmod(0)
-            self.files(module)
+            self.files(module, stricter='Permission denied' if place == 'two' else False)
+            self.refused('Permission denied', 'missing', module=module)
             (self.root / place).chmod(0o700)
         self.changed(paths=['x' * 300])
         self.files('one')
         self.refused('File name too long', 'installed', module='one')
         self.changed(paths=['a\0b', '\ud800', '', '..', '../a project/docs/one.md', '/etc/hosts', '/etc/', 'docs/one.md/.', 'docs/one.md/'])
-        self.files('one')
+        self.files('one', stricter=UNSEEN)
 
     def test_r3_who_has_a_path(self):
         for paths in (ONE['paths'], [*ONE['paths'], '', '/', '//', '/x', '.', '..', '../up/']):
@@ -304,25 +232,25 @@ FEATURES = [{}, {'id': 'F-1'}, {'name': 'sample'}, {'id': '/etc', 'name': 'x'}, 
 class PlaceTests(Case):
     of = 'spec_paths'
 
-    def places(self, feature):
+    def places(self, feature, **how):
         self.same('spec_dir_name', feature)
         self.same('dir_names', feature)
         for base in ('specs', '.kiro/specs', ''):
             self.same('spec_dir_relative', feature, base)
             self.same('spec_dir_forms', feature, base)
-            self.same('accepted_spec_dirs', feature, base)
-            self.same('gate_spec_dir', feature, base)
+            self.same('accepted_spec_dirs', feature, base, **how)
+            self.same('gate_spec_dir', feature, base, **how)
         for more in ({}, dict(marker='tasks.md'), dict(marker=''), dict(bases=['.kiro/specs', 'specs/.']), dict(bases=[])):
-            self.same('find_spec_dir', feature, **more)
-            self.same('resolve_spec_dir', feature, **more)
+            self.same('find_spec_dir', feature, **more, **how)
+            self.same('resolve_spec_dir', feature, **more, **how)
 
-    def printed(self, asked, root):
+    def printed(self, asked, root, stricter=False):
         def python():
             with redirect_stdout(io.StringIO()) as out, redirect_stderr(io.StringIO()) as errors:
                 if spec_paths.main(['--root', str(root), asked]):
                     raise ValueError(errors.getvalue().strip())
             return out.getvalue().strip()
-        self.compare(python, 'spec_paths.printed', root=root, asked=asked)
+        self.compare(python, 'spec_paths.printed', stricter, root=root, asked=asked)
 
     def test_r3_the_folders_that_are_there(self):
         new, legacy, kiro = 'specs/F-1-sample', 'specs/sample', '.kiro/specs/F-1-sample'
@@ -339,11 +267,11 @@ class PlaceTests(Case):
         new = self.root / 'specs/F-1-sample'
         for to in ('none', 'F-1-sample', 'sample', 'sample/tasks.md', '/dev/null', 'sample/tasks.md/x'):
             new.symlink_to(to)
-            self.places(WHOLE)
+            self.places(WHOLE, stricter=UNSEEN)
             new.unlink()
         self.put('specs/F-1-sample')
         for feature in (WHOLE, *FEATURES):
-            self.places(feature)
+            self.places(feature, stricter=UNSEEN)
 
     @LOOKS
     def test_r3_a_place_that_cannot_be_looked_at_is_an_error(self):
@@ -368,9 +296,10 @@ class PlaceTests(Case):
                      {'features': {}}, {}, [WHOLE]):
             if said is not None:
                 self.put(name, said)
-            self.same('load_features')
+            broken = isinstance(said, bytes) and 'feature_list.json is not valid|codec can.t decode|has no features'
+            self.same('load_features', stricter=broken)
             for asked in ('F-1', 'sample', '/etc', '', '1'):
-                self.printed(asked, self.root)
+                self.printed(asked, self.root, broken)
 
     def test_r3_what_the_hook_reads(self):
         link = self.root.parent / 'link'

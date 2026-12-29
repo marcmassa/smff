@@ -196,7 +196,9 @@ class HostileTests(PanelTest):
     def test_r4_a_git_that_hangs_or_says_too_much_is_cut(self):
         self.features(feature(1, 'login'))
         self.start()
-        with mock.patch.object(panel_git, 'SECONDS', 0.001):
+        slow = self.write('slow/git', '#!/bin/sh\nexec sleep 60\n', self.root)  # the real one can end before any limit
+        slow.chmod(0o755)
+        with mock.patch.object(panel_git, 'SECONDS', 0.1), mock.patch.dict(os.environ, PATH=str(slow.parent) + os.pathsep + os.environ['PATH']):
             raw = self.read()
         self.assertEqual((len(raw['features']), raw['retry'], self.codes(raw)), (1, True, ['git']))
         self.assertIn('took more than', raw['problems'][0]['why'])

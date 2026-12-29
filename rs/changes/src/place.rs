@@ -110,8 +110,8 @@ fn left(folder: &Path, process: &str, user: u32) -> Option<Option<File>> {
         }
         Err(why) if why.kind() == ErrorKind::NotFound => {
             let bare = fs::read_dir(folder).ok()?.all(|one| one.is_ok_and(|one| one.file_name() == NEW));
-            let alive = |number| process_start(number).is_some();
-            (bare && alive(id().into()) && !alive(process.parse().ok()?)).then_some(None)
+            let alive = |number| Some(process_start(number).ok()?.is_some()); // not known is not ended
+            (bare && alive(id().into())? && !alive(process.parse().ok()?)?).then_some(None)
         }
         _ => None,
     }

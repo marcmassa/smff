@@ -43,5 +43,5 @@ fn only_a_regular_file_with_a_limit_is_read() {
     std::fs::write(&place, vec![b' '; LIST as usize + 1]).unwrap();
     let large = read_text(&place);
     std::fs::remove_file(&place).unwrap();
-    assert_eq!(large, Err(Trouble::Refused(format!("'{}' is larger than 8 MB", place.display()))));
+    assert_eq!(large, Err(Trouble::Refused(format!("'{}' is larger than 8000000 bytes", place.display()))));
 }

@@ -54,8 +54,8 @@ fn a_list_that_is_too_large_is_an_error() {
     std::fs::write(root.join("feature_list.json"), list).unwrap();
     let (said, printed) = (load_features(&root), printed(&root, "F-1"));
     std::fs::remove_dir_all(&root).unwrap();
-    assert!(said.unwrap_err().said().ends_with("feature_list.json' is larger than 8 MB"));
-    assert!(printed.unwrap_err().said().contains("larger than 8 MB"));
+    assert!(said.unwrap_err().said().ends_with("feature_list.json' is larger than 8000000 bytes"));
+    assert!(printed.unwrap_err().said().contains("larger than 8000000 bytes"));
 }
 
 #[test]

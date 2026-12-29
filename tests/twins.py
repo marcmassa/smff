@@ -4,11 +4,40 @@ from pathlib import Path
 import shlex
 import signal
 import sys
+import time
 
 import twins
 
 
+def project():
+    parser = argparse.ArgumentParser(description="Run an argv in a private twins project. With no argv, time creation.")
+    parser.add_argument('--holder', choices=['python', 'rust'], default='python')
+    parser.add_argument('--timeout', type=float, default=5)
+    parser.add_argument('name', choices=sorted(twins.projects.PROJECTS) + ['all'])
+    parser.add_argument('argv', nargs=argparse.REMAINDER)
+    args = parser.parse_args(sys.argv[2:])
+    names = sorted(twins.projects.PROJECTS) if args.name == 'all' else [args.name]
+    for name in names:
+        start = time.monotonic()
+        with twins.projects.temporary(name, holder=args.holder) as world:
+            if not args.argv:
+                print(f'{name} {(time.monotonic() - start) * 1000:.1f} ms')
+                continue
+            _, code, out, err = twins.observe.run(world, args.argv, timeout=args.timeout, case={'project': name})
+            sys.stdout.buffer.write(out)
+            sys.stderr.buffer.write(err)
+            if code:
+                return code
+    return 0
+
+
 def main():
+    if sys.argv[1:2] == ['project']:
+        try:
+            sys.exit(project())
+        except (OSError, ValueError, twins.Failure) as error:
+            sys.exit(f'twins: {error}')
+
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument('mode', choices=['compare', 'record', 'verify', 'replay'])
     parser.add_argument('cases', type=Path)

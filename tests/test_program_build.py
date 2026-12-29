@@ -115,7 +115,7 @@ class SourceTests(ProgramTest):
         [crate] = cache.glob('*/bitflags-*.crate')
         whole, folder = crate.read_bytes(), self.root / 'unpacked'
         with tarfile.open(crate) as packed:
-            packed.extractall(folder, filter='data')
+            packed.extractall(folder, **({'filter': 'data'} if hasattr(tarfile, 'data_filter') else {}))  # Python 3.10 may not have it
         [inside] = folder.iterdir()
         manifest = inside / 'Cargo.toml'
         manifest.write_text(manifest.read_text().replace('build = false', 'build = "build.rs"'))

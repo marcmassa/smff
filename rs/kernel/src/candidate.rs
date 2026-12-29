@@ -6,7 +6,7 @@ use base::error::{Found, Trouble, wrong};
 use base::json::Value;
 use base::text::from_system;
 
-use crate::git_state::{self, is_object_id, require_repository};
+use crate::git_state::{self, Env, MADE, is_object_id, require_repository};
 
 /// Written after the review, so it is not of the candidate.
 pub const STATE_PATHS: [&str; 2] = ["feature_list.json", "progress/"];
@@ -20,14 +20,14 @@ pub struct Entry {
 
 // With the filters of the project, as the Python: without them, one with Git LFS would never be clean, and could not close.
 fn git(root: &Path, args: &[&str]) -> Found<Option<Vec<u8>>> {
-    let ended = git_state::git(root, args, None)?;
+    let ended = git_state::git(root, &[&MADE[..], args].concat(), None)?;
     Ok(ended.well().then_some(ended.out))
 }
 
 fn status(root: &Path, more: &[&str]) -> Found<String> {
     let args = [&["status", "--porcelain=v1", "-z", "--untracked-files=all"], more].concat();
-    let Some(out) = git(root, &args)? else { return wrong("cannot read working tree state") };
-    Ok(from_system(&out))
+    let ended = git_state::git_list(Env::All, root, &args, None)?;
+    if ended.well() { Ok(from_system(&ended.out)) } else { wrong("cannot read working tree state") }
 }
 
 // Revisions reach Git before '--'. They must never turn into options such as --output or --textconv.
@@ -77,7 +77,7 @@ pub fn worktree_clean(root: &Path) -> Found<bool> {
 
 pub fn paths_in_history(root: &Path, folder: &str) -> Found<BTreeSet<String>> {
     require_repository(root)?;
-    if git(root, &["rev-parse", "--verify", "-q", "HEAD^{commit}"])?.is_none() {
+    if !git_state::has_commit(root)? {
         return Ok(BTreeSet::new());
     }
     let args = ["log", "--format=", "--name-only", "-z", "--no-renames", "HEAD", "--", folder];

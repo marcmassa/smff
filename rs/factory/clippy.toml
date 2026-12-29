@@ -1,0 +1,21 @@
+# "Could not know" is never "no" in a gate.
+disallowed-methods = [
+    { path = "std::path::Path::exists", reason = 'an error is taken for "no": use kernel::look' },
+    { path = "std::path::Path::is_file", reason = 'an error is taken for "no": use kernel::look' },
+    { path = "std::path::Path::is_dir", reason = 'an error is taken for "no": use kernel::look' },
+    { path = "std::path::Path::is_symlink", reason = 'an error is taken for "no": use kernel::look' },
+    { path = "std::path::Path::try_exists", reason = 'its error is easy to take for "no": use kernel::look' },
+    { path = "std::fs::exists", reason = 'an error is not "no", and is easy to take for it: use kernel::look' },
+    { path = "std::fs::read", reason = 'it waits for ever on a pipe and has no limit: use kernel::look' },
+    { path = "std::fs::read_to_string", reason = 'it waits for ever on a pipe and has no limit: use kernel::look' },
+    { path = "std::fs::File::open", reason = 'it waits for ever on a pipe: read a file with kernel::look or kernel::safe_fs' },
+    { path = "std::fs::metadata", reason = 'its error is easy to take for an answer: use kernel::look::seen' },
+    { path = "std::path::Path::metadata", reason = 'its error is easy to take for an answer: use kernel::look::seen' },
+    { path = "std::fs::symlink_metadata", reason = 'its error is easy to take for an answer: use kernel::look::entry' },
+    { path = "std::path::Path::symlink_metadata", reason = 'its error is easy to take for an answer: use kernel::look::entry' },
+    { path = "std::fs::read_dir", reason = 'it follows a link, and an entry that fails is easy to lose: use kernel::safe_fs::list' },
+    { path = "std::path::Path::read_dir", reason = 'it follows a link, and an entry that fails is easy to lose: use kernel::safe_fs::list' },
+    { path = "base::git::run", reason = 'it is the Git of code that nobody trusts: use kernel::git_state' },
+    { path = "base::git::run_with_torn", reason = 'it is the Git of code that nobody trusts: use kernel::git_state' },
+    { path = "base::git::runs", reason = 'it is the Git of code that nobody trusts: use kernel::git_state' },
+]

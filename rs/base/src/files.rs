@@ -7,16 +7,14 @@ use std::fs::{self, File, Metadata};
 use std::io::Read;
 use std::path::{Component, Path, PathBuf};
 
-use crate::error::{Found, wrong};
+use crate::error::{Found, words, wrong};
 use crate::json::{Value, parse_bytes};
-use crate::text::{cut, decoded, from_os, lines, path, squeezed, word_of};
+use crate::text::{from_os, path, word_of};
 
-/// Bytes of a JSON file and of a text.
+/// Bytes of a JSON file.
 pub const LIST: u64 = 8_000_000;
-pub const TEXT: u64 = 1_000_000;
-/// What a list or a folder can hold; characters of a line of a text.
+/// What a list or a folder can hold.
 pub const ENTRIES: usize = 5000;
-const LINE: usize = 600;
 const LINKS: usize = 40;
 pub const MANIFEST: &str = ".agents/agentic.json";
 
@@ -50,11 +48,6 @@ pub fn blocked(root: &str, relative: &str) -> bool {
         }
     }
     false
-}
-
-/// The last part of a path.
-pub fn base_name(place: &str) -> &str {
-    place.rsplit('/').next().unwrap_or(place)
 }
 
 /// Where a path leads, through each of its links; what is not there stays as it is named.
@@ -125,7 +118,6 @@ pub fn inside(place: &str, folders: &[String]) -> Found<String> {
 
 // inside returns an absolute, resolved name. Pin each directory while opening
 // its successor so replacing a parent with a link cannot redirect this read.
-#[cfg(unix)]
 fn walk(name: &Path) -> std::io::Result<File> {
     use rustix::fs::{Mode, OFlags, open, openat};
     let flags = OFlags::NOFOLLOW | OFlags::CLOEXEC;
@@ -149,10 +141,7 @@ fn walk(name: &Path) -> std::io::Result<File> {
 /// A regular file, to read it. Neither a pipe nor a device is waited for.
 pub fn open(place: &str, folders: &[String]) -> Found<File> {
     let name = path(&inside(place, folders)?);
-    #[cfg(unix)]
     let opened = walk(&name)?;
-    #[cfg(not(unix))]
-    let opened = File::open(name)?;
     if opened.metadata()?.is_file() { Ok(opened) } else { wrong("it is not a file") }
 }
 
@@ -174,13 +163,6 @@ pub fn load(place: &str, folders: &[String]) -> Found<Value> {
     }
 }
 
-/// A text with its lines cut and without repeated spaces, so that no line takes long to look at.
-pub fn text_of(place: &str, folders: &[String]) -> Found<String> {
-    let said = read_bytes(place, TEXT, folders)?;
-    let kept: Vec<String> = lines(&decoded(&said)).map(|line| squeezed(cut(line, LINE))).collect();
-    Ok(kept.join("\n"))
-}
-
 /// The names in a folder of a worktree, each one with its path.
 pub fn entries(folder: &str, name: &str, folders: &[String]) -> Found<BTreeMap<String, String>> {
     let (home, mut found) = (inside(&join(folder, name), folders)?, BTreeMap::new());
@@ -193,18 +175,11 @@ pub fn entries(folder: &str, name: &str, folders: &[String]) -> Found<BTreeMap<S
 }
 
 pub(crate) fn listing(dir: &Path) -> Found<Vec<std::ffi::OsString>> {
-    #[cfg(unix)]
-    let entries = {
-        use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
-        rustix::fs::Dir::read_from(walk(dir)?)
-            .map_err(std::io::Error::from)?
-            .map(|e| e.map(|e| OsStr::from_bytes(e.file_name().to_bytes()).to_owned()).map_err(std::io::Error::from))
-    };
-    #[cfg(not(unix))]
-    let entries = fs::read_dir(dir)?.map(|e| e.map(|e| e.file_name()));
+    use std::{ffi::OsStr, os::unix::ffi::OsStrExt};
     let mut found = Vec::new();
-    for entry in entries {
-        let name = entry?;
+    for entry in rustix::fs::Dir::read_from(walk(dir)?).map_err(std::io::Error::from)? {
+        let entry = entry.map_err(std::io::Error::from)?;
+        let name = OsStr::from_bytes(entry.file_name().to_bytes()).to_owned();
         if name == "." || name == ".." {
             continue;
         }
@@ -219,41 +194,41 @@ pub(crate) fn listing(dir: &Path) -> Found<Vec<std::ffi::OsString>> {
 /// What tells that a file is another: its number, size and times.
 pub type Mark = Option<[i64; 4]>;
 
-#[cfg(unix)]
 pub fn mark_of(said: &Metadata) -> [i64; 4] {
     use std::os::unix::fs::MetadataExt;
     let time = |seconds: i64, more: i64| seconds.wrapping_mul(1_000_000_000).wrapping_add(more);
     [said.ino() as i64, said.size() as i64, time(said.mtime(), said.mtime_nsec()), time(said.ctime(), said.ctime_nsec())]
 }
 
-#[cfg(not(unix))]
-pub fn mark_of(said: &Metadata) -> [i64; 4] {
-    let time = |at: std::io::Result<std::time::SystemTime>| {
-        at.ok().and_then(|at| at.duration_since(std::time::UNIX_EPOCH).ok()).map_or(0, |since| since.as_nanos() as i64)
-    };
-    [0, said.len() as i64, time(said.modified()), time(said.created())]
+// Only what does not exist is not there.
+fn there(place: &str, look: fn(PathBuf) -> std::io::Result<Metadata>) -> Found<Option<Metadata>> {
+    match look(path(place)) {
+        Ok(found) => Ok(Some(found)),
+        Err(error) if error.kind() == std::io::ErrorKind::NotFound => Ok(None),
+        Err(error) => wrong(format!("{place}: {}", words(&error))),
+    }
 }
 
 /// The mark of what a path leads to.
-pub fn mark(place: &str) -> Mark {
-    fs::metadata(path(place)).ok().map(|said| mark_of(&said))
+pub fn mark(place: &str) -> Found<Mark> {
+    Ok(there(place, fs::metadata)?.map(|said| mark_of(&said)))
 }
 
-pub fn is_file(place: &str) -> bool {
-    path(place).is_file()
+pub fn is_file(place: &str) -> Found<bool> {
+    Ok(there(place, fs::metadata)?.is_some_and(|said| said.is_file()))
 }
 
-pub fn is_folder(place: &str) -> bool {
-    path(place).is_dir()
+pub fn is_folder(place: &str) -> Found<bool> {
+    Ok(there(place, fs::metadata)?.is_some_and(|said| said.is_dir()))
 }
 
-pub fn is_link(place: &str) -> bool {
-    path(place).is_symlink()
+pub fn is_link(place: &str) -> Found<bool> {
+    Ok(there(place, fs::symlink_metadata)?.is_some_and(|said| said.is_symlink()))
 }
 
 /// Whether there is anything, also a link that leads nowhere.
-pub fn is_there(place: &str) -> bool {
-    fs::symlink_metadata(path(place)).is_ok()
+pub fn is_there(place: &str) -> Found<bool> {
+    Ok(there(place, fs::symlink_metadata)?.is_some())
 }
 
 /// A short text of a list, which can be a number; None for anything else.

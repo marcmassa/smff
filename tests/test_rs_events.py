@@ -137,6 +137,10 @@ class Git(Folder):
         env.update(GIT_CONFIG_GLOBAL='/dev/null', GIT_CONFIG_NOSYSTEM='1')
         return invoke(self.shop, 'git', *args, env=env, data=data, timeout=10).stdout.strip().decode()
 
+    def unknown(self, words, name, **args):
+        """What the Python takes for "no" is an error here (R4 of FEAT-024)."""
+        self.assertRaisesRegex(rs_probe.Raised, words, ask, 'git_state.' + name, **args)
+
     def history(self, root, relative):
         for name in ('path_history', 'historical_versions'):
             self.compare(git_state, name, root=root, relative=relative)
@@ -160,7 +164,7 @@ class Git(Folder):
         self.places(self.shop)
         self.history(self.shop, 'a')
         with patch.dict(os.environ, PATH=str(self.root)):
-            self.places(self.shop)
+            self.unknown('No such file', 'common_folder', root=self.shop)
         self.git('init', '-q')
         self.places(self.shop)
         self.history(self.shop, 'a')
@@ -169,22 +173,26 @@ class Git(Folder):
         self.places(nested)
         self.history(nested, 'a')
         (self.shop / '.git/config').write_text('[broken')
-        self.places(self.shop)
-        same(self, lambda: git_state.runs(self.shop), 'git_state.runs', roots=[self.shop])
+        for name in ('common_folder', 'repository', 'verification_place'):
+            self.unknown('cannot know the repository: fatal: bad config', name, root=self.shop)
+        self.unknown('cannot read the settings of Git: fatal: bad config', 'runs', roots=[self.shop])
 
     def test_r3_history_replacements_and_odd_refs(self):
         tip = self.seed()
         self.places(self.shop)
         odd = 'refs/heads/x;touch${IFS}ran;/é'
         self.git('update-ref', odd, 'HEAD~2')
-        for ref in (odd, 'HEAD~1', 'missing'):
+        self.unknown('missing is an ancestor', 'is_ancestor', root=self.shop, ancestor='missing', descendant=tip)
+        for ref in (odd, 'HEAD~1'):
             self.compare(git_state, 'is_ancestor', root=self.shop, ancestor=ref, descendant=tip)
         for name in ('a[*]', 'a*', 'x\udcff', 'not-there', '../outside', '--help'):
             self.history(self.shop, name)
         self.git('replace', tip, 'HEAD~2')
         with patch.dict(os.environ, GIT_NO_REPLACE_OBJECTS='1', GIT_DIR='/missing'):
             self.history(self.shop, 'a[*]')
-            self.compare(git_state, 'is_ancestor', root=self.shop, ancestor=odd, descendant=tip)
+            # R4 of FEAT-024. Only ancestry ignores the replacement.
+            self.assertFalse(git_state.is_ancestor(self.shop, odd, tip))
+            self.assertTrue(ask('git_state.is_ancestor', root=self.shop, ancestor=odd, descendant=tip))
         self.assertFalse((self.shop / 'ran').exists())
 
     def test_r3_broken_batch_headers_paths_and_objects(self):
@@ -195,7 +203,8 @@ class Git(Folder):
         self.history(self.shop, 'a\0b')
         (self.shop / '.git/refs/heads/main').write_text('b' * 40 + '\n')
         self.compare(git_state, 'head', root=self.shop)
-        self.history(self.shop, 'a[*]')
+        for name in ('path_history', 'historical_versions'):
+            self.unknown('cannot read the commit of HEAD', name, root=self.shop, relative='a[*]')
 
     def test_r3_worktrees_verification_and_shallow(self):
         self.seed()
@@ -213,8 +222,9 @@ class Git(Folder):
         other = self.root / 'shallow'
         self.git('clone', '--no-checkout', '--depth=1', self.shop.as_uri(), other)
         self.places(other)
-        self.history(other, 'a[*]')
-        self.compare(git_state, 'is_ancestor', root=other, ancestor=self.git('rev-parse', 'HEAD~2'), descendant='HEAD')
+        for name in ('path_history', 'historical_versions'):
+            self.unknown('only a part of its history', name, root=other, relative='a[*]')
+        self.unknown('is an ancestor of HEAD', 'is_ancestor', root=other, ancestor=self.git('rev-parse', 'HEAD~2'), descendant='HEAD')
 
     def test_r3_settings_are_reported_and_do_not_run(self):
         self.seed()
@@ -266,14 +276,17 @@ class Git(Folder):
             self.places(self.shop)
 
     def test_r3_process_start(self):
-        for pid in (os.getpid(), 2147483647):
+        for pid in (os.getpid(), 99999):
             self.compare(git_state, 'process_start', pid=pid)
         ps = self.root / 'ps'
         with patch.dict(os.environ, PATH=str(self.root), TZ='Asia/Tokyo'):
-            for line in ('Sun Mar  3 09:08:07 2024', 'Tue Feb 29 01:02:03 2000', 'Sun Feb 29 01:02:03 1900', 'bad'):
-                ps.write_text('#!/bin/sh\n[ "$LC_ALL:$TZ:$*" = "C:UTC0:-o lstart= -p 7" ] && echo "' + line + '"\n')
+            for line in ('Sun Mar  3 09:08:07 2024', 'Tue Feb 29 01:02:03 2000', None, 'Sun Feb 29 2024', 'bad'):
+                ps.write_text('#!/bin/sh\n[ "$LC_ALL:$TZ:$*" = "C:UTC0:-o lstart= -p 7" ] && ' + (f'echo "{line}"' if line else 'exit 1') + '\n')
                 ps.chmod(0o755)
-                self.compare(git_state, 'process_start', pid=7)
+                if line and line.endswith(('29 2024', 'bad')):
+                    self.unknown('process 7', 'process_start', pid=7)
+                else:
+                    self.compare(git_state, 'process_start', pid=7)
 
 
 class Logs(Folder):

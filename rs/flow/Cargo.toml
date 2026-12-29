@@ -8,5 +8,13 @@ base = { path = "../base" }
 kernel = { path = "../kernel" }
 proofs = { path = "../proofs" }
 
+[features]
+probe = []
+
+[[example]]
+name = "flow_probe"
+path = "tests/probe/probe.rs"
+required-features = ["probe"]
+
 [lints]
 workspace = true

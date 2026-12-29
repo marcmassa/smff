@@ -1,0 +1,35 @@
+"""The unchanged stacks.py side of each pair."""
+import json, os, subprocess, sys
+from pathlib import Path
+sys.path.insert(0, sys.argv.pop(1))
+import stacks
+root = Path(os.environ.get("PROJECT", ".")).resolve()
+if sys.argv[1:] == ["sweep"]:
+    stacks.sweep()
+    sys.exit(0)
+try:
+    manifest = json.loads(os.environ["HARNESS_DECL"] if "HARNESS_DECL" in os.environ
+                          else (root / ".agents/agentic.json").read_bytes())
+    owner = stacks.Stacks(root, stacks.declared(manifest))
+    failed = False
+    try:
+        for arg in sys.argv[1:]:
+            try:
+                values = owner.environment("service" if arg == "check" else arg)
+            except RuntimeError as error:
+                print(error, file=sys.stderr)
+                failed = True
+                continue
+            if arg == "check":
+                subprocess.run(manifest["quality_checks"][0]["command"], cwd=root,
+                               env=dict(os.environ, **values), check=True)
+            else:
+                print(json.dumps(values, sort_keys=True), flush=True)
+        if "HOLD" in os.environ:
+            sys.stdin.read(1)
+    finally:
+        owner.close()
+    sys.exit(int(failed))
+except ValueError as exc:
+    print(exc, file=sys.stderr)
+    sys.exit(2)

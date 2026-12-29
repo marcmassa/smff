@@ -14,10 +14,12 @@ use std::path::{Component, Path, PathBuf};
 use std::time::{Duration, Instant};
 
 use base::error::{Found, Trouble, words, wrong};
+use base::files::LIST;
 use base::text::{from_os, path, quoted};
 use rustix::fs::{self, AtFlags, Dir, FileType, FlockOperation, Mode, OFlags};
 use rustix::io::Errno;
 
+use crate::look::same;
 use crate::python::{os_error, utf8};
 
 pub const LOCK: &str = "progress/work/.workflow.lock";
@@ -111,12 +113,17 @@ pub(crate) fn resolved(root: &Path) -> Found<PathBuf> {
                     let next = here.join(part);
                     if let Some(known) = links.get(&next) {
                         here = known.clone().unwrap_or(next);
-                    } else if let Ok(target) = std::fs::read_link(&next) {
-                        links.insert(next.clone(), None);
-                        pending.push(Step::Remember(next));
-                        parts(&mut pending, &target);
                     } else {
-                        here = next;
+                        match std::fs::read_link(&next) {
+                            Ok(target) => {
+                                links.insert(next.clone(), None);
+                                pending.push(Step::Remember(next));
+                                parts(&mut pending, &target);
+                            }
+                            // One that may not be read can lead out of the repository.
+                            Err(error) if error.kind() == io::ErrorKind::PermissionDenied => return Err(os_error(&error, &next)),
+                            Err(_) => here = next,
+                        }
                     }
                 }
             },
@@ -206,8 +213,17 @@ fn kind(parent: &OwnedFd, name: &OsStr) -> Found<Option<(Kind, Mode)>> {
     Ok(Some((kind, Mode::from_raw_mode(status.st_mode))))
 }
 
-/// Read at most limit bytes of a regular file. A missing file or parent is absent.
+/// The bytes of a regular file. A missing file or parent is absent. One with more than limit bytes is an error, and never a part.
 pub fn read(root: &Path, relative: &Name, limit: Option<u64>) -> Found<Option<Vec<u8>>> {
+    let bytes = read_start(root, relative, limit)?;
+    match limit.filter(|limit| bytes.as_ref().is_some_and(|bytes| bytes.len() as u64 > *limit)) {
+        Some(limit) => wrong(format!("{} is larger than {limit} bytes", relative.label())),
+        None => Ok(bytes),
+    }
+}
+
+/// As `read`, but of a larger one its start, with one byte more than the limit: who asks has to look at it.
+pub fn read_start(root: &Path, relative: &Name, limit: Option<u64>) -> Found<Option<Vec<u8>>> {
     let Some((parent, name)) = present(folder_of(root, relative, false))? else { return Ok(None) };
     check(&name, "open")?;
     let flags = OPEN | OFlags::RDONLY | OFlags::NONBLOCK;
@@ -225,16 +241,18 @@ pub fn read(root: &Path, relative: &Name, limit: Option<u64>) -> Found<Option<Ve
         return wrong(format!("{} must be a regular file", relative.label()));
     }
     let mut bytes = Vec::new();
-    file.take(limit.unwrap_or(u64::MAX)).read_to_end(&mut bytes).map_err(unnamed)?;
+    (&file).take(limit.map_or(u64::MAX, |limit| limit.saturating_add(1))).read_to_end(&mut bytes).map_err(unnamed)?;
+    let cut = limit.is_some_and(|limit| bytes.len() as u64 > limit);
+    if !cut && bytes.len() as u64 != meta.len() || !same(&meta, &file.metadata().map_err(unnamed)?) {
+        return Err(Trouble::Late(format!("{} changed while it was being read", relative.label())));
+    }
     Ok(Some(bytes))
 }
 
-/// Decode UTF-8 without changing the ends of lines.
 pub fn read_text(root: &Path, relative: &Name) -> Found<Option<String>> {
-    read(root, relative, None)?.map(utf8).transpose()
+    read(root, relative, Some(LIST))?.map(utf8).transpose()
 }
 
-/// Whether anything occupies the name, including a dangling link.
 pub fn exists(root: &Path, relative: &Name) -> Found<bool> {
     let Some((parent, name)) = present(folder_of(root, relative, false))? else { return Ok(false) };
     Ok(kind(&parent, &name)?.is_some())
@@ -298,8 +316,7 @@ pub fn replace_if_unchanged(root: &Path, relative: &Name, expected: Option<&str>
     publish(root, relative, |file| file.write_all(encoded(text)?.as_bytes()).map_err(unnamed))
 }
 
-// JSON can carry a lone surrogate. Never persist its internal spelling. Count Python characters for the encoder's
-// diagnostic, using only the first two UTF-8 scalars to identify each unit on this error path.
+// JSON can carry a lone surrogate. Never persist its internal spelling. The diagnostic counts Python characters.
 fn encoded(text: &str) -> Found<Cow<'_, str>> {
     if let Some(bytes) = base::text::utf8(text) {
         return Ok(bytes);

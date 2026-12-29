@@ -214,6 +214,17 @@ bash -c 'echo "$SMFF_TEST_PLACE" > ready; exec sleep 10'
                                     env=dict(env, PATH=str(fake.parent) + os.pathsep + env['PATH']))
             self.assertEqual((result.returncode, result.stdout.count('[PASS]')), (1, 2), said + result.stdout + result.stderr)
 
+    def test_a_suite_runs_once_also_where_two_lanes_can_make_the_same_folder(self):
+        """The `mkdir` in Rust of Ubuntu asks first and then makes it: of two at the same moment both end well."""
+        suites = 'test_a test_b test_c test_d test_e test_f'
+        path, env = self.runner(suites, lambda name: 'echo ' + name + ' >> events\n')
+        self.write('bin/mkdir', '#!/bin/sh\n/bin/mkdir "$@" 2>/dev/null\nexit 0\n')
+        (self.root / 'bin/mkdir').chmod(0o755)
+        result = subprocess.run(['bash', path], cwd=str(self.root), text=True, capture_output=True,
+                                env=dict(env, HARNESS_CHECK_JOBS='4', PATH=str(self.root / 'bin') + os.pathsep + env['PATH']))
+        self.assertEqual(result.returncode, 0, result.stdout + result.stderr)
+        self.assertCountEqual((self.root / 'events').read_text().split(), suites.split())
+
     def test_suite_limits_and_root_ownership(self):
         suites = 'test_a test_b test_c test_d test_e test_f test_g'
         path, env = self.runner(suites, lambda name: 'echo "+ ' + name + '" >> events\nsleep 0.08\necho "- ' + name + '" >> events\n')

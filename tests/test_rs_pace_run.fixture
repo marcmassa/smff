@@ -1,0 +1,100 @@
+"""The only PIDs sampled are the test's own actors and their gate. All groups come from the kernel."""
+import fcntl
+import os
+from pathlib import Path
+import signal
+import subprocess as sp
+import sys
+
+pid = os.getpid()
+signal.alarm(22)
+
+
+shown = set()
+
+
+def row(member, kib):
+    try:
+        group = os.getpgid(member)
+    except ProcessLookupError:
+        return
+    shown.add(member)
+    print(member, group, 'S', kib, '0 Mon Dec 28 10:11:12 2026')
+
+
+if Path(sys.argv[0]).name == 'ps':
+    caller = os.getppid()
+    row(caller, 1)
+    supervisor = 'HARNESS_CHECK_SESSION' not in os.environ
+    if not supervisor and os.environ.get('MODE') == 'cut' and Path('complete').exists():
+        print('cut', end='')
+    if supervisor and os.environ.get('MODE') == 'cut-owner' and Path('session').exists():
+        print('cut', end='')
+    for path in Path('.').glob('*.live'):
+        child, role, _ = path.name.split('.')
+        with path.open() as fd:
+            try:
+                fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+            except BlockingIOError:
+                if role != 'other':
+                    row(int(fd.read().split()[0]), 8)
+                row(int(child), 128 * 1024 if role in ('large', 'other') else 6144)
+                if role == 'watch' and not Path(f'seen-{supervisor}').exists():
+                    Path(f'seen-{supervisor}').touch()
+                    with open('seen', 'wb', buffering=0) as seen:
+                        seen.write(b's' if supervisor else b'p')
+    if supervisor:
+        # The gate asks after one second for the leader that it started, which has no lease.
+        listed = sp.run(['/bin/ps', '-axo', 'pid=,ppid=,stat='], stdout=sp.PIPE, check=True, text=True).stdout
+        for member, parent, state in map(str.split, listed.splitlines()):
+            if int(parent) == caller and int(member) not in shown | {pid} and state[0] != 'Z':
+                row(int(member), 1)
+    sys.exit()
+
+role = sys.argv[1]
+if role == 'child':
+    if os.environ.get('CHILD') == 'foreign':
+        os.setsid()
+    elif os.environ.get('CHILD') == 'owned':
+        os.setpgid(0, 0)
+if role == 'down':
+    # Down runs after the other worker has released its lease.
+    for path in Path('.').glob('*.wait.live'):
+        with path.open() as fd:
+            fcntl.flock(fd, fcntl.LOCK_EX | fcntl.LOCK_NB)
+    Path('down').touch()
+    sys.exit()
+
+live = open(f'{pid}.{role}.live', 'w')
+live.write(f'{os.getsid(0)} {os.getpgrp()}')
+live.flush()
+fcntl.flock(live, fcntl.LOCK_EX)
+children = int(role == 'leave')
+if role in ('wait', 'leave') and len(sys.argv) > 2:
+    children = int(sys.argv[2])
+for _ in range(children):
+    r, w = os.pipe()
+    child = sp.Popen([sys.executable, __file__, 'child', str(w)], pass_fds=(w,))
+    os.close(w)
+    assert os.read(r, 1) == b'+'
+    os.close(r)
+if role == 'leave':
+    sys.exit()
+if role == 'child':
+    os.write(int(sys.argv[2]), b'+')
+    os.close(int(sys.argv[2]))
+elif role == 'other':
+    print('ready', flush=True)
+    sys.stdin.readline()
+    sys.exit()
+else:
+    owner = os.environ.get('HARNESS_CHECK_SESSION', 'standalone')
+    Path('session').write_text(f'{os.getsid(0)} {os.getppid()} {os.getpgrp()} {pid} {owner}')
+    with open('events', 'wb', buffering=0) as events:
+        events.write(b'+')
+with open('go', 'rb', buffering=0) as go:
+    go.read(1)
+if role == 'child':
+    live.close()
+    with open('events', 'wb', buffering=0) as events:
+        events.write(b'+')

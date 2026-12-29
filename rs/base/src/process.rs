@@ -26,26 +26,23 @@ struct Running {
 
 /// Ends a command with all that it started: each one is in a group of its own.
 fn kill(child: &mut Child) {
-    #[cfg(unix)]
-    {
-        let group = rustix::process::Pid::from_child(child);
-        let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL); // it can be gone
-    }
+    let group = rustix::process::Pid::from_child(child);
+    let _ = rustix::process::kill_process_group(group, rustix::process::Signal::KILL); // it can be gone
     let _ = child.kill();
 }
 
+/// Whether a child has ended, without collecting it: until then its number and its group are of nobody else. An error for one
+/// that was collected.
+pub fn ended(child: &Child) -> io::Result<bool> {
+    use rustix::process::{Pid, WaitId, WaitIdOptions as W, waitid};
+    Ok(waitid(WaitId::Pid(Pid::from_child(child)), W::EXITED | W::NOWAIT | W::NOHANG)?.is_some_and(|it| !it.stopped()))
+}
+
 fn exited(child: &mut Child) -> io::Result<Option<std::process::ExitStatus>> {
-    // Keep the leader waitable until the group is signalled. Once
-    // reaped, the PID could already belong to an unrelated group.
-    #[cfg(unix)]
-    {
-        use rustix::process::{Pid, WaitId, WaitIdOptions as W, waitid};
-        let leader = WaitId::Pid(Pid::from_child(child));
-        if waitid(leader, W::EXITED | W::NOWAIT | W::NOHANG)?.is_none() {
-            return Ok(None);
-        }
-        kill(child);
+    if !ended(child)? {
+        return Ok(None);
     }
+    kill(child);
     child.try_wait()
 }
 
@@ -88,7 +85,6 @@ impl Commands {
             return wrong("commands have stopped");
         }
         command.stdin(Stdio::null()).stdout(Stdio::piped()).stderr(Stdio::piped());
-        #[cfg(unix)]
         std::os::unix::process::CommandExt::process_group(&mut command, 0);
         let child = command.spawn()?;
         let (tell, hear) = channel();
@@ -130,6 +126,9 @@ impl Commands {
                 let left = limit.saturating_sub(start.elapsed());
                 let drained = output.is_some() && errors.is_some();
                 if drained && let Some(status) = exited(&mut child)? {
+                    if status.code().is_none() {
+                        return wrong(format!("{name} was killed: {status}"));
+                    }
                     return Ok((status.success(), output.unwrap(), errors.unwrap()));
                 }
                 if left.is_zero() {

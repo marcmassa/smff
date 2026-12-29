@@ -65,6 +65,7 @@ class Requirements(unittest.TestCase):
 
 class Projects(unittest.TestCase):
     def world(self, kind):
+        projects.need(kind)
         area = tempfile.TemporaryDirectory()
         self.addCleanup(area.cleanup)
         seed = Path(area.name).resolve() / 'seed'

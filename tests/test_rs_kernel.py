@@ -8,7 +8,7 @@ import time
 import unittest
 
 import rs_probe
-from rs_probe import ROOT, ask, same
+from rs_probe import ROOT, Raised, ask, same
 
 import git_state  # noqa: E402  (rs_probe puts .agents/lib in the path)
 
@@ -59,7 +59,8 @@ class PythonTests(unittest.TestCase):
             same(self, lambda: python(*args, **more), 'git_state.git', root=self.root, args=args, **more)
         for root in (self.root, self.root / '.git', Path('/')):
             same(self, lambda: git_state.require_repository(root), 'git_state.require_repository', root=root)
-        same(self, lambda: git_state.is_ancestor(self.root, 'a', 'b'), 'git_state.is_ancestor', root=self.root, ancestor='a', descendant='b')
+        with self.assertRaisesRegex(Raised, 'cannot know if a is an ancestor of b'):  # the Python says that it is none
+            ask('git_state.is_ancestor', root=self.root, ancestor='a', descendant='b')
         for at in (0, 951827696, int(time.time())):
             same(self, lambda: time.strftime(git_state.MOMENT, time.gmtime(at)), 'git_state.moment', at=at)
 
@@ -95,8 +96,9 @@ class ShadowTests(unittest.TestCase):
         """A function of `kernel` that the probe does not know would be compared by nobody."""
         asked = ''.join(path.read_text() for path in (ROOT / 'rs/kernel/tests/probe').glob('*.rs'))
         for path in sorted((ROOT / 'rs/kernel/src').glob('*.rs')):
+            module = 'git_state' if path.stem == 'git_run' else path.stem
             for name in re.findall(r'^pub fn (\w+)', path.read_text(), re.M) if path.stem != 'python' else ():
-                self.assertRegex(asked, rf'\b{path.stem}::{name}\b')
+                self.assertRegex(asked, rf'\b{module}::{name}\b')
 
 
 if __name__ == '__main__':

@@ -3,6 +3,7 @@ import os
 import signal
 import subprocess
 import time
+from functools import cached_property
 from unittest import main
 
 from test_changes_support import ChangesTest
@@ -63,12 +64,18 @@ class KilledTest(ChangesTest):
         kept = self.root / 'kept'
         kept.mkdir(mode=0o700)
         (kept / 'smff-changes').write_text(MARK)
-        others = [self.folder('99999999-1', 'x'), self.folder('99999999-2', 'smff-changes', mode=0o755), self.folder('99999999-3')]
+        others = [self.folder(f'{self.gone}-1', 'x'), self.folder(f'{self.gone}-2', 'smff-changes', mode=0o755), self.folder(f'{self.gone}-3')]
         (others[2] / 'smff-changes').symlink_to(kept / 'smff-changes')
-        others.append(self.tmp / 'smff-changes-99999999-4')
+        others.append(self.tmp / f'smff-changes-{self.gone}-4')
         others[3].symlink_to(kept)
         self.assertEqual(self.run_again(), {path.name for path in others})
         self.assertTrue((kept / 'smff-changes').is_file())
+
+    @cached_property
+    def gone(self):
+        """The number of a process that ended."""
+        with subprocess.Popen(['true']) as child:
+            return child.pid
 
     def run_again(self):
         """The folders that stay after another `changes`."""
@@ -78,7 +85,7 @@ class KilledTest(ChangesTest):
         return {path.name for path in self.left()}
 
     def folder(self, name, *files, mode=0o700):
-        """A folder as those of a process that is gone; `99999999` is the number of none."""
+        """A folder as those of a process that is gone"""
         made = self.tmp / f'smff-changes-{name}'
         made.mkdir()
         for file in files:
@@ -87,11 +94,11 @@ class KilledTest(ChangesTest):
         return made
 
     def test_r12_what_was_cut_while_it_began_or_ended_is_deleted(self):
-        self.folder('99999999-1')
-        self.folder('99999999-2', 'new')
-        kept = [self.folder('99999999-3', 'other'), self.folder(f'{os.getpid()}-1', 'new'), self.folder('99999999-4', 'new', mode=0o755)]
+        self.folder(f'{self.gone}-1')
+        self.folder(f'{self.gone}-2', 'new')
+        kept = [self.folder(f'{self.gone}-3', 'other'), self.folder(f'{os.getpid()}-1', 'new'), self.folder(f'{self.gone}-4', 'new', mode=0o755)]
         self.assertEqual(self.run_again(), {path.name for path in kept})
-        closed = self.folder('99999999-5', 'smff-changes', 'x')
+        closed = self.folder(f'{self.gone}-5', 'smff-changes', 'x')
         (closed / 'in').mkdir()
         (closed / 'in/x').touch()
         (closed / 'in').chmod(0)
@@ -103,7 +110,7 @@ class KilledTest(ChangesTest):
 
     def test_r12_a_folder_that_another_made_is_not_deleted(self):
         kept = {self.folder(name, 'smff-changes').name for name in ('notes', '1-x', 'x-1', '1-', '-1', '1-1-1', '1')}
-        other = self.folder('99999999-1', 'smff-changes')
+        other = self.folder(f'{self.gone}-1', 'smff-changes')
         (other / 'smff-changes').write_text(MARK.upper())
         self.assertEqual(self.run_again(), kept | {other.name})
 

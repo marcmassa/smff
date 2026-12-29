@@ -1,0 +1,463 @@
+{
+  "codes": [
+    [
+      "spec-check",
+      0
+    ],
+    [
+      "workflow-transition",
+      0
+    ],
+    [
+      "spec-digest",
+      0
+    ],
+    [
+      "workflow-digest",
+      0
+    ],
+    [
+      "workflow-approve",
+      0
+    ],
+    [
+      "workflow-validate",
+      0
+    ],
+    [
+      "workflow-transition",
+      0
+    ],
+    [
+      "workflow-run-hook",
+      0
+    ],
+    [
+      "suggest-checks",
+      0
+    ],
+    [
+      "on-edit",
+      0
+    ],
+    [
+      "on-edit",
+      0
+    ],
+    [
+      "phase-checks",
+      0
+    ],
+    [
+      "next-phase",
+      0
+    ],
+    [
+      "check.sh",
+      1
+    ],
+    [
+      "on-edit",
+      0
+    ],
+    [
+      "on-edit",
+      0
+    ],
+    [
+      "phase-checks",
+      0
+    ],
+    [
+      "next-phase",
+      0
+    ],
+    [
+      "check.sh",
+      0
+    ],
+    [
+      "workflow-run-hook",
+      1
+    ],
+    [
+      "workflow-recover",
+      0
+    ],
+    [
+      "workflow-review",
+      1
+    ],
+    [
+      "workflow-review",
+      0
+    ],
+    [
+      "workflow-validate",
+      0
+    ],
+    [
+      "workflow-transition",
+      0
+    ],
+    [
+      "workflow-check",
+      0
+    ],
+    [
+      "verify",
+      0
+    ],
+    [
+      "verify",
+      0
+    ],
+    [
+      "verify",
+      0
+    ],
+    [
+      "verify",
+      0
+    ],
+    [
+      "integrate",
+      0
+    ],
+    [
+      "integrate",
+      0
+    ],
+    [
+      "integrate",
+      1
+    ]
+  ],
+  "records": {
+    "0": {
+      "features": [
+        {
+          "id": "FEAT-801",
+          "name": "sailing",
+          "sdd": true,
+          "status": "pending"
+        }
+      ]
+    },
+    "1": {
+      "features": [
+        {
+          "id": "FEAT-801",
+          "name": "sailing",
+          "sdd": true,
+          "status": "spec_ready"
+        }
+      ]
+    },
+    "4": {
+      "features": [
+        {
+          "id": "FEAT-801",
+          "name": "sailing",
+          "sdd": true,
+          "status": "spec_ready",
+          "spec_approval": {
+            "spec_digest": "debd5e1d7d022620d7960232937eb5371dda8ca94b6924e53db5b9a587abb310",
+            "task_digest": "ef9c7fab965311bf178bf655f6c493517a13d6cc25b87d57c242780643601ea0",
+            "reviewer": "Ada",
+            "evidence_ref": "meeting",
+            "assurance": "declared-unmanaged-no-roles"
+          }
+        }
+      ]
+    },
+    "6": {
+      "features": [
+        {
+          "id": "FEAT-801",
+          "name": "sailing",
+          "sdd": true,
+          "status": "in_progress",
+          "spec_approval": {
+            "spec_digest": "debd5e1d7d022620d7960232937eb5371dda8ca94b6924e53db5b9a587abb310",
+            "task_digest": "ef9c7fab965311bf178bf655f6c493517a13d6cc25b87d57c242780643601ea0",
+            "reviewer": "Ada",
+            "evidence_ref": "meeting",
+            "assurance": "declared-unmanaged-no-roles"
+          },
+          "proofs": 1
+        }
+      ]
+    },
+    "19": {
+      "features": [
+        {
+          "id": "FEAT-801",
+          "name": "sailing",
+          "sdd": true,
+          "status": "in_progress",
+          "spec_approval": {
+            "spec_digest": "debd5e1d7d022620d7960232937eb5371dda8ca94b6924e53db5b9a587abb310",
+            "task_digest": "ef9c7fab965311bf178bf655f6c493517a13d6cc25b87d57c242780643601ea0",
+            "reviewer": "Ada",
+            "evidence_ref": "meeting",
+            "assurance": "declared-unmanaged-no-roles"
+          },
+          "proofs": 1,
+          "pending_hook": {
+            "event": "on_review_start",
+            "state": "failed",
+            "error": "Running hooks for: on_review_start\n  -- hooks/story.sh — \nreviewer unavailable\n  FAILED (aborting)\n",
+            "recovery": "human-confirmation-required",
+            "target": "in_progress"
+          }
+        }
+      ]
+    },
+    "20": {
+      "features": [
+        {
+          "id": "FEAT-801",
+          "name": "sailing",
+          "sdd": true,
+          "status": "in_progress",
+          "spec_approval": {
+            "spec_digest": "debd5e1d7d022620d7960232937eb5371dda8ca94b6924e53db5b9a587abb310",
+            "task_digest": "ef9c7fab965311bf178bf655f6c493517a13d6cc25b87d57c242780643601ea0",
+            "reviewer": "Ada",
+            "evidence_ref": "meeting",
+            "assurance": "declared-unmanaged-no-roles"
+          },
+          "proofs": 1,
+          "last_hook_recovery": {
+            "event": "on_review_start",
+            "authorized_by": "Ada",
+            "evidence_ref": "resolved",
+            "decision": "human-confirmed-no-automatic-rerun",
+            "assurance": "declared-unmanaged-no-roles"
+          }
+        }
+      ]
+    },
+    "24": {
+      "features": [
+        {
+          "id": "FEAT-801",
+          "name": "sailing",
+          "sdd": true,
+          "status": "done",
+          "spec_approval": {
+            "spec_digest": "debd5e1d7d022620d7960232937eb5371dda8ca94b6924e53db5b9a587abb310",
+            "task_digest": "ef9c7fab965311bf178bf655f6c493517a13d6cc25b87d57c242780643601ea0",
+            "reviewer": "Ada",
+            "evidence_ref": "meeting",
+            "assurance": "declared-unmanaged-no-roles"
+          },
+          "proofs": 1,
+          "last_hook_recovery": {
+            "event": "on_review_start",
+            "authorized_by": "Ada",
+            "evidence_ref": "resolved",
+            "decision": "human-confirmed-no-automatic-rerun",
+            "assurance": "declared-unmanaged-no-roles"
+          }
+        }
+      ]
+    }
+  },
+  "events": [
+    {
+      "v": 1,
+      "event": "spec checked",
+      "feature": "FEAT-801",
+      "agent": "unknown",
+      "worktree": "boat"
+    },
+    {
+      "v": 1,
+      "event": "feature transitioned",
+      "feature": "FEAT-801",
+      "agent": "unknown",
+      "worktree": "boat",
+      "from": "pending",
+      "to": "spec_ready"
+    },
+    {
+      "v": 1,
+      "event": "approval recorded",
+      "feature": "FEAT-801",
+      "agent": "unknown",
+      "worktree": "boat"
+    },
+    {
+      "v": 1,
+      "event": "feature transitioned",
+      "feature": "FEAT-801",
+      "agent": "unknown",
+      "worktree": "boat",
+      "from": "spec_ready",
+      "to": "in_progress"
+    },
+    {
+      "v": 1,
+      "event": "phase checked",
+      "feature": "FEAT-801",
+      "agent": "unknown",
+      "worktree": "boat",
+      "phase": 2,
+      "phases": 2,
+      "result": "build"
+    },
+    {
+      "v": 1,
+      "event": "checks finished",
+      "feature": null,
+      "agent": "unknown",
+      "worktree": "boat",
+      "result": "fail"
+    },
+    {
+      "v": 1,
+      "event": "phase checked",
+      "feature": "FEAT-801",
+      "agent": "unknown",
+      "worktree": "boat",
+      "phase": 2,
+      "phases": 2,
+      "result": "done"
+    },
+    {
+      "v": 1,
+      "event": "checks finished",
+      "feature": null,
+      "agent": "unknown",
+      "worktree": "boat",
+      "result": "pass"
+    },
+    {
+      "v": 1,
+      "event": "feature transitioned",
+      "feature": "FEAT-801",
+      "agent": "unknown",
+      "worktree": "boat",
+      "from": "in_progress",
+      "to": "done"
+    },
+    {
+      "v": 1,
+      "event": "verification started",
+      "feature": null,
+      "agent": "unknown",
+      "worktree": "boat",
+      "commit": "done"
+    },
+    {
+      "v": 1,
+      "event": "verification finished",
+      "feature": null,
+      "agent": "unknown",
+      "worktree": "boat",
+      "commit": "done",
+      "result": "pass"
+    },
+    {
+      "v": 1,
+      "event": "verification started",
+      "feature": null,
+      "agent": "unknown",
+      "worktree": "boat",
+      "commit": "verified"
+    },
+    {
+      "v": 1,
+      "event": "verification finished",
+      "feature": null,
+      "agent": "unknown",
+      "worktree": "boat",
+      "commit": "verified",
+      "result": "pass"
+    },
+    {
+      "v": 1,
+      "event": "merge finished",
+      "feature": null,
+      "agent": "unknown",
+      "worktree": "boat",
+      "commit": "merge",
+      "result": "merged"
+    },
+    {
+      "v": 1,
+      "event": "merge finished",
+      "feature": null,
+      "agent": "unknown",
+      "worktree": "boat",
+      "commit": "conflict",
+      "result": "refused"
+    }
+  ],
+  "proof": {
+    "format_version": 1,
+    "feature_id": "FEAT-801",
+    "review": {
+      "decision": "approved",
+      "reviewer": "Kim",
+      "evidence_ref": "notes",
+      "reason": "",
+      "branch": "feat/sailing",
+      "only_records": false,
+      "assurance": "declared-not-authenticated"
+    },
+    "closed": {
+      "off": [],
+      "merged": {
+        "into": "main",
+        "commits_after_it": 0
+      },
+      "checks": {
+        "full": true
+      },
+      "not_in_the_main_line": "nothing",
+      "project_checks": 4,
+      "not_required": []
+    }
+  },
+  "main": [
+    "M\tfeature_list.json",
+    "M\tprogress/proofs/sailing.json",
+    "A\troute.txt",
+    "M\tsail.txt",
+    "M\tspecs/FEAT-801-sailing/tasks.md"
+  ],
+  "calls": [
+    "on_spec_created",
+    "on_spec_approved",
+    "on_implementation_start",
+    "edit",
+    "on_code_edit",
+    "phase",
+    "on_phase_complete",
+    "phase",
+    "on_phase_complete",
+    "phase",
+    "on_phase_complete",
+    "delivery",
+    "full",
+    "edit",
+    "on_code_edit",
+    "phase",
+    "on_phase_complete",
+    "phase",
+    "on_phase_complete",
+    "phase",
+    "on_phase_complete",
+    "delivery",
+    "full",
+    "on_review_start",
+    "on_feature_done",
+    "delivery",
+    "full",
+    "delivery",
+    "full"
+  ]
+}

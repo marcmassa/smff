@@ -7,9 +7,12 @@
 pub mod approval;
 pub mod candidate;
 pub mod events;
+mod git_run;
 pub mod git_state;
 pub mod impl_log;
 pub mod inventory;
+pub mod judge;
+pub mod look;
 pub mod optional;
 pub mod pending;
 pub mod python;

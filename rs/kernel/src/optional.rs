@@ -10,6 +10,7 @@ use base::error::{Found, Trouble, wrong};
 use base::json::Value;
 use base::text::{from_os, path, quoted, shown};
 
+use crate::look;
 use crate::python::{Broken, loads, os_error, read_text, repr, str_of};
 
 pub const CATALOGUE: &str = ".agents/schemas/modules.json";
@@ -31,7 +32,6 @@ pub struct Module {
     pub needs: Vec<String>,
 }
 
-/// In the order of the file.
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Catalogue {
     pub modules: Vec<Module>,
@@ -145,7 +145,6 @@ pub fn owner<'a>(relative: &str, catalogue: &'a Catalogue) -> Option<&'a str> {
     catalogue.modules.iter().find(|module| module.paths.iter().any(has)).map(|module| module.name.as_str())
 }
 
-/// The paths of a module that a checkout or a project lacks.
 pub fn missing(root: &Path, module: &str) -> Found<Vec<String>> {
     lost(root, known(&catalogue(root)?, module)?)
 }
@@ -164,7 +163,6 @@ pub fn lacks(root: &Path, module: &str) -> Found<String> {
     part(root, known(&catalogue(root)?, module)?)
 }
 
-/// The settings of a module that a project turns on.
 pub fn settings_on(root: &Path, module: &str, framework: &Path) -> Found<Vec<String>> {
     let manifest = manifest(root)?;
     let catalogue = catalogue(framework)?;
@@ -190,7 +188,6 @@ pub fn require_configured(root: &Path) -> Found<()> {
     Ok(())
 }
 
-/// An error when `name` is a command of a module that is not installed.
 pub fn require_command(root: &Path, name: &str) -> Found<()> {
     let catalogue = catalogue(root)?;
     let mut with_it = catalogue.modules.iter().filter(|module| module.commands.iter().any(|command| command == name));
@@ -260,16 +257,17 @@ pub(crate) fn below(root: &Path, parts: &[&str]) -> Option<PathBuf> {
     Some(if all.as_os_str().is_empty() { ".".into() } else { all })
 }
 
-/// What `Path.is_file` and its like make of a look: nothing there, or an error when it could not be known.
-pub(crate) fn there(look: io::Result<Metadata>, place: &Path) -> Found<Option<Metadata>> {
-    use io::ErrorKind::{NotADirectory, NotFound};
-    match look {
-        Ok(found) => Ok(Some(found)),
-        // One without a number is of a name with a NUL.
-        Err(error) if error.raw_os_error().is_none_or(|number| number == rustix::io::Errno::LOOP.raw_os_error()) => Ok(None),
-        Err(error) if matches!(error.kind(), NotFound | NotADirectory) => Ok(None),
-        Err(error) => Err(os_error(&error, place)),
+/// Whether something is there, by a look of `look`. A name with a NUL is of nothing, as for Python.
+pub(crate) fn there(look: fn(&Path) -> Found<Option<Metadata>>, place: &Path) -> Found<Option<Metadata>> {
+    if place.as_os_str().as_encoded_bytes().contains(&0) { Ok(None) } else { look(place) }
+}
+
+fn has_entries(folder: &Path) -> Found<bool> {
+    if !there(look::seen, folder)?.is_some_and(|found| found.is_dir()) {
+        return Ok(false);
     }
+    let failed = |error: io::Error| os_error(&error, folder);
+    Ok(fs::read_dir(folder).map_err(failed)?.next().transpose().map_err(failed)?.is_some())
 }
 
 /// An empty folder is not there: Git does not keep it.
@@ -278,10 +276,8 @@ fn lost(root: &Path, module: &Module) -> Found<Vec<String>> {
     for said in &module.paths {
         let here = match below(root, &[said]) {
             None => false,
-            Some(place) if said.ends_with('/') => {
-                fs::read_dir(place).is_ok_and(|mut entries| entries.next().is_some_and(|entry| entry.is_ok()))
-            }
-            Some(place) => there(fs::metadata(&place), &place)?.is_some_and(|found| found.is_file()),
+            Some(place) if said.ends_with('/') => has_entries(&place)?,
+            Some(place) => there(look::seen, &place)?.is_some_and(|found| found.is_file()),
         };
         if !here {
             found.push(said.clone());

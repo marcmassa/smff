@@ -1,0 +1,67 @@
+import test_rs_verify_queue as suite
+
+# Observation points in the private build only. One barrier in the gap between
+# the last empty snapshot and unlock, and the exact PID returned by setsid.
+LAST = """
+if let Some(home) = std::env::var_os("LAST") {
+    let home = std::path::PathBuf::from(home);
+    if std::fs::remove_file(home.join("once")).is_ok() {
+        use std::io::Read;
+        let open = |name| std::fs::OpenOptions::new().read(true).write(true).open(home.join(name)).unwrap();
+        let mut ready = open("ready");
+        let mut go = open("go");
+        ready.write_all(format!("{}\\n", std::process::id()).as_bytes()).unwrap();
+        go.read_exact(&mut [0]).unwrap();
+        writeln!(ready, "done").unwrap();
+    }
+}
+"""
+PID = """
+{
+    let result = turns::spawn_session(launch);
+    if let (Ok(worker), Some(file)) = (&result, env::var_os("STARTED")) {
+        writeln!(OpenOptions::new().create(true).append(true).open(file)?, "{}", worker.id())?;
+    }
+    result
+}
+"""
+WORDS = """
+if let Some(file) = env::var_os("WORDS") {
+    if args.iter().any(|a| a == "--drain") {
+        let mut words = env::args().collect::<Vec<_>>();
+        for name in GIT_LOCATION {
+            if env::var_os(name).is_some() { words.push(name.into()); }
+        }
+        std::fs::write(file, words.join("\\n"))?;
+    }
+}
+"""
+
+
+def instrument():
+    def change(name, old, new, count=1):
+        path = suite.RS / (name if '/' in name else f'factory/src/{name}.rs')
+        text = path.read_text()
+        assert text.count(old) == count, old
+        path.write_text(text.replace(old, new))
+
+    def pause(name):
+        return LAST.replace('"LAST"', f'"{name}"')
+
+    change('queue', 'drop(turn);', LAST + 'drop(turn);')
+    replace = 'safe_fs::replace(place,'
+    change('queue', replace, pause('WRITING') + replace)
+    again = '    caller.again()?;'
+    change('queue', again, pause('JUDGE') + again, 3)
+    # Wake the test only when the foreground really holds the tree.
+    wait = 'Err(TryLockError::WouldBlock) => sleep(STEP),'
+    change('verify', wait, 'Err(TryLockError::WouldBlock) => {' + pause('WAITING') + 'sleep(STEP)},')
+    change('verify_cli', 'turns::spawn_session(launch)', PID)
+    change('verify_cli', 'turns::listen()?;', WORDS + 'turns::listen()?;')
+    # Stop this shell by its own PID before the deferred --queue.
+    change('verify_cli', 'for file in /dev/fd/*;', 'if [ -n "$STOP_EARLY" ]; then kill -TERM "$$"; fi\nfor file in /dev/fd/*;')
+    # Fail the real session handshake without waiting five seconds.
+    serve = 'for (families, serve) in UNITS.iter()'
+    change('smff/src/main.rs', serve,
+           'if command == "check-worker" && env::var_os("NO_REPLY").is_some() { return ExitCode::from(2); }' + serve)
+    suite.build()

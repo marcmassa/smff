@@ -32,6 +32,10 @@ edition = "2024"
 [workspace.lints.rust]
 unsafe_code = "forbid"
 
+[workspace.lints.clippy]
+allow_attributes = "deny"
+allow_attributes_without_reason = "deny"
+
 # The units are empty at first, and what each one needs is declared from the beginning: so none of them changes Cargo.lock.
 [workspace.lints.cargo]
 unused_dependencies = "allow"

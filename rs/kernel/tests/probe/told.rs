@@ -8,6 +8,7 @@ use base::error::{Found, wrong};
 use base::json::{Json, Value};
 use base::text::from_os;
 use kernel::events::{self, Fields, KNOWN, Kind, Listener};
+use kernel::git_state::Env;
 use kernel::{git_state, impl_log};
 
 use crate::ask::{Ask, Give, bytes, dict};
@@ -135,10 +136,22 @@ fn told(function: &str, ask: &Ask) -> Found<Option<Value>> {
 fn git(function: &str, ask: &Ask) -> Found<Option<Value>> {
     let common = ask.maybe_path("common");
     Ok(Some(match function {
-        "git" => {
+        "git" | "git_as" | "git_list" => {
             let (args, input) = (ask.texts("args")?, ask.maybe("input").map(|_| ask.bytes("input")).transpose()?);
             let args: Vec<&str> = args.iter().map(String::as_str).collect();
-            let said = git_state::git(&ask.root()?, &args, input.as_deref())?;
+            let env = match ask.maybe_text("env") {
+                None | Some("all") => Env::All,
+                Some("place") => Env::Place,
+                Some("keep") => Env::Keep,
+                Some(_) => return wrong("unknown environment"),
+            };
+            let limit = ask.maybe("limit").map(|_| ask.number("limit")).transpose()?;
+            let limit = limit.map(|seconds| std::time::Duration::from_secs(seconds as u64));
+            let said = match function {
+                "git" => git_state::git(&ask.root()?, &args, input.as_deref())?,
+                "git_as" => git_state::git_as(env, &ask.root()?, &args, input.as_deref(), limit)?,
+                _ => git_state::git_list(env, &ask.root()?, &args, limit)?,
+            };
             dict([("code", i64::from(said.code).give()), ("out", bytes(&said.out)), ("errors", bytes(&said.errors))])
         }
         "moment" => git_state::moment(ask.number("at")?).give(),
@@ -152,8 +165,8 @@ fn git(function: &str, ask: &Ask) -> Found<Option<Value>> {
         "common_folder" => git_state::common_folder(&ask.root()?)?.give(),
         "repository" => git_state::repository(&ask.root()?, common.as_deref())?.give(),
         "verification_place" => git_state::verification_place(&ask.root()?, common.as_deref())?.give(),
-        "in_verification_tree" => git_state::in_verification_tree(&ask.root()?).give(),
-        "process_start" => git_state::process_start(ask.number("pid")?).give(),
+        "in_verification_tree" => git_state::in_verification_tree(&ask.root()?)?.give(),
+        "process_start" => git_state::process_start(ask.number("pid")?)?.give(),
         "head" => git_state::head(&ask.root()?)?.give(),
         "path_history" => git_state::path_history(&ask.root()?, ask.text("relative")?)?.give(),
         "historical_versions" => {

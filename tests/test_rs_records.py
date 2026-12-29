@@ -109,7 +109,9 @@ class Records(unittest.TestCase):
             same(self, lambda: fs.exists(root, relative), 'safe_fs.exists', **args)
             same(self, lambda: fs.list_directory(root, relative), 'safe_fs.list', **args)
         same(self, lambda: fs.list_directory(root, 'd'), 'safe_fs.list', root=root, relative='d')
-        for size in (-2, -1, 0, 1, 4, 5, 6):
+        for size in (0, 1, 4):  # the Python gives a part
+            self.assertRaisesRegex(Raised, f'd/f is larger than {size} bytes', ask, 'safe_fs.read', root=root, relative='d/f', limit=size)
+        for size in (-1, 5, 6):
             same(self, lambda: fs.read_bytes(root, 'd/f', size), 'safe_fs.read', root=root, relative='d/f', limit=size)
 
         def leaf():

@@ -82,7 +82,7 @@ if $QUIET; then
 		# First pass records failing section numbers. The second prints them in order.
 		awk '
 			FNR == 1 { section = 0; rule = 0 }
-			/^━+$/ { rule = !rule; if (rule) section++ }
+			/^(━)+$/ { rule = !rule; if (rule) section++ }
 			NR == FNR { if (/\[(FAIL|ERROR)\]|❌|DRIFT/) bad[section] = 1; next }
 			(section in bad) || /\[WARN\]/ { print }
 		' "$check_log" "$check_log"

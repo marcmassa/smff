@@ -9,6 +9,3 @@ pub mod json;
 pub mod order_guard;
 pub mod process;
 pub mod text;
-
-/// Only a build from a source snapshot has a digest to report.
-pub const SOURCE_DIGEST: Option<&str> = option_env!("SMFF_SOURCE");

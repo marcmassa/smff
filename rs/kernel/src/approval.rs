@@ -1,11 +1,11 @@
 //! `approval.py`: the digests that an approval of a spec is bound to.
-use std::fs;
 use std::path::Path;
 
 use base::digest::sha256;
 use base::error::Found;
+use base::files::LIST;
 
-use crate::python::os_error;
+use crate::look::required;
 
 /// Of the bytes of `requirements.md` and `design.md`; the tasks are not in it.
 pub fn spec_digest(requirements: &[u8], design: &[u8]) -> String {
@@ -18,10 +18,7 @@ pub fn spec_digest(requirements: &[u8], design: &[u8]) -> String {
 }
 
 pub fn digest_from_spec_dir(folder: &Path) -> Found<String> {
-    let read = |name: &str| {
-        let path = folder.join(name);
-        fs::read(&path).map_err(|error| os_error(&error, &path))
-    };
+    let read = |name: &str| required(&folder.join(name), LIST);
     Ok(spec_digest(&read("requirements.md")?, &read("design.md")?))
 }
 

@@ -3,7 +3,8 @@
 # them: a test that depends on those of the person fails here, on every computer.
 if [ "${SMFF_SUITE_PARENT:-}" != "$PPID" ]; then
 	SMFF_TEST_PLACE=$(mktemp -d "${TMPDIR:-/tmp}/smff-suite.XXXXXX") || exit 2
-	trap 'rm -rf "$SMFF_TEST_PLACE"' EXIT
+	# What a detached process of the suite still writes can stop the first try.
+	trap 'for _ in 1 2 3 4 5 6 7 8; do rm -rf "$SMFF_TEST_PLACE" 2>/dev/null && break; sleep 0.5; done' EXIT
 	export SMFF_TEST_PLACE
 	mkdir -p "$SMFF_TEST_PLACE/tmp" "$SMFF_TEST_PLACE/home/.config/smff" "$SMFF_TEST_PLACE/home/hooks" || exit 2
 	printf '{"version": 1, "projects": ["~/one", "~/two"]}\n' >"$SMFF_TEST_PLACE/home/.config/smff/panel.json"

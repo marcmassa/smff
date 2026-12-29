@@ -1,0 +1,20 @@
+// Only in the suite copy. The notes descriptor really refuses writes and the
+// mutex is actually poisoned. Neither operation modifies process ownership.
+impl Groups {
+    pub fn poison(&self) {
+        let samples = &self.samples;
+        let _ = std::panic::catch_unwind(|| {
+            let _guard = samples.lock().unwrap();
+            panic!("test poison");
+        });
+    }
+
+    pub fn read_only(&mut self) -> File {
+        let file = OpenOptions::new().read(true).open(env::var_os(NOTES).unwrap()).unwrap();
+        std::mem::replace(&mut self.link.as_mut().unwrap().notes, file)
+    }
+
+    pub fn restore(&mut self, file: File) {
+        self.link.as_mut().unwrap().notes = file;
+    }
+}

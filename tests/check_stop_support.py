@@ -111,7 +111,10 @@ class StopTest(PaceTest):
         (self.root / 'stack.sh').write_text(STACK)
         (self.root / 'events').write_text('')
         del self.env['HARNESS_CHECK_SESSION'], self.env['HARNESS_CHECK_GROUPS']
-        self.env.update(MARK=self.mark, PYTHON=sys.executable)
+        # Four cores for every run, so that the tests are the same on a computer with fewer: with one, nothing goes together.
+        (self.root / 'cores').mkdir()
+        (self.root / 'cores/sitecustomize.py').write_text('import os\nos.cpu_count = lambda: 8\n')
+        self.env.update(MARK=self.mark, PYTHON=sys.executable, PYTHONPATH=str(self.root / 'cores'))
         self.addCleanup(self.take_away)
 
     def work(self, name, *words, **members):

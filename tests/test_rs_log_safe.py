@@ -178,8 +178,11 @@ class HostileTests(HookTest):
                 path.symlink_to(to) if to else os.mkfifo(path)
                 began = time.monotonic()
                 with self.start() as child:
-                    child.stdin.write(WHOLE)
-                    child.stdin.close()
+                    try:
+                        child.stdin.write(WHOLE)
+                        child.stdin.close()
+                    except BrokenPipeError:  # it ended before it read, as it may
+                        pass
                     _, child.returncode, used = os.wait4(child.pid, 0)
                 self.assertEqual(child.returncode, 0)
                 self.assertLess(time.monotonic() - began, 1, to)

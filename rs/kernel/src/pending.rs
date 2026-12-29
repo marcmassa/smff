@@ -7,7 +7,8 @@ use base::json::Value;
 use base::text::{decoded, from_os, from_system, strip};
 
 use crate::inventory::{self, document, lines};
-use crate::python::{Broken, loads, utf8};
+use crate::look;
+use crate::python::{Broken, loads, os_error, utf8};
 
 pub const BRIEF: &str = "PROJECT.md";
 pub const FEATURES: &str = "feature_list.json";
@@ -23,7 +24,7 @@ pub struct Place {
 
 pub fn is_new(root: &Path, framework: &Path) -> Found<bool> {
     let brief = root.join(BRIEF);
-    if inventory::seen(brief.metadata(), &brief)?.is_some_and(|meta| meta.is_file()) {
+    if inventory::seen(look::seen, &brief)?.is_some_and(|meta| meta.is_file()) {
         return Ok(true);
     }
     let installed = inventory::load(root, framework)?;
@@ -148,10 +149,12 @@ pub fn of_features(text: &str) -> Found<Vec<(usize, String)>> {
 
 pub fn pending(root: &Path) -> Found<Vec<Place>> {
     let mut steering = Vec::new();
-    // Path.glob follows the named directory and skips listing errors. document checks each target.
-    if let Ok(entries) = root.join("steering").read_dir() {
-        for entry in entries.flatten() {
-            let name = from_os(&entry.file_name());
+    // Path.glob follows the named directory, and skips the errors of its list. document checks each target.
+    let folder = root.join("steering");
+    if inventory::seen(look::seen, &folder)?.is_some_and(|meta| meta.is_dir()) {
+        let failed = |error: std::io::Error| Trouble::Refused(os_error(&error, &folder).to_string());
+        for entry in folder.read_dir().map_err(failed)? {
+            let name = from_os(&entry.map_err(failed)?.file_name());
             if name.ends_with(".md") {
                 steering.push(format!("steering/{name}"));
             }

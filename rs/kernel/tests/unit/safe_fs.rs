@@ -47,7 +47,8 @@ fn r3_replace_only_an_exact_snapshot() {
     assert!(matches!(replace_if_unchanged(root, &name, Some("a\n"), ""), Err(Trouble::Late(_))));
     assert_eq!(read_text(root, &name).unwrap().unwrap(), "a\r\n");
     replace_if_unchanged(root, &name, Some("a\r\n"), "ñ").unwrap();
-    assert_eq!(read(root, &name, Some(1)).unwrap().unwrap(), b"\xc3");
+    assert_eq!(read(root, &name, Some(1)).unwrap_err().said(), "p/work/x is larger than 1 bytes");
+    assert_eq!(read(root, &name, Some(2)).unwrap().unwrap(), "ñ".as_bytes());
     assert_eq!(file.metadata().unwrap().permissions().mode() & 0o7777, 0o751);
     assert_eq!(list(root, &Name::new("p/work").unwrap()).unwrap(), [("x".into(), Kind::File)]);
     remove_empty_parents(root, &name).unwrap();
@@ -147,6 +148,58 @@ fn r3_release_is_immediate_even_with_a_duplicate_descriptor() {
 }
 
 #[test]
+fn r4_a_link_that_cannot_be_looked_at_is_not_a_plain_part() {
+    let dir = Tree::new("closed");
+    let closed = dir.0.join("closed");
+    fs::create_dir(&closed).unwrap();
+    symlink("/etc", closed.join("link")).unwrap();
+    assert!(resolved(&closed.join("link/x")).unwrap().ends_with("etc/x"));
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o0)).unwrap();
+    let found = resolved(&closed.join("link/x"));
+    fs::set_permissions(&closed, fs::Permissions::from_mode(0o700)).unwrap();
+    assert!(found.unwrap_err().said().contains("Permission denied"));
+}
+
+#[test]
+fn r4_a_read_during_a_write_is_all_of_one_or_an_error() {
+    let dir = Tree::new("written");
+    let (root, name) = (dir.0.clone(), Name::new("x").unwrap());
+    let size = 1 << 21;
+    let file = root.join("x");
+    fs::write(&file, vec![b'0'; size]).unwrap();
+    let going = std::sync::atomic::AtomicBool::new(true);
+    let (mut whole, mut late) = (0, 0);
+    std::thread::scope(|scope| {
+        scope.spawn(|| {
+            for letter in (b'a'..=b'z').cycle().take_while(|_| going.load(std::sync::atomic::Ordering::Relaxed)) {
+                fs::write(&file, vec![letter; size]).unwrap();
+                std::thread::sleep(std::time::Duration::from_millis(2));
+            }
+        });
+        let began = Instant::now();
+        while began.elapsed() < Duration::from_secs(10) && (whole == 0 || late < 20) {
+            match read(&root, &name, None) {
+                Ok(said) => {
+                    let said = said.unwrap();
+                    whole += 1;
+                    // All that it gives was there at once; after the cut of a new write, nothing.
+                    if ![0, size].contains(&said.len()) || said.iter().any(|byte| *byte != said[0]) {
+                        going.store(false, std::sync::atomic::Ordering::Relaxed);
+                        panic!("a part, or two: {}", said.len());
+                    }
+                }
+                Err(why) => {
+                    assert!(matches!(why, Trouble::Late(_)), "{why}");
+                    late += 1;
+                }
+            }
+        }
+        going.store(false, std::sync::atomic::Ordering::Relaxed);
+    });
+    assert!(late > 0);
+}
+
+#[test]
 fn r6_a_line_is_added_whole_and_only_to_a_file_with_one_name() {
     let dir = Tree::new("append");
     let root = &dir.0;
@@ -174,4 +227,15 @@ fn r6_a_line_is_added_whole_and_only_to_a_file_with_one_name() {
     }
     assert_eq!(fs::read_to_string(root.join("other")).unwrap(), "cut\nx\n");
     assert!(!root.join("a/b/new").exists());
+}
+
+#[test]
+fn r4_the_start_of_a_larger_one_says_that_it_is_not_all() {
+    let dir = Tree::new("start");
+    let name = Name::new("x").unwrap();
+    fs::write(dir.0.join("x"), "12345").unwrap();
+    for (limit, said) in [(4, "12345"), (3, "1234"), (5, "12345")] {
+        assert_eq!(read_start(&dir.0, &name, Some(limit)).unwrap().unwrap(), said.as_bytes());
+        assert_eq!(read(&dir.0, &name, Some(limit)).is_ok(), limit == 5);
+    }
 }

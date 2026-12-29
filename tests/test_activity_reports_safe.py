@@ -182,12 +182,16 @@ HOSTILE = {
     'long attribute': lambda: SUITE.replace('x"', 'x' * 19000000 + '"'),
     'elements': lambda: '<testsuite>' + ''.join('<a{}/>'.format(number) for number in range(1800000)) + '</testsuite>',
     'suites': lambda: '<testsuites>' + ''.join(SUITE.replace('x', str(n)) for n in range(330000)) + '</testsuites>'}
+# In Linux `ru_maxrss` begins with what the parent had, this test with the largest reports in its hands: `VmHWM` is of the child alone.
 CHILD = '''import resource, sys, time
 sys.path.insert(0, sys.argv[1])
 import test_reports
 began = time.monotonic()
 test_reports.main(["--root", sys.argv[2], "--since", sys.argv[3]])
-largest = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // (1024 if sys.platform == "darwin" else 1)
+if sys.platform == "darwin":
+    largest = resource.getrusage(resource.RUSAGE_SELF).ru_maxrss // 1024
+else:
+    largest = next(int(line.split()[1]) for line in open("/proc/self/status") if line.startswith("VmHWM:"))
 print(time.monotonic() - began, largest)
 '''
 
