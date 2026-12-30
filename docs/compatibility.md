@@ -151,7 +151,7 @@ These hold for any agent, because a tool applies them rather than the model.
 | `./check.sh` gateway | Whoever runs it, and CI on every push and pull request | `tests/test_m1_quality.py` |
 | Validated status transitions (`workflow-transition`) | The command itself; a hand edit of `feature_list.json` bypasses it | `tests/test_workflow_state.py` |
 | Approved spec bound by digest | `./check.sh` while the feature is in progress, and the `done` transition | `tests/test_workflow_commands.py` |
-| Staged-file size limit | Git pre-commit hook once `core.hooksPath` is set, and CI on changed files | `tests/test_token_limit.py` |
+| Staged-file size limit | Git pre-commit hook once `core.hooksPath` is set, and CI on changed files | `tests/test_token_limit.sh` |
 | Trusted repository review | `trusted-review.yml` as a required check on the protected default branch | `tests/test_trusted_verify.py` |
 
 ## Validation with the CLIs themselves

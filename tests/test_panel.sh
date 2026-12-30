@@ -3,6 +3,7 @@
 set -euo pipefail
 . "$(dirname "$0")/isolated.sh"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT_DIR/tests/bun.sh"
 python3 "$ROOT_DIR/tests/test_panel_read.py"
 python3 "$ROOT_DIR/tests/test_panel_history.py"
 python3 "$ROOT_DIR/tests/test_panel_safe.py"
@@ -24,7 +25,7 @@ python3 "$ROOT_DIR/tests/test_panel_modules.py"
 python3 "$ROOT_DIR/tests/test_panel_lost.py"
 python3 "$ROOT_DIR/tests/test_panel_drawing.py"
 python3 "$ROOT_DIR/tests/test_panel_documents.py"
-python3 "$ROOT_DIR/tests/test_panel_markdown.py"
+bun_tests panel-markdown.test.js
 python3 "$ROOT_DIR/tests/test_panel_now.py"
 python3 "$ROOT_DIR/tests/test_panel_team.py"
 python3 "$ROOT_DIR/tests/test_panel_told.py"

@@ -21,7 +21,7 @@ SESSION = re.compile(r'[0-9a-fA-F]{8}(-[0-9a-fA-F]{4}){3}-[0-9a-fA-F]{12}')
 GIVEN = os.environ.get('PATH', '')
 BEFORE = 'it was stopped before it began'
 HELP = 20  # seconds that the help of a CLI can take
-MOST, LINE, SAID = 4000000, 65536, 200000  # bytes: of an answer in JSON, of a line that is looked at, and of the output
+MOST, LINE, SAID = 4000000, 65536, 200000  # bytes: of an answer in JSON, a line, and the output
 COLOUR = re.compile(r'\x1b\[[0-?]*[ -/]*[@-~]')
 # An entry of a help: its names, what each takes, and its text, two spaces away or in the next line, further in. A line of the text of
 # another entry can begin with the name of an option, but has neither.

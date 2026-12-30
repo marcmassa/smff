@@ -132,3 +132,23 @@ Twenty-four phases: 121 sessions, 5.0 each; 2 for the final review and 8 for Lin
 - No false pass and no work lost. One finding, medium, corrected: a killed `integrate` left its check without a supervisor (`test_r7_r8_killed_with_check_turn`, `test_r7_r8_guard_deadline`; both fail with the code of before).
 - Not tried by it: missing Git objects, hostile PATH, TMPDIR or SMFF_PROGRAMS, process numbers used again, a post-checkout hook that leaves a daemon.
 - Linux: 56 suites in two images before phase 24. The owner decided on 2026-12-29 that the Linux suites run in GitHub Actions: the feature closes when they pass there.
+
+## Closure (T49, T50, 2026-12-30)
+
+- Linux: the eight parts of the suites are green on GitHub, with Python 3.10 and 3.13, at the content of `e0bf7f4`. Four more sessions of corrections: 121 to build, review and correct, 2 of the final review and 12 of Linux and GitHub.
+- Tests that failed by chance on the way, and not the program: `test_on_agent` (once, not explained), the panel that ends while it reads (Python 3.13 aborts when a thread holds the output), the marks of the panel (Git is asked again every two minutes).
+- `test_rust_code --fresh`: 44 s from nothing. The map is not corrected: FEAT-025 replaces it, with 110 sessions from here to the end.
+
+| Requirement | Tests |
+|---|---|
+| R1 | `test_rs_story.today` |
+| R2 | `test_rs_checks_*`, `test_rs_pace_*`, `test_rs_proofs*`, `test_rs_flow*`, `test_rs_factory_*`, `test_rs_integrate*`, against the Python |
+| R3 | `test_rs_factory_verify.trees`, `test_rs_proofs_places`, `test_rs_pace_groups` |
+| R4 | `test_rs_factory_verify.unseen`, `test_rs_flow_rules`, `test_rs_proofs.review` |
+| R5 | `test_rs_judge`, `test_rs_gates` |
+| R6 | `test_rs_factory_verify`, `test_rs_story.faults` |
+| R7 | `test_rs_story`, `test_rs_verify_queue`, `test_rs_integrate.queue` |
+| R8 | `test_rs_checks_run`, `test_rs_factory_verify.ends`, `test_rs_integrate.ends` |
+| R9 | `test_rs_checks_edit` |
+| R10 | `test_rust_code`, `test_rust_kept` |
+| R11 | `test_rs_gates` |

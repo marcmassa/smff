@@ -20,6 +20,9 @@ class MarksTest(PanelTest):
         mine = mock.patch.dict(os.environ, {'HOME': str(self.home), 'XDG_CONFIG_HOME': str(self.home / '.config')})
         mine.start()
         self.addCleanup(mine.stop)
+        same = mock.patch.object(panel_git, 'AGAIN', 10 ** 9)  # Git is also asked every so often, and a test can fall on that moment
+        same.start()
+        self.addCleanup(same.stop)
         self.start()
 
     def git_says(self, folder):

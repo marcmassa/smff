@@ -89,6 +89,9 @@ def _begin(args, tell):
             raise ValueError('{} still runs'.format(args.resume))
         if before.get('cli') not in order_clis.CLIS or (args.may or before.get('may')) not in ('read', 'write'):
             raise ValueError('the record of {} does not say its CLI and its permission'.format(args.resume))
+        if not args.may and before['may'] == 'write':  # what an order wrote gives no permission
+            raise ValueError('{} could write: say --may=write too'.format(args.resume))
+        args.minutes = args.minutes or _minutes(str(before.get('minutes') or MINUTES))
         if not isinstance(before.get('session'), str) or not order_clis.SESSION.fullmatch(before['session']):
             raise ValueError('{} has no session to continue'.format(args.resume))
         root, theirs, _main = _root(os.path.join(main, before['folder']))
@@ -116,7 +119,7 @@ def _begin(args, tell):
         record = {**dict.fromkeys(('child', 'to', 'why', 'code', 'files', 'report', 'added', 'moved', 'spec')),
                   'id': folder.name, 'cli': cli, 'folder': '.' if root == main else str(root), 'feature': before.get('feature'), 'may': may, 'new': new,
                   'session': before['session'], 'commit': head, 'pid': os.getpid(), 'since': git_state.process_start(os.getpid()), 'from': moment_now(),
-                  'result': 'running', 'continues': before['id'], 'minutes': args.minutes or before.get('minutes') or MINUTES, 'more': 0, 'answer': False}
+                  'result': 'running', 'continues': before['id'], 'minutes': args.minutes or MINUTES, 'more': 0, 'answer': False}
         order = Order(folder, record, root, turn, panel, stopped, noted)
         signal.signal(signal.SIGTSTP, lambda *_: None)  # who is suspended watches nothing
         order_record.write(folder, 'text', text)
@@ -149,7 +152,7 @@ def _begin(args, tell):
 
 
 def _report(reports, folder, record, root):
-    """Leaves the last answer as a report, if that module is installed. It changes nothing of how the order ended."""
+    """Leaves the last answer as a report, if there is that module. How the order ended stays."""
     if not reports or not record['answer']:
         return
     try:
@@ -182,7 +185,7 @@ def _followed(folder, record):
 
 
 def _over(folder, record):
-    """Ends what is left of an order that nobody follows. Whether it is known that nothing is."""
+    """Ends what is left of an order that nobody follows. Whether nothing is, for sure."""
     others, (pid, start) = _strange(folder, record), _child(record)
     return Tree(None if others else pid, start, folder).end() and not others and not order_record.held(folder)  # by what is not found
 
@@ -205,6 +208,8 @@ def _stop(args, tell):
     folder, record = find()
     if record['result'] == 'running' or record.get('why') == 'left':  # nobody follows it
         over = _over(folder, record)
+        if root.is_dir() and _root(root)[1] != common:  # Git would run its settings
+            raise ValueError('{} is not of this repository'.format(root))
         folder, record = find()  # its end can be written by now
         if record['result'] == 'running':
             if not finish(folder, record, root, 'cut', None if over else 'left'):
@@ -282,7 +287,7 @@ def main(argv=None):
     parser.add_argument('--minutes', type=_minutes, help='its limit of time; {} by default, {} at most'.format(MINUTES, LONGEST))
     parser.add_argument('--feature', type=_feature)
     parser.add_argument('--new-feature', action='store_true', help='the text describes a new feature: add it and write its spec')
-    parser.add_argument('--resume', metavar='ID', help='continue the session of this order')
+    parser.add_argument('--resume', metavar='ID', help='continue this order')
     parser.add_argument('--stop', metavar='ID', help='end this order and all that it started')
     parser.add_argument('--until-closed', type=int, metavar='FD')
     parser.add_argument('--json', action='store_true')

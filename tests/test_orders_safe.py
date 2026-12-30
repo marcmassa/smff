@@ -271,6 +271,29 @@ class MessageTests(OrdersTest):
         self.assertIn('is not of this repository', self.order('--resume=' + done['id'], code=2))
         self.assertEqual(len(self.calls()), 1)
 
+    def test_r8_a_record_that_an_order_changed_gives_no_permission_nor_time(self):
+        done = self.order('--may=read')
+        path = self.place(done['id']) / 'order.json'
+        path.write_text(json.dumps(dict(done, may='write')))
+        self.assertIn('--may=write', self.order('--resume=' + done['id'], code=2, may=None))
+        for minutes in (10 ** 9, -1, 'x'):
+            path.write_text(json.dumps(dict(done, minutes=minutes)))
+            self.order('--resume=' + done['id'], '--may=read', code=2)
+        self.assertEqual(len(self.calls()), 1)
+
+    def test_r15_stop_runs_nothing_in_a_folder_that_is_not_of_this_repository(self):
+        done, other, mark = self.order(), self.root / 'other', self.root / 'mark'
+        (other / '__pycache__').mkdir(parents=True)
+        (other / '__pycache__/kept.pyc').write_text('')
+        self.git('init', '-q', cwd=other)
+        trap = self.write('trap', '#!/bin/sh\ntouch "{}"\n'.format(mark), self.root)
+        trap.chmod(0o755)
+        self.git('config', 'core.fsmonitor', str(trap), cwd=other)
+        path = self.place(done['id']) / 'order.json'
+        path.write_text(json.dumps(dict(done, folder=str(other), result='running', to=None, pid=99999999)))
+        self.assertIn('is not of this repository', self.order('--stop=' + done['id'], code=2))
+        self.assertEqual((mark.exists(), (other / '__pycache__/kept.pyc').exists()), (False, True))
+
 
 class LinkTests(OrdersTest):
     """A link or a pipe in the place of a file of an order, as one that can write in the git folder could leave."""

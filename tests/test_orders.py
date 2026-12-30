@@ -73,7 +73,7 @@ class PermissionTests(OrdersTest):
             words = self.calls()[-1]['words']
             self.assertEqual([re.fullmatch(one, word) is not None for one, word in zip(begin, words)], [True] * len(begin), words)
             self.assertEqual(words[len(begin):], mode)
-            again = self.order('--resume=' + done['id'], text='And now?')
+            again = self.order('--resume=' + done['id'], text='And now?', may=may)
             then = self.calls()[-1]
             session = done['session']
             self.assertEqual(then['words'], ['-p', '--resume', session] + words[3:] if cli == 'claude' else

@@ -2,4 +2,5 @@
 set -euo pipefail
 . "$(dirname "$0")/isolated.sh"
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
-python3 "$ROOT_DIR/tests/test_token_limit.py"
+. "$ROOT_DIR/tests/bun.sh"
+bun_tests token-limit.test.js

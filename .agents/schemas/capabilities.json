@@ -92,7 +92,7 @@
     {"control": "`./check.sh` gateway", "enforced_by": "Whoever runs it, and CI on every push and pull request", "evidence": "tests/test_m1_quality.py"},
     {"control": "Validated status transitions (`workflow-transition`)", "enforced_by": "The command itself; a hand edit of `feature_list.json` bypasses it", "evidence": "tests/test_workflow_state.py"},
     {"control": "Approved spec bound by digest", "enforced_by": "`./check.sh` while the feature is in progress, and the `done` transition", "evidence": "tests/test_workflow_commands.py"},
-    {"control": "Staged-file size limit", "enforced_by": "Git pre-commit hook once `core.hooksPath` is set, and CI on changed files", "evidence": "tests/test_token_limit.py"},
+    {"control": "Staged-file size limit", "enforced_by": "Git pre-commit hook once `core.hooksPath` is set, and CI on changed files", "evidence": "tests/test_token_limit.sh"},
     {"control": "Trusted repository review", "enforced_by": "`trusted-review.yml` as a required check on the protected default branch", "evidence": "tests/test_trusted_verify.py"}
   ],
   "native_validation": "The generated files are not validated with the vendors' own CLIs. The suites check that each adapter renders the declared files deterministically; whether a given version of a CLI loads and applies them is not exercised, and a skipped native check is recorded as skipped, never as passed.",

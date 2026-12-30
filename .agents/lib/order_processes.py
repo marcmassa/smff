@@ -17,7 +17,7 @@ import time
 import git_state
 
 MARK = 'SMFF_ORDER'
-CLEAN, LAST, STEP = 10, 4, 0.1  # seconds after SIGTERM, after SIGKILL, and between two looks
+CLEAN, LAST, STEP = 10, 4, 0.1  # seconds: after SIGTERM, SIGKILL, and a look
 Process = namedtuple('Process', 'pid parent group start')
 
 
@@ -81,7 +81,7 @@ def _words(pid):
 
 
 def drains(pids, common):
-    """Those that verify the queue of this repository, by exactly the words of `verify --start`."""
+    """Those that verify the queue of this repository, by the words of `verify --start`."""
     said = {pid: re.fullmatch(r'(/.*/[Pp]ython[\d.]*) (/.*)/\.agents/lib/verify\.py --root (/.*) --drain', _words(pid)) for pid in pids}
     return {pid for pid, one in said.items() if one and os.path.isfile(one[1]) and all(git_state.common_folder(one[n]) == common for n in (2, 3))}
 
@@ -97,7 +97,7 @@ def follows(pid):  # anyone can write a record
 
 
 def strange(pid, start, mark):
-    """The process that a record names, or its group when it ended, without those that show the name of the order. Anyone can write a record."""
+    """The process that a record names, or its group when it ended, without those that show the name of the order."""
     there = listed()
     named = {one.pid for one in there.values() if (
         one.pid == pid and (start is None or _near(one.start, start)) if pid in there else one.group == pid)}
@@ -105,7 +105,7 @@ def strange(pid, start, mark):
 
 
 class Tree:
-    """What the order of a folder started. `child`: its CLI, since `start`; `seen`: {number: when it began} of what was found."""
+    """What the order of a folder started. `child`: its CLI, since `start`; `seen`: {number: when it began}."""
 
     def __init__(self, child, start, folder, seen=None):
         self.child, self.mark, self.common = child, folder.name, folder.parents[2]
@@ -137,7 +137,7 @@ class Tree:
 
     @staticmethod
     def _below(found, there):
-        """These and all that descends from them; never this process nor the first ones of the machine."""
+        """These and all that descends from them, but this process and the first ones."""
         found, below = set(found), {}
         for one in there.values():
             below.setdefault(one.parent, []).append(one.pid)

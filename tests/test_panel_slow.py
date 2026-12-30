@@ -15,10 +15,10 @@ import panel_projects  # noqa: E402
 import panel_read  # noqa: E402
 import panel_update  # noqa: E402
 
-CHILD = '''import sys, time
+CHILD = '''import os, sys, time
 sys.path.insert(0, sys.argv[1])
 import panel, panel_read
-panel_read.stamp = lambda root: print('reading', flush=True) or time.sleep(60)
+panel_read.stamp = lambda root: (os.write(1, b'reading\\n'), time.sleep(60))  # with print, Python can end while it holds the output, and aborts
 panel.serve(0, sys.argv[2])
 '''
 

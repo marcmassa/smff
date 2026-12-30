@@ -475,7 +475,7 @@
       "title": "A suite that passed is not run again for the same content",
       "description": "SMFF keeps the pass of each of its own suites and does not repeat it before a merge while nothing that it depends on has changed. No project sees a change.",
       "type": "feature",
-      "status": "in_progress",
+      "status": "blocked",
       "sdd": true,
       "priority": "P1",
       "agent": "implementer",
@@ -487,7 +487,28 @@
         "evidence_ref": "chat, 2026-12-29: «apruebo las dos»",
         "assurance": "declared-unmanaged-no-roles"
       },
-      "proofs": 1
+      "proofs": 1,
+      "blocked_from": "in_progress"
+    },
+    {
+      "id": "FEAT-025",
+      "name": "all-rust",
+      "title": "All of SMFF in Rust, with one switch",
+      "description": "What is missing of SMFF is made again in Rust from a contract of one page for each piece, everything is switched on once, and no Python is left: neither in what a project receives, nor in the panel, nor in the tests, which run with bun. Before it, tests by zone and fewer tests. All the functions of the factory and of the panel stay; team is retired.",
+      "type": "feature",
+      "status": "in_progress",
+      "sdd": true,
+      "priority": "P0",
+      "agent": "implementer",
+      "sprint": "S25",
+      "proofs": 1,
+      "spec_approval": {
+        "spec_digest": "3ada768e9a6f458244d50dbe252f21bc547ddf206e65537c7dcfa450938541a5",
+        "task_digest": "d60b646adc361059edabdb699907030ef97f3e68b13cfd82c850db61d07a5032",
+        "reviewer": "MarcMassa (project owner), by delegation to Claude Code as judge",
+        "evidence_ref": "chat, 2026-12-30: «avísame cuando esté el texto único, si lo ves bien, apruebalo, actua como juez»; read and corrected in five points; the owner has not read the text itself",
+        "assurance": "declared-unmanaged-no-roles"
+      }
     }
   ]
 }

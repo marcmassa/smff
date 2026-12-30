@@ -113,7 +113,7 @@ class ContinueTests(OrdersTest):
         for more in ({'session': None}, {'session': '--dangerously-skip-permissions'}, {'session': THREAD + '\n'}, {'cli': 'rm'}, {'may': 'all'},
                      {'folder': str(self.root / 'none')}, {'result': 'running', 'pid': os.getpid(), 'since': git_state.process_start(os.getpid())}):
             path.write_text(json.dumps(dict(done, **more)))
-            self.order('--resume=' + done['id'], code=2)
+            self.order('--resume=' + done['id'], code=2, may=None if 'may' in more else 'write')
         path.write_text(json.dumps(done))
         for name in ('../orders/' + done['id'], 'o-1', ''):
             self.order('--resume=' + name, code=2)

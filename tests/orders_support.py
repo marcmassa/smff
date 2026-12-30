@@ -139,7 +139,9 @@ class OrdersTest(RepositoryTest):
 
     def words(self, *more, folder=None, cli='claude', may='write'):
         words = [sys.executable, str(LIB / 'orders.py'), '--root=' + str(folder or self.shop)]
-        return words + ([] if any(one.startswith(('--resume', '--stop')) for one in more) else ['--cli=' + cli, '--may=' + may]) + list(more)
+        given = [one.split('=')[0] for one in more]
+        permission = [] if '--stop' in given or '--may' in given or may is None else ['--may=' + may]
+        return words + ([] if '--resume' in given or '--stop' in given else ['--cli=' + cli]) + permission + list(more)
 
     def order(self, *more, text='Do it.', code=0, env=None, cwd=None, **given):
         """The record of an order that ended; or what it said, when it did not begin."""

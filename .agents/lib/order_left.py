@@ -29,7 +29,7 @@ def _mark(approval):
 
 
 def _now(root, entry):
-    """[its state, the marks of its approval in the list and in the record of its work, whether it needs one]."""
+    """[its state, the marks of its approval in the list and in its record, whether it needs one]."""
     work = None
     with suppress(ValueError, TypeError, KeyError):
         work = load(Path(root) / 'progress/work' / (entry['name'] + '.json')).get('approval')
@@ -55,13 +55,13 @@ def look(root):
 
 
 def _news(was, now, new, person):
-    """([the marks that it did not have], whether it began). To begin what was approved is what an order to build does."""
+    """([the marks that it did not have], whether it began). An order to build begins what was approved."""
     begun = now[0] not in BEFORE and was[0] in BEFORE and (new or now[3] and not any(now[1:3]))
     return [mark for mark in now[1:3] if mark and mark not in was[1:3] and mark not in person], begun
 
 
 def _read(orders):
-    """The ledger. One that cannot be read is `lost`: then only what is in `person` counts as approved."""
+    """The ledger. If it cannot be read, it is `lost`: only `person` counts as approved."""
     there = os.path.lexists(orders / LEDGER)
     with suppress(ValueError, LookupError, TypeError, AttributeError):  # its shape can be wrong
         said = order_record.read_json(orders, LEDGER)
@@ -112,7 +112,7 @@ def _looks(root):
 
 
 def begin(orders, name, root, new):
-    """Notes what there is before an order that may write. It has the turn of the folder, so no older one works there."""
+    """Notes what there is before an order that may write. It has the turn of the folder."""
     now = _looks(root)
 
     def work(ledger):

@@ -2,12 +2,12 @@
 import subprocess
 import sys
 
-import test_token_limit as hook_tests
+import token_limit_support as hook_tests
 
 HOOK = hook_tests.HOOK
 
 
-class RevisionTokenTests(hook_tests.TokenLimitTests):
+class RevisionTokenTests(hook_tests.TokenLimitCase):
     def commit(self):
         self.git('-c', 'core.hooksPath=/dev/null', '-c', 'commit.gpgsign=false',
                  'commit', '-qm', 'fixture')

@@ -45,6 +45,9 @@ jobs:
       - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
         with:
           python-version: ${{ matrix.python-version }}
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.5
       - name: Fetch locked crates for the offline Rust suites
         timeout-minutes: 5
         run: cargo fetch --locked --manifest-path=rs/Cargo.toml

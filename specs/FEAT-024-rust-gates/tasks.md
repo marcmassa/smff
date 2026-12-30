@@ -178,8 +178,8 @@
 
 ## Closure
 
-- [ ] **T49** — In `progress/impl_<feature>.md`: sessions, bytes and times of each phase, and the map corrected with them; `test_rust_code --fresh` _(R10)_
-- [ ] **T50** — The table `R<n> ↔ test`, and the independent review, with the security lens on 1, 2, 12, 22 and 23; the suites once in a Linux, or that it was not possible
+- [x] **T49** — In `progress/impl_<feature>.md`: sessions, bytes and times of each phase, and the map corrected with them; `test_rust_code --fresh` _(R10)_
+- [x] **T50** — The table `R<n> ↔ test`, and the independent review, with the security lens on 1, 2, 12, 22 and 23; the suites once in a Linux, or that it was not possible
 
 ## Requirement ↔ task mapping
 

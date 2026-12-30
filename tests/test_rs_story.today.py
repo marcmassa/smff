@@ -14,8 +14,11 @@ Project, read, spec, ID, NAME, SPEC, LIST, fixture = (
     support[k] for k in ('Project', 'read', 'spec', 'ID', 'NAME', 'SPEC', 'LIST', 'fixture'))
 BEFORE = '540c83173ebda163fbc10a8812a23e66a878c24f'
 GUIDES = ('docs/factory.md', 'docs/quality-checks.md')
-# Faults that were corrected: `accept` with an older Python, `--quiet` with another awk, and a message of Bash 3.2 about a group.
-CORRECTED = ('.agents/lib/checks/options.sh', '.agents/lib/update.py', '.agents/bootstrap.sh', '.agents/lib/bootstrap-program.sh')
+# Faults that were corrected: `accept` with an older Python, `--quiet` with another awk, a message of Bash 3.2 about a group, and an
+# order that took its permission from its record. And where the matrix names a suite that passed to bun.
+CORRECTED = ('.agents/lib/checks/options.sh', '.agents/lib/update.py', '.agents/bootstrap.sh', '.agents/lib/bootstrap-program.sh',
+             *('.agents/lib/{}.py'.format(name) for name in ('orders', 'order_clis', 'order_files', 'order_left', 'order_processes')), 'docs/orders.md',
+             '.agents/schemas/capabilities.json', 'docs/compatibility.md')
 SOURCE = '.agents/program/source'
 INVENTORY = '.harness/installed.json'
 

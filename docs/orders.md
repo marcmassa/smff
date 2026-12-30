@@ -12,13 +12,13 @@ The text is standard input; in a terminal, end it with Ctrl-D.
 ```sh
 ./.agents/bootstrap.sh order --cli=claude --may=read < question.md
 ./.agents/bootstrap.sh order --cli=codex --may=write --minutes=20 --folder=../shop-side < work.md
-./.agents/bootstrap.sh order --resume=<id> < answer.md    # the same session, folder and permission
+./.agents/bootstrap.sh order --resume=<id> --may=write < answer.md    # the same session and folder
 ./.agents/bootstrap.sh order --stop=<id>
 ```
 
 - `--folder`: the main copy or a worktree; by default, this project. One order at a time in each; one that writes is alone also in
   the worktrees inside.
-- `--minutes`: 60 by default, 1,440 at most. `--resume` keeps it and `--may`, if you give none.
+- `--minutes`: 60 by default, 1,440 at most. `--resume` keeps it. To write, give `--may`.
 - `--feature=<ID>` notes its feature. `--json` prints its record at start and end.
 - `--until-closed=<fd>`: a pipe that ends the order when it closes.
 

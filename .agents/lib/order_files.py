@@ -12,7 +12,7 @@ import stat
 from git_state import _git, runs, verification_place
 
 STATE = ('feature_list.json', 'specs', 'progress')
-READ = 500000000  # bytes read in one look; of the rest, only the size and the time
+READ = 500000000  # bytes read in one look; of the rest, size and time
 
 
 def _first(said):
@@ -33,7 +33,7 @@ def top(folder):
 
 
 def copies(folder):
-    """A folder and the copies of its repository, without git, which could be a program of one of them."""
+    """A folder and the copies of its repository, without git, which could be of one of them."""
     folder = Path(os.path.realpath(folder))
     root = next((one for one in (folder, *folder.parents) if (one / '.git').exists()), folder)
 
@@ -61,7 +61,7 @@ def within(root):
 
 
 def clean(root, tell):
-    """Deletes what Python compiled of SMFF: an order can change it, git does not show it, and the next command would run it."""
+    """Deletes what Python compiled of SMFF: an order can change it unseen, and it would run."""
     folders = [root]
     try:
         folders = within(root)
@@ -95,7 +95,7 @@ def _names(root, *args):
 
 
 def notes():
-    """What Git ran before each order, out of what it can write. Its note stays while Git would run more."""
+    """What Git ran before each order, where no order writes."""
     return verification_place('/', Path('/')).parent / 'runs'
 
 

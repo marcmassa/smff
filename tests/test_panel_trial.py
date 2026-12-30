@@ -2,8 +2,8 @@
 import json
 import unittest
 
+import markdown_support
 import test_panel_drawing as drawing
-import test_panel_markdown as documents
 from panel_page import PageTest, said, under
 from panel_sheet import SHOP, SheetTest, applied, differs, done, ended, look, now, ready
 from panel_support import NOON
@@ -72,7 +72,7 @@ class FirstViewTests(FirstTest):
 
 
 class LeftOutTests(PageTest):
-    OWN = documents.OWN
+    OWN = markdown_support.OWN
 
     def test_r10_what_is_after_a_fence_is_drawn_as_text_and_so_it_is_not_listed(self):
         for info in ('js', 'APPROVED.by.owner', 'js and delete all', '<b>x</b>'):
