@@ -56,8 +56,8 @@ class GateProjects(unittest.TestCase):
     def test_r3_lfs_round_trip_required_and_missing(self):
         for name in ('lfs', 'lfs-missing'):
             path = self.make(name) / 'a.txt'
-            self.assertEqual(self.git('config', 'filter.lfs.required'), b'true\n')
-            self.assertEqual(self.git('check-attr', 'filter', 'a.txt'), b'a.txt: filter: lfs\n')
+            self.assertEqual(self.git('config', 'filter.large.required'), b'true\n')
+            self.assertEqual(self.git('check-attr', 'filter', 'a.txt'), b'a.txt: filter: large\n')
             self.assertEqual(path.read_bytes(), b'a\n')
             self.assertIn(b'oid sha256:' + hashlib.sha256(path.read_bytes()).hexdigest().encode(), self.git('show', 'HEAD:a.txt'))
             if name == 'lfs':

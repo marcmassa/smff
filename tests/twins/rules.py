@@ -118,7 +118,7 @@ def normalize(fields, rules, world, pid):
             fields[field] = data
             continue
         if len(found) != 1:
-            raise Failure(f'{field}: {value} matched {len(found)} times')
+            raise Failure(f'{field}: {value} matched {len(found)} times in {data[-400:]!r}')
         match = found[0]
         if value in ('moment', 'iso-utc'):
             try:

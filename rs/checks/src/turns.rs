@@ -235,7 +235,7 @@ pub struct Member {
 }
 
 pub fn belongs(pid: Pid, group: i32, leader: Pid) -> bool {
-    process::getpgid(Some(pid)).is_ok_and(|g| g.as_raw_pid() == group) && process::getsid(Some(pid)) == Ok(leader)
+    group > 0 && process::getpgid(Some(pid)).is_ok_and(|g| g.as_raw_pid() == group) && process::getsid(Some(pid)) == Ok(leader)
 }
 
 /// Only live members whose recorded group and current session agree.
@@ -273,7 +273,8 @@ fn sample(leader: Pid, seconds: u64) -> Found<Vec<Member>> {
             return Err(bad());
         }
         seen |= pid == id();
-        if pid < 2 || state.starts_with('Z') {
+        // The kernel's own processes on Linux are of group 0, and rustix ends the program when it is asked for them.
+        if pid < 2 || group < 1 || state.starts_with('Z') {
             continue;
         }
         let row =

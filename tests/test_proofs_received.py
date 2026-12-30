@@ -145,11 +145,11 @@ class YesTests(ReceivedTest):
 
     def test_r9_line_endings_and_pointers_of_lfs(self):
         self.on('feat/total')
-        self.commit('ours', **{'.gitattributes': '*.win eol=crlf\n*.big filter=lfs diff=lfs merge=lfs -text\n', 'a.win': numbered(l3='ours'),
+        self.commit('ours', **{'.gitattributes': '*.win eol=crlf\n*.big filter=large diff=lfs merge=lfs -text\n', 'a.win': numbered(l3='ours'),
                                'a.big': 'oid sha256:1\nsize 1\n'})
         self.seen = self.tip()
-        self.git('config', 'filter.lfs.clean', 'cat')
-        self.git('config', 'filter.lfs.smudge', 'cat')
+        self.git('config', 'filter.large.clean', 'cat')
+        self.git('config', 'filter.large.smudge', 'cat')
         self.git('config', 'core.autocrlf', 'true')
         self.moved()
         self.received(self.merged())

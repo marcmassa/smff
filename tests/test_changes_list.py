@@ -221,12 +221,12 @@ class ListTest(ChangesTest):
         self.assertIn('no commit yet: make the first one', self.changes(root=self.root / 'new', code=1))
 
     def test_r1_what_nobody_read_is_said_also_when_nothing_waits(self):
-        self.git('config', 'filter.lfs.clean', 'false')
-        self.write('.gitattributes', '*.bin filter=lfs\n')
-        self.git('-c', 'filter.lfs.clean=cat', 'add', '-A')
+        self.git('config', 'filter.large.clean', 'false')
+        self.write('.gitattributes', '*.bin filter=large\n')
+        self.git('-c', 'filter.large.clean=cat', 'add', '-A')
         self.write('big.bin', 'x\n')
-        self.git('-c', 'filter.lfs.clean=cat', 'add', '-A')
-        self.git('-c', 'filter.lfs.clean=cat', 'commit', '-q', '-m', 'big')
+        self.git('-c', 'filter.large.clean=cat', 'add', '-A')
+        self.git('-c', 'filter.large.clean=cat', 'commit', '-q', '-m', 'big')
         self.git('update-index', '--add', '--cacheinfo', '160000,' + self.first + ',vendor')
         self.git('commit', '-q', '-m', 'a submodule')
         (self.shop / 'vendor').mkdir()
@@ -235,7 +235,7 @@ class ListTest(ChangesTest):
         self.assertIn('nobody read them', found['main: nothing is seen that waits, but'])
         self.assertIn('  big.bin', found['main: nothing is seen that waits, but'])
         self.write('big.bin', 'y\n')
-        self.assertIn('NOT LOOKED AT:\n    big.bin: the filter lfs', self.listed()['main'])
+        self.assertIn('NOT LOOKED AT:\n    big.bin: the filter large', self.listed()['main'])
 
     def test_r1_a_copy_with_part_of_the_history_says_that_it_is_not_certain(self):
         self.branch('feat/x', {'x.txt': 'x\n'})

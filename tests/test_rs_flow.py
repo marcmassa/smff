@@ -141,7 +141,8 @@ class Arguments(unittest.TestCase):
         for s in ['-x', '-.9', '-2', '-', '---', 'a " b', '\udcff', 'ñ', '--', '--opt=value', '--he', 'a\nb']:
             self.compare('validate', '--fea', s, '--t=pending')
             self.compare('review', '--only=' + s)
-            self.compare('run-hook', '--ev=' + s)
+            if s != '--' or sys.version_info >= (3, 13):  # an older argparse takes that value away
+                self.compare('run-hook', '--ev=' + s)
         for s in ['on_review_starr', 'on_review', 'on_check', 'on_implementation']:
             self.compare('run-hook', '--event', s)
         self.compare('validate', '--feature-id=first', '--target=done', '--feature-id=last', '--target=blocked')

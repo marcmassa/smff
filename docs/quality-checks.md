@@ -225,6 +225,7 @@ ones in `SLOW_SUITES` go first, so keep there those that take longest. Set `HARN
 `HARNESS_CHECK_SERIAL=1` takes precedence. Suites rendering into the project
 root always share one lane. Missing and unregistered suites fail the gate.
 Exported projects skip these framework suites unless they provide the runner.
+`HARNESS_CHECK_PART=2/4` runs the second of four parts, as CI does; all the parts together run every suite.
 
 ### Local resource protection
 

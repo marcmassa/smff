@@ -323,6 +323,8 @@ class Wrong(suite.Case):
             for case, *_, symptom in corrections.BREAKS:
                 with self.subTest(case=case):
                     result = try_break(case)
+                    if result.skipped and not corrections.ROOMY:
+                        continue
                     self.assertFalse(result.errors, result.errors)
                     self.assertEqual(len(result.failures), 1)
                     self.assertIn(symptom, result.failures[0][1])

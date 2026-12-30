@@ -66,7 +66,7 @@ def build(world, kind, files):
         files.extend(install(world, kind))
     if kind in {'lfs', 'lfs-missing', 'crlf'}:
         files.append('.gitattributes')
-        rules = b'a.txt text eol=crlf\n' if kind == 'crlf' else b'a.txt filter=lfs\none filter=lfs\n'
+        rules = b'a.txt text eol=crlf\n' if kind == 'crlf' else b'a.txt filter=large\none filter=large\n'
         put(project / '.gitattributes', rules)
         if kind != 'crlf':
             put(text, POINTER)
@@ -81,8 +81,8 @@ def build(world, kind, files):
     if kind in {'lfs', 'lfs-missing'}:
         # Also found when a verification worktree has a .git file rather than a directory.
         for direction in ('clean', 'smudge'):
-            git(world, 'config', f'filter.lfs.{direction}', f'"$HOME/lfs" {direction}')
-        git(world, 'config', 'filter.lfs.required', 'true')
+            git(world, 'config', f'filter.large.{direction}', f'"$HOME/lfs" {direction}')
+        git(world, 'config', 'filter.large.required', 'true')
         # A two-way filter for just this object. Other bytes must still show as changed.
         put(world / 'home/lfs', b"""#!/bin/sh
 set -eu

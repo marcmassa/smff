@@ -9,6 +9,11 @@ from test_rs_pace_run import check, shell, write, phase, SCOPED
 
 PY = sys.executable
 FIXTURE = str(suite.HERE.with_suffix('.fixture'))
+# A run takes half of the processors: below 8 it never has the heavy checks of these two at the same time.
+ROOMY = (os.cpu_count() or 1) >= 8
+if not ROOMY:
+    print('SKIPPED: two orders to stop with four heavy checks at once. This computer has fewer than 8 processors.', flush=True)
+roomy = suite.unittest.skipUnless(ROOMY, 'fewer than 8 processors')
 
 # In the suite's private copy only. No fault changes process ownership, signal
 # delivery, the command's status, or whether the child is reaped.
@@ -185,6 +190,7 @@ class Review:
         self.assertFalse((self.root/'again').exists())
         self.clean()
 
+    @roomy
     def test_r2_r8_interrupted_order(self):
         self.env.update(HARNESS_CHECK_CORES='4')
         stack = dict(id='db', up=['true'], down=[PY, FIXTURE, 'down'])
@@ -206,6 +212,7 @@ class Review:
         self.assertTrue((self.root/'down').exists())
         self.clean()
 
+    @roomy
     def test_r2_r8_queued_success(self):
         self.env.update(HARNESS_CHECK_CORES='4', HARNESS_CHECK_SESSION='outer', FAULT='queued')
         stack = dict(id='db', up=['sh', '-ec', 'printf + > events; read line < go'], down=[PY, FIXTURE, 'down'])

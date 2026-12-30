@@ -81,7 +81,7 @@ def record(project):
 
 def quiet(world, *args):
     # The hooks and filters of a project leave their marks: these ones only prepare it.
-    return git(world, '-c', 'core.hooksPath=/dev/null', '-c', 'filter.lfs.clean=cat', *args).decode().strip()
+    return git(world, '-c', 'core.hooksPath=/dev/null', '-c', 'filter.large.clean=cat', *args).decode().strip()
 
 
 def commit(world, *names, says='start'):

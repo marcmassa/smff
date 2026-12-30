@@ -8,13 +8,35 @@ permissions:
   contents: read
 
 jobs:
+  # Some minutes, before the suites: they do not start when this fails.
+  rust-lint:
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
+        with:
+          persist-credentials: false
+      - name: Format
+        run: cargo fmt --all --check --manifest-path=rs/Cargo.toml
+      - name: Clippy
+        run: cargo clippy --locked --workspace --all-targets --all-features --no-deps --manifest-path=rs/Cargo.toml -- -D warnings -F unsafe-code
   validate:
+    needs: rust-lint
     runs-on: ${{ matrix.os }}
     strategy:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
         python-version: ['3.10', '3.13']
+        # Each part runs some of the suites. GitHub gives fewer macOS computers at once, so there are two parts there.
+        part: [1/4, 2/4, 3/4, 4/4, 1/2, 2/2]
+        exclude:
+          - {os: ubuntu-latest, part: 1/2}
+          - {os: ubuntu-latest, part: 2/2}
+          - {os: macos-latest, part: 1/4}
+          - {os: macos-latest, part: 2/4}
+          - {os: macos-latest, part: 3/4}
+          - {os: macos-latest, part: 4/4}
     steps:
       - uses: actions/checkout@8e8c483db84b4bee98b60c0593521ed34d9990e8 # v6.0.1
         with:
@@ -27,6 +49,8 @@ jobs:
         timeout-minutes: 5
         run: cargo fetch --locked --manifest-path=rs/Cargo.toml
       - name: Validate framework
+        env:
+          HARNESS_CHECK_PART: ${{ matrix.part }}
         run: ./check.sh
       - name: Check changed authored files
         shell: bash

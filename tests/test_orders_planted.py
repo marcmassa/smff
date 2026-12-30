@@ -83,8 +83,8 @@ class PlantedTests(OrdersTest):
         self.assertFalse(self.mark())
 
     def test_a_filter_that_was_there_goes_on_and_nothing_is_kept(self):
-        self.git('config', 'filter.lfs.clean', 'touch "{}"; tr a-z A-Z'.format(self.ran / 'mark'))
-        self.write('.gitattributes', '*.bin filter=lfs\n')
+        self.git('config', 'filter.large.clean', 'touch "{}"; tr a-z A-Z'.format(self.ran / 'mark'))
+        self.write('.gitattributes', '*.bin filter=large\n')
         self.write('a.bin', 'large')
         self.git('add', '-A')
         self.git('commit', '-q', '-m', 'a large file')
