@@ -76,3 +76,17 @@ jobs:
           else
             .githooks/pre-commit --direct --base "$BASE_REVISION" --candidate "$CANDIDATE_REVISION"
           fi
+  # The only check that the rule of the main branch asks for, so the others can change their names. Without `always()` it would be
+  # skipped when one fails, and GitHub takes a skipped check as passed.
+  all-checks:
+    needs: [rust-lint, validate]
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - name: Every other job passed
+        env:
+          RESULTS: ${{ join(needs.*.result, ' ') }}
+        run: |
+          echo "$RESULTS"
+          [ "$RESULTS" = "success success" ]
