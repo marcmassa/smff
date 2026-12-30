@@ -10,6 +10,7 @@ checks = { path = "../checks" }
 proofs = { path = "../proofs" }
 flow = { path = "../flow" }
 insight = { path = "../insight" }
+pace = { path = "../pace" }
 
 [lints]
 workspace = true

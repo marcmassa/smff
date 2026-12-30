@@ -4,7 +4,7 @@ export const KINDS = { feature: 'feature', amendment: 'edit', fix: 'fix', other:
 export const GOING = ['building', 'review', 'verification'];
 const RECENT = 14 * 86400; // an open branch without a commit in this time is not under way
 
-/** The stage of a path of `moments` (panel_model.py) at a moment: {stage, source}, null before the first record and after a stage whose end
+/** The stage of a path of `moments` at a moment: {stage, source}, null before the first record and after a stage whose end
  * is not recorded: nothing says that the feature was still there. */
 export function where(path, at) {
   let found = { stage: null, source: null };

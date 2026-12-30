@@ -1,13 +1,13 @@
 {
   "format_version": 1,
-  "description": "Structural contract for the context_digest object of .agents/agentic.json, enforced by .agents/lib/digest.py (config). Absent object: digests are off. Present object: every member is optional and takes the default below; an unknown member, a wrong type or an invalid regular expression is an error.",
+  "description": "Structural contract for the context_digest object of .agents/agentic.json, enforced by the program. Absent object: digests are off. Present object: every member is optional and takes the default below; an unknown member, a wrong type or an invalid regular expression is an error.",
   "optional": {
     "enabled": "boolean; default true when the object is present",
     "files": "non-empty array of glob patterns relative to the project root; default [\"progress/impl_*.md\"]. Files under progress/digest/ are never digested.",
     "budget": "object: ratio (0 < r <= 1, default 0.3) and bytes (n > 0, default 12000). A digest may take ratio x source bytes or bytes, whichever is larger; it is never cut below its keep-lines to fit, and goes over budget instead (said in its header and on refresh).",
     "min_source_bytes": "integer >= 0, default 40000; a smaller source is read whole and gets no digest (a digest of it would save little)",
-    "summariser": "object: {\"kind\": \"deterministic\"} (default; .agents/lib/digest_extract.py), or {\"kind\": \"command\", \"command\": [\"argv\", ...], \"timeout_seconds\": n (default 120)}. The command reads the source on standard input and writes the digest body on standard output; {prompt_file}, {prompt} and {source} in an argument are replaced by the path of .agents/prompts/digest.md, its text and the source path. A failure, empty output or timeout falls back to the deterministic digest.",
-    "markers": "object mapping a marker group (trace, review, deviation, decision, open, next, verdict, reason, unfixed, answer) to an array of extra regular expressions, matched without regard to case; they add to the English and Spanish defaults in digest.py"
+    "summariser": "object: {\"kind\": \"deterministic\"} (default), or {\"kind\": \"command\", \"command\": [\"argv\", ...], \"timeout_seconds\": n (default 120)}. The command reads the source on standard input and writes the digest body on standard output; {prompt_file}, {prompt} and {source} in an argument are replaced by the path of .agents/prompts/digest.md, its text and the source path. A failure, empty output or timeout falls back to the deterministic digest.",
+    "markers": "object mapping a marker group (trace, review, deviation, decision, open, next, verdict, reason, unfixed, answer) to an array of extra regular expressions, matched without regard to case; they add to the English and Spanish defaults"
   },
   "example": {
     "enabled": true,

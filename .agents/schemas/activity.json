@@ -1,6 +1,6 @@
 {
   "format_version": 1,
-  "description": "Public format of the activity log: what happens while a project is built, kept on this machine and never sent. `.agents/lib/activity.py` writes it for the framework, and any other program that builds the project can write it too. `.agents/lib/events.py` holds the same table of events.",
+  "description": "Public format of the activity log: what happens while a project is built, kept on this machine and never sent. The program writes it for the framework, and any other program that builds the project can write it too. `rs/log/` holds the same table of events.",
   "files": {
     "folder": "`smff/` in the git folder that all the worktrees share: `$(git rev-parse --git-common-dir)/smff/`, made with mode 0700. In a project without git, `.harness/` in the project",
     "activity.jsonl": "every event but `tests finished`; mode 0600",

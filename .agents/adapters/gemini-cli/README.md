@@ -9,8 +9,7 @@ Gemini CLI's native instruction format:
 
 ## How it is rendered
 
-`./.agents/bootstrap.sh gemini-cli` (or equivalently
-`./.agents/adapters/_common/render.py --cli gemini-cli --root .`) reads
+`./.agents/bootstrap.sh gemini-cli` reads
 `.agents/agentic.json`, applies `project_detect` rules, and writes both the
 markdown and the TOML files. No LLM is involved.
 

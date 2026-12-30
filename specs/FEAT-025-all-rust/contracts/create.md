@@ -53,6 +53,7 @@ See if a folder serves, and why not. Say what they want. Read the page, ask for 
 | `--step --order` is new, and `docs/create.md` uses it | R2 |
 | `--finish` refuses another version too. Today it runs the commands of the folder | C12 |
 | `--agree` refuses inside an order, word `order`. Today only the panel in Rust does | C2 |
+| A record that an order changed is put back when the order ends; while nobody can say if it was, `create` refuses. It refuses too while an order writes in another worktree (review, 2026-12-30) | C2, C4, C5 |
 | Nothing is done about `__pycache__`; one found is a strange file, C4 | no Python |
 
 Exit codes and JSON do not change, nor the format of the record.

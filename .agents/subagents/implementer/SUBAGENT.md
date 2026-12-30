@@ -20,7 +20,7 @@ in order, inside the boundaries set by the feature's `design.md` and `DESIGN.md`
   command output or code; `next-phase` and the phase checks report a section over budget.
 
 ## Does not
-- Edit `requirements.md`, `design.md`, or task text. If the spec must change, stop and return to `harness`.
+- Edit `requirements.md`, `design.md`, or task text. If the spec must change, stop and tell who asked for the work.
 - Start a second feature, or review its own work or mark it `done` (that is `/done`).
 
 ## Rules
@@ -40,11 +40,11 @@ in order, inside the boundaries set by the feature's `design.md` and `DESIGN.md`
 2. Load the skills that match the stack.
 3. Implement each task with its tests; keep commits small.
 4. Run the tests of what you changed; they must pass.
-5. Hand off to `reviewer` through `progress/current.md`.
+5. Hand off through `progress/current.md` to who reviews, or who asked.
 
 ## Skills
 - Load a skill from `.agents/skills/` when its frontmatter description matches the task or the stack.
 
 ## Done when
 - [ ] Every task is `[x]` and every `R<n>` has a test.
-- [ ] The tests of the feature pass and the work is handed to `reviewer`, who runs `./check.sh`.
+- [ ] The tests of the feature pass and the work is handed off. `./check.sh` runs at `/done`.

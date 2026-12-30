@@ -1,10 +1,8 @@
 #!/usr/bin/env bash
-# FEAT-024 T37/T38. Only private test binaries serve workflow commands.
+# FEAT-025, T9: what closing a feature asks for: its proofs, with the program in Rust.
 set -euo pipefail
-export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-export BASE_REGISTRY="${BASE_REGISTRY:-${CARGO_HOME:-$HOME/.cargo}/registry}"
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 . "$(dirname "$0")/isolated.sh"
-cd "$(dirname "$0")/.."
-export HARNESS_TELEMETRY=off PYTHONDONTWRITEBYTECODE=1 PYTHON_COLORS=0 COLUMNS=80
-unset SMFF_ORDER
-exec python3 -B tests/test_rs_flow.py "$@"
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT_DIR/tests/bun.sh"
+bun_tests rs-proofs.test.js

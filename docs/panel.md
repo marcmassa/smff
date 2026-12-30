@@ -14,7 +14,8 @@ In your copy of the SMFF repository:
 It prints an address. Open all of it: after `#` is the key, new at each start. Ctrl-C stops it. If port 4747 is taken, it uses
 the next one; `--port 5000` asks for that one.
 
-It needs Python 3.10 or later, Git and a browser from mid-2024 on; each project, `insight`, to record its work.
+It needs a browser from mid-2024 on; each project, `insight`, to record its work. It works with projects of this version and with those
+of the last one in Python, which need `python3` until you update them.
 
 ## Choose the projects
 
@@ -27,6 +28,8 @@ and refuses while an order runs there. In a terminal:
 ./.agents/bootstrap.sh panel --add ~/code/shop     # adds one or more
 ./.agents/bootstrap.sh panel --remove ~/code/shop  # takes them out
 ```
+
+A project with an active `team_policy` is shown, and nothing is approved there: team policy was retired.
 
 To look or search changes nothing. **To add a project is to trust it**: the panel and your orders may then run the programs that it
 names. The page shows those of its Git settings and hooks before you confirm.

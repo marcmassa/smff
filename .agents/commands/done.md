@@ -46,7 +46,7 @@ Follow them in order. Do not run the transition before step 8.
    tasks) and commit the records. A record never makes a review or a run old; a line of code does.
 7. **The main line**, in the main folder, in one of these ways. Do not delete the branch yet.
    If `docs/changes.md` exists, run `./.agents/bootstrap.sh changes <branch>` first, and solve what it names as `IN THE WAY`.
-   - If `.agents/lib/verify.py` exists: `./.agents/bootstrap.sh integrate <branch>`, which runs the full verification of the merge, and then
+   - If `docs/factory.md` exists: `./.agents/bootstrap.sh integrate <branch>`, which runs the full verification of the merge, and then
      `git switch <main>`.
    - Without that file: `git switch <main>`, and `git merge --no-ff <branch>`.
    - When `<main>` only takes pull requests: with the human's yes, `git push -u origin <branch>` and open the pull request, and
@@ -65,17 +65,11 @@ Follow them in order. Do not run the transition before step 8.
    where you are. When `<main>` only takes pull requests and you are on it, do not commit: they go in the first commit of the next branch. Only now delete the branch:
    `git worktree remove <worktree>` if it has one, and `git branch -d <branch>` (`-D` when a server squashed or rebased it: the
    transition has checked that its work is in `<main>`).
-10. If `.agents/lib/reports.py` exists, leave the person a closing report: write it in a temporary Markdown file, in their
+10. If `docs/telemetry.md` exists, leave the person a closing report: write it in a temporary Markdown file, in their
     language, with a heading, what changes for them, what was not checked and what comes next; no secrets in it. Then run
     `./.agents/bootstrap.sh report <file.md> --feature "<feature_id>"` and delete the file. Add `--ask "<question>"` only for
     a decision that is theirs. It stays on this machine, and the panel shows it.
 11. On failure: report the defects and leave the feature in `in_progress`.
-
-## Under a team policy
-
-If `.agents/agentic.json` declares `team_policy`, its rules replace steps 5 to 9: after the review, record the closure evidence, the observed
-checks and the review of a human (`workflow-evidence`, `workflow-evidence-remove`, `workflow-run-checks`, `workflow-review`) and finish in the order
-of `docs/workflow-contract.md` ("Commands under a team policy").
 
 ## Guardrails
 

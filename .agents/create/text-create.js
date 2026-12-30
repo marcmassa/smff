@@ -59,7 +59,7 @@ export const TEXT = {
   'create.same': ['Se cortó a medias: sigue con los mismos.', 'It was cut halfway: it goes on with the same ones.'],
   'create.done': ['Tu proyecto está listo', 'Your project is ready'],
   'create.commit': ['Guarda el comienzo: pega esto en una terminal.', 'Keep the start: paste this in a terminal.'],
-  'create.next': ['Después, abre tu agente ahí y dile: Follow .agents/commands/spec.md. Si otra persona aprueba el trabajo, añade antes team en Arquitectura.', 'After that, open your agent there and tell it: Follow .agents/commands/spec.md. If somebody else approves the work, add team in Architecture before.'],
+  'create.next': ['Después, abre tu agente ahí y dile: Follow .agents/commands/spec.md.', 'After that, open your agent there and tell it: Follow .agents/commands/spec.md.'],
   'create.own': ['Lo termina tu agente', 'Your agent finishes it'],
   'create.own.why': ['Ábrelo en esa carpeta y dale este texto. Aquí verás lo que falta.', 'Open it in that folder and give it this text. Here you see what is left.'],
   'create.ended': ['Terminado, sin comprobar por el panel', 'Finished, not checked by the panel'],

@@ -6,7 +6,7 @@ Install this repository's pre-commit hook after cloning:
 git config --local core.hooksPath .githooks
 ```
 
-Requires Python 3 and Git. If your project already uses another hooks manager,
+Requires Git and the program of SMFF. If your project already uses another hooks manager,
 invoke this executable from its pre-commit hook instead of replacing its setup.
 Run manually with `.githooks/pre-commit`.
 
@@ -54,9 +54,9 @@ are not in an installed project.
 The same executable supports immutable revision checks:
 
 ```sh
-python3 .githooks/pre-commit --base BASE --candidate HEAD
-python3 .githooks/pre-commit --direct --base BEFORE --candidate AFTER
-python3 .githooks/pre-commit --initial --candidate HEAD
+.githooks/pre-commit --base BASE --candidate HEAD
+.githooks/pre-commit --direct --base BEFORE --candidate AFTER
+.githooks/pre-commit --initial --candidate HEAD
 ```
 
 The first form uses merge-base (pull requests); `--direct` compares push

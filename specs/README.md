@@ -5,20 +5,20 @@ This directory contains the **formal specifications** of each project feature. E
 ## SDD Flow
 
 ```
-pending → [spec_author] → spec_ready → ⏸ HUMAN → in_progress → [implementer → reviewer] → done
+pending → [spec] → spec_ready → ⏸ HUMAN → in_progress → [build → review] → done
 ```
 
 ### Phases
 
 | Phase | Who | What it produces |
 |------|-------|-------------|
-| **Requirements** | `spec_author` | `specs/<ID>-<name>/requirements.md` — in EARS notation |
-| **Design** | `spec_author` | `specs/<ID>-<name>/design.md` — technical decisions, discarded alternatives |
-| **Tasks** | `spec_author` | `specs/<ID>-<name>/tasks.md` — executable checklist with R<n> traceability |
+| **Requirements** | Who writes the spec | `specs/<ID>-<name>/requirements.md` — in EARS notation |
+| **Design** | Who writes the spec | `specs/<ID>-<name>/design.md` — technical decisions, discarded alternatives |
+| **Tasks** | Who writes the spec | `specs/<ID>-<name>/tasks.md` — executable checklist with R<n> traceability |
 | **Gate** | **Human** | Reads the 3 files → approves or requests changes |
-| **Implementation** | `implementer` | Code, configurations, and any project artifacts |
-| **Tests** | `tester-agent` | Unit, integration, and end-to-end tests |
-| **Review** | `reviewer` | Verifies traceability: each R<n> has a test |
+| **Implementation** | Who builds it | Code, configurations, and any project artifacts |
+| **Tests** | Who builds it | Unit, integration, and end-to-end tests |
+| **Review** | Who reviews, not who built it | Verifies traceability: each R<n> has a test |
 
 ## Structure
 
@@ -51,10 +51,10 @@ while the new folder does not exist.
 
 | State | Meaning |
 |--------|-------------|
-| `pending` | No spec — spec_author is the first to act. |
+| `pending` | No spec — writing the spec is first. |
 | `spec_ready` | Spec written — waiting for human approval. NO code is touched. |
 | `in_progress` | Spec approved — implementer working. |
-| `done` | Code + tests, reviewer approved, `check.sh` green. |
+| `done` | Code + tests, review approved, `check.sh` green. |
 | `blocked` | Stuck — reason in `progress/current.md`. |
 
 Each status transition can trigger lifecycle hooks (e.g., `on_spec_created`, `on_feature_done`).

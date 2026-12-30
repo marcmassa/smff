@@ -26,20 +26,11 @@ To contribute a prebuilt adapter for a new CLI:
 3. **Document the field mapping** in `.agents/adapters/<your-cli>/README.md`.
    Follow the structure of `.agents/adapters/opencode/README.md` as a model.
 
-4. **Add a renderer function** in `.agents/adapters/_common/render.py`:
-   - For JSON-style configs, build the dict programmatically and `json.dumps` it.
-   - For markdown/TOML/JSONC configs, use the `{{ VAR }}` and
-     `{{ LOOP:key }} ... {{ ENDLOOP }}` template syntax (see
-     `.agents/adapters/_common/render.py` for the implementation).
+4. **Write its render** in `rs/render/src/adapters.rs`, in the checkout of SMFF. A JSON file is built in code; for Markdown,
+   TOML or JSONC use a template, with `{{ VAR }}` and `{{ LOOP:key }} ... {{ ENDLOOP }}`.
 
-5. **Register the renderer** in the `RENDERERS` dict in
-   `.agents/adapters/_common/render.py`:
-   ```python
-   RENDERERS = {
-       ...
-       "your-cli": render_your_cli,
-   }
-   ```
+5. **Give its name to the program**: where the other CLIs are named in `rs/render/`, `rs/smff/` and `rs/shell/`. Add its test in
+   `tests/bun/`, and run `./rs/build.sh`.
 
 6. **Test the adapter** by running:
    ```bash

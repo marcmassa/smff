@@ -1,0 +1,15 @@
+// Why the panel did not do what the person asked, in the form of text.js.
+
+export const TEXT = {
+  'act.why.log': ['No se pudo abrir repeat.log de forma segura. Revisa los permisos y enlaces dentro de la caché de verificación.', 'The panel could not open repeat.log safely. Check permissions and links inside the verification cache.'],
+  'act.why.layout': ['El panel no puede comprobar a qué proyecto pertenece este directorio de Git. Revisa .git y el registro de la copia.', 'The panel cannot verify which project owns this Git directory. Check .git and the worktree registration.'],
+  'act.why.retired': ['Este proyecto tiene una política de equipo (`team_policy`), que esta versión de SMFF ya no tiene. Quítala de .agents/agentic.json para aprobar desde aquí.', 'This project has a team policy (`team_policy`), which this version of SMFF no longer has. Take it out of .agents/agentic.json to approve from here.'],
+  'act.why.slow': ['Se agotó el tiempo de espera. Comprueba que el disco responde y que el programa del agente responde a --help.', 'The panel timed out. Check that the disk responds and the agent program answers --help.'],
+  'act.why.order.create-agree': ['Solo una persona puede firmar la creación. Abre el panel fuera de la orden del agente para firmar.', 'Only a person can sign for this project. Open the panel outside the agent order to sign.'],
+  'act.why.order-record': ['El registro order.json está incompleto o no se puede leer. Revisa la orden antes de intentarlo de nuevo.', 'The order.json record is incomplete or unreadable. Check the order before trying again.'],
+  'act.why.excluded': ['El panel excluyó {folder} de PATH por seguridad. Comprueba que el programa del agente y su intérprete estén instalados fuera de los proyectos.', 'The panel excluded {folder} from PATH for safety. Check that the agent program and its interpreter are installed outside the projects.'],
+  'act.why.inputs': ['El panel no puede comprobar más de 50 000 rutas o 128 MiB por acción. Revisa los archivos y los destinos de los enlaces.', 'The panel can check up to 50,000 paths and 128 MiB per action. Review the files and link targets.'],
+  'act.why.system': ['No se pudo iniciar la acción. Comprueba los permisos y que Git esté disponible. Si cambió de ubicación, vuelve a abrir el panel.', 'The action could not start. Check permissions and that Git is available. Start the panel again if it moved.'],
+  'act.why.cut': ['Esto se cortó antes de acabar, y no se sabe hasta dónde llegó. Mira cómo quedó el proyecto y, si hace falta, pídelo otra vez.', 'This was cut before its end, and nobody knows how far it went. Look at how the project is and, if it is needed, ask for it again.'],
+  'act.why.damaged': ['El archivo de turno que se muestra abajo está dañado. Cierra todos los paneles y espera a que terminen las acciones. Comprueba qué se hizo antes de apartar ese archivo y volver a abrir el panel.', 'The turn file shown below is damaged. Close all panels and wait for actions to finish. Check what already ran before moving that file aside and reopening the panel.'],
+};

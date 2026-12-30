@@ -1,6 +1,6 @@
 # Orders: an agent CLI that works without a screen
 
-You send a text, with a permission and a limit of time, and it works in one folder. It needs Git and Claude Code or
+You send a text, with a permission and a limit of time, and it works in one folder. It needs Claude Code or
 Codex with your account, no panel.
 
 **An order spends the quota of your account.** Only you or its time stop it.
@@ -18,7 +18,7 @@ The text is standard input; in a terminal, end it with Ctrl-D.
 
 - `--folder`: the main copy or a worktree; by default, this project. One order at a time in each; one that writes is alone also in
   the worktrees inside.
-- `--minutes`: 60 by default, 1,440 at most. `--resume` keeps it. To write, give `--may`.
+- `--minutes`: 60 by default, 1,440 at most. `--resume` keeps it. To continue one that wrote, say `--may=write` again: it is refused without.
 - `--feature=<ID>` notes its feature. `--json` prints its record at start and end.
 - `--until-closed=<fd>`: a pipe that ends the order when it closes.
 
@@ -53,7 +53,7 @@ So send orders only in projects whose files you would run. No program of the pro
 
 Your text goes after fixed instructions and what `brief` says: add the feature, write its spec, leave it `pending`.
 When the CLI ends well, `order` checks the spec with the SMFF of before and moves it to `spec_ready`, or `spec` says
-why not; `--resume` corrects it. No `on_spec_created` hook runs. With a team policy, do `workflow-init` yourself.
+why not; `--resume` corrects it. No `on_spec_created` hook runs.
 
 Inside an order nobody approves a spec or waives a review, but **that is no wall**: what changes files can write both. So any order that writes says
 at its end which features got one, or a later state, while it ran, there or in a worktree inside: by you too (`moved`; a terminal names 50), or
@@ -64,12 +64,12 @@ After a power cut, `--stop=<id>` before you pull, or the approvals that come are
 ## How it ends
 
 The CLI and all it started end within 15 seconds, at most 40, when you stop it or press Ctrl-C, its time is over, or what started it closes.
-So does what it left running, but for a full verification in the queue. Changed files stay, but for SMFF's `__pycache__`.
+So does what it left running, but for a full verification in the queue. Changed files stay. `--stop` works also while an update is not
+finished.
 
 Not covered:
 
-- A process that left its parent, group and session, and whose environment is hidden; one with the exact words of the verification;
-  and what a changed `verify.py` does.
+- A process that left its parent, group and session, and whose environment is hidden; and one with the exact words of the verification.
 - If both watchers of an order are killed, its CLI goes on without a limit until `--stop=<id>`; if both are suspended, until they
   wake. `--stop` names, and leaves, a process that nothing shows to be of the order: if it is, `kill <number>`. Until then nothing begins there.
 - A Git filter or hook from before, if an order edits its script: it runs at the end, as any file you would run.

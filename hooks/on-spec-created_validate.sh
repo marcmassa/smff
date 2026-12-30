@@ -2,12 +2,10 @@
 # Hook: on_spec_created — validate the structure of a newly created spec
 set -euo pipefail
 ROOT="${ROOT_DIR:-.}"
-FEATURE="${FEATURE_ID:-${FEATURE_NAME:-}}"
+FEATURE="${FEATURE_NAME:-${FEATURE_ID:-}}"
 # specs/<ID>-<name>/, or the legacy specs/<name>/ of an older project.
-SPEC_DIR=""
-if [ -n "$FEATURE" ]; then
-    SPEC_DIR="$ROOT/$(python3 "$ROOT/.agents/lib/spec_paths.py" --root "$ROOT" "$FEATURE" 2>/dev/null || echo "specs/$FEATURE")"
-fi
+SPEC_DIR="$ROOT/specs/${FEATURE_ID:-}-${FEATURE_NAME:-}"
+[ -d "$SPEC_DIR" ] || SPEC_DIR="$ROOT/specs/$FEATURE"
 if [ -z "$FEATURE" ] || [ ! -d "$SPEC_DIR" ]; then
     echo "WARN: spec directory ${SPEC_DIR:-specs/<ID>-<name>} not found"
     exit 0

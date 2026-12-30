@@ -31,6 +31,7 @@ Reports for the person, events, digests of long logs, results of tests. The acti
 - **I6** At most 512 KB each, and the 50 newest; one that somebody waits for is not deleted.
 - **I7** A digest is never shown as good when its source changed. It is written only in `progress/digest/`, never through a link.
 - **I8** Files of tests are not trusted: a small reader of our own, for JUnit only; size, number, depth and time have limits; no DOCTYPE, no entity but the five of XML and numbers, no link; names lose the home and the project folders.
+- **Reports, by the review of 2026-12-30:** the source and the project may be reached through a link (`/tmp` in macOS); the source itself is none. A text is refused for a key only if it gives one: not for its name, `...`, `<…>`, `$NAME` or a sentence, nor for a value of the environment with less than 8 characters.
 
 ## 4. What a person can do
 Read what an agent left, answer its question while it waits or later, know how checks and tests go, send figures to their own PostHog, or nothing.

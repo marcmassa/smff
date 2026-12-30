@@ -53,7 +53,7 @@
 
 ### R10 — An update that was cut
 - **Pattern:** State
-- WHILE an update or its undoing is not finished, only the command that recovers it SHALL work, whichever file was the last one written.
+- WHILE an update or its undoing is not finished, only the command that recovers it SHALL work, whichever file was the last one written. `order --stop` SHALL work too (D10).
 
 ### R11 — A project can go back
 - **Pattern:** Event
@@ -111,6 +111,8 @@
 | D7 | A signal to `integrate` or `verify` stops the merge. To leave it at work there is `verify --start` |
 | D8 | Tests by zone at a merge; all of them once before publishing |
 | D9 | One switch at the end. Pieces made from contracts. Tests in bun |
+| D10 | An order can always be stopped, also while an update is cut (2026-12-30) |
+| D11 | No test of the Python, nor a comparison with it, is run, mended or moved any more: they go with it at the switch. What only they protected and is serious gets a test of the Rust. It limits R6 and R16 (2026-12-30) |
 
 ## What goes
 

@@ -50,7 +50,7 @@ fn command(root: &str, args: &[&str]) -> Command {
 
 // A key like "filter.a=b.clean" must reach Git whole. Key and value travel
 // separately, including empty values and non-UTF-8 bytes from Git itself.
-fn settings(command: &mut Command, pairs: impl IntoIterator<Item = (String, &'static str)>) {
+pub fn settings(command: &mut Command, pairs: impl IntoIterator<Item = (String, &'static str)>) {
     let mut count = 0;
     for (key, value) in pairs {
         command.env(format!("GIT_CONFIG_KEY_{count}"), path(&key));
@@ -60,7 +60,7 @@ fn settings(command: &mut Command, pairs: impl IntoIterator<Item = (String, &'st
     command.env("GIT_CONFIG_COUNT", count.to_string());
 }
 
-fn disabled(records: &[String]) -> Vec<(String, &'static str)> {
+pub fn disabled(records: &[String]) -> Vec<(String, &'static str)> {
     let mut pairs: Vec<_> = OVERRIDES.iter().map(|&(k, v)| (k.to_owned(), v)).collect();
     let mut drivers = BTreeSet::new();
     for record in records {
@@ -162,7 +162,7 @@ pub fn run_with_torn(
     guarded(args)
 }
 
-fn checked(commands: &Commands, command: Command, name: &str) -> Found<Vec<u8>> {
+pub fn checked(commands: &Commands, command: Command, name: &str) -> Found<Vec<u8>> {
     let (well, said, why) = match commands.execute(command, name, SECONDS) {
         Err(Trouble::Missing(_)) => return wrong("git is not installed"),
         ended => ended?,
@@ -243,24 +243,31 @@ pub fn runs(commands: &Commands, roots: &[&str]) -> Found<Vec<String>> {
             return wrong("cannot change to Git root");
         }
         crate::order_guard::common(&path(root).join(".git"))?;
-        let mut query = command(root, &["config", "--list", "--includes", "-z"]);
-        // Refuse an older Git that ignores the environment, and any partial
-        // response. The final record also makes an empty config unambiguous.
-        settings(&mut query, [("smff.readguard".into(), "1")]);
-        let output = checked(commands, query, "git config").map_err(|why| Trouble::Other(format!("git config: {why}")))?;
-        let Some(output) = output.strip_suffix(b"smff.readguard\n1\0") else {
-            return wrong("git config did not confirm environment settings");
-        };
-        if !output.is_empty() && !output.ends_with(&[0]) {
-            return wrong("git config returned an incomplete setting");
-        }
-        for record in output.split(|&byte| byte == 0).filter(|record| !record.is_empty()) {
-            let record = from_system(record);
-            // A valueless option has no LF. Preserve that distinction in the result.
-            let (key, value) = record.split_once('\n').unwrap_or((&record, ""));
-            if runs_program(key, value) {
-                found.push(record);
-            }
+        let query = command(root, &["config", "--list", "--includes", "-z"]);
+        found.extend(running(commands, query)?);
+    }
+    Ok(found)
+}
+
+/// The records that run a program, of what a `git config --list -z` says.
+pub fn running(commands: &Commands, mut query: Command) -> Found<Vec<String>> {
+    let mut found = Vec::new();
+    // Refuse an older Git that ignores the environment, and any partial
+    // response. The final record also makes an empty config unambiguous.
+    settings(&mut query, [("smff.readguard".into(), "1")]);
+    let output = checked(commands, query, "git config").map_err(|why| Trouble::Other(format!("git config: {why}")))?;
+    let Some(output) = output.strip_suffix(b"smff.readguard\n1\0") else {
+        return wrong("git config did not confirm environment settings");
+    };
+    if !output.is_empty() && !output.ends_with(&[0]) {
+        return wrong("git config returned an incomplete setting");
+    }
+    for record in output.split(|&byte| byte == 0).filter(|record| !record.is_empty()) {
+        let record = from_system(record);
+        // A valueless option has no LF. Preserve that distinction in the result.
+        let (key, value) = record.split_once('\n').unwrap_or((&record, ""));
+        if runs_program(key, value) {
+            found.push(record);
         }
     }
     Ok(found)

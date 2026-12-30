@@ -4,16 +4,13 @@
 #   SMFF_ZONES=<commit> runs only what the change since it needs, by tests/zones.txt; with any doubt, every suite. The program that
 #   answers is that of the folder SMFF_ZONES_FROM, or of this one.
 #   HARNESS_CHECK_SERIAL=1 overrides HARNESS_CHECK_JOBS (default 4,
-#   or half the logical CPUs when that is fewer: the share check_resources.py lets a run use).
+#   or half the logical CPUs when that is fewer).
 set -uo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
-SUITES="test_cli_adapter_parity test_rust test_rust_code test_rust_kept test_ported test_rs_kernel test_rs_records test_rs_modules test_rs_inventory test_rs_events test_rs_log test_rs_interfaces test_rs_judge test_rs_checks_run test_rs_checks_run.review test_rs_checks_turns test_rs_checks_turns.limits test_rs_checks_stacks test_rs_checks_stacks.review test_rs_checks_quality test_rs_checks_quality.mutations test_rs_checks_edit test_rs_checks_edit.random test_rs_checks_edit.more test_rs_checks_edit.review test_rs_checks_phase test_rs_checks_phase.more test_rs_checks_phase.review test_rs_pace_run test_rs_pace_run.prior test_rs_pace_run.review test_rs_pace_groups test_rs_pace_groups.limits test_rs_pace_groups.review test_rs_pace_plan test_rs_pace_plan.review test_rs_proofs_code test_rs_proofs_code.random test_rs_story.clone test_rs_story.entries test_rs_story.faults test_rs_story.installation test_rs_story.mixed test_rs_story.python-installation test_rs_story.python test_rs_story.revoke test_rs_story test_rs_story.today test_rs_gates test_rs_gates.program test_rs_integrate test_rs_integrate.ends test_rs_integrate.git test_rs_integrate.queue test_rs_integrate.race test_rs_integrate.random test_rs_integrate.review test_rs_integrate.records test_rs_verify_queue test_rs_verify_queue.ends test_rs_verify_queue.place test_rs_proofs test_rs_proofs.random test_rs_proofs.review test_rs_proofs.omissions test_rs_proofs.delivery test_rs_flow_rules test_rs_flow_rules.projects test_rs_flow_ops test_rs_flow_ops.review test_rs_flow_ops.stories test_rs_flow test_rs_proofs_places test_rs_proofs_places.random test_rs_proofs_places.review test_rs_factory_verify test_rs_factory_verify.trees test_rs_factory_verify.written test_rs_factory_verify.ends test_rs_factory_verify.twins test_rs_factory_verify.unseen test_changes test_changes_state test_take test_twins test_twins.parity test_twins.projects test_twins.protections test_unseen test_switch test_on_agent test_program test_program_store test_program_history test_program_build test_program_planted test_program_projects test_program_update test_rs_base test_agent_template_placeholders test_steering test_hooks test_soul_md test_portable_template test_target_clis test_plugin_adapters test_token_limit test_zones test_m1 test_team_policy test_m3 test_session_brief test_work_brief test_staged_checks test_check_plan test_hook_runner test_inventory test_update test_update_render test_capability_matrix test_docs_contract test_m5_e2e test_m4 test_release test_init_apply test_telemetry test_panel test_panel_actions test_panel_decide test_panel_update test_panel_orders test_orders test_create test_digest test_trace test_proofs test_proofs_flow test_proofs_end test_spec_dirs test_modules test_install test_install_complete test_install_existing test_install_settings test_install_git test_install_e2e"
+SUITES="test_rust_code test_rust_check test_docs test_rs_checks test_rs_judge test_rs_story test_rs_integrate test_rs_flow_states test_rs_flow test_rs_factory_verify test_changes test_changes_state test_token_limit test_zones test_rs_entry test_setup test_rs_update test_rs_update.undo test_rs_update.answers test_rs_going test_rs_orders test_rs_briefs test_rs_hooks test_rs_create test_rs_check test_insight test_insight_reports test_insight_digests test_rs_look test_rs_panel test_rs_program test_rs_take test_rs_on_agent test_rs_page test_no_python"
 # The longest start first, so that none is left alone at the end. A name that is no suite is left out.
-SLOW_SUITES="test_panel_decide test_panel_actions test_update test_update_render test_proofs test_proofs_flow test_proofs_end test_panel_update test_panel test_orders test_create test_panel_orders test_telemetry test_modules test_install_settings test_init_apply test_m5_e2e test_program_projects test_program_update test_program_store test_rust test_rust_code test_rust_kept test_rs_base test_program_build test_program_planted test_ported test_rs_kernel test_rs_records test_rs_modules test_rs_inventory test_rs_events test_rs_log test_rs_interfaces test_rs_judge test_rs_checks_run test_rs_checks_run.review test_rs_checks_turns test_rs_checks_turns.limits test_rs_checks_stacks test_rs_checks_stacks.review test_rs_checks_quality test_rs_checks_quality.mutations test_rs_checks_edit test_rs_checks_edit.random test_rs_checks_edit.more test_rs_checks_edit.review test_rs_checks_phase test_rs_checks_phase.more test_rs_checks_phase.review test_rs_pace_run test_rs_pace_run.prior test_rs_pace_run.review test_rs_pace_groups test_rs_pace_groups.limits test_rs_pace_groups.review test_rs_pace_plan test_rs_pace_plan.review test_rs_proofs_code test_rs_proofs_code.random test_rs_story.clone test_rs_story.entries test_rs_story.faults test_rs_story.installation test_rs_story.mixed test_rs_story.python-installation test_rs_story.python test_rs_story.revoke test_rs_story test_rs_story.today test_rs_gates test_rs_gates.program test_rs_integrate test_rs_integrate.ends test_rs_integrate.git test_rs_integrate.queue test_rs_integrate.race test_rs_integrate.random test_rs_integrate.review test_rs_integrate.records test_rs_verify_queue test_rs_verify_queue.ends test_rs_verify_queue.place test_rs_proofs test_rs_proofs.random test_rs_proofs.review test_rs_proofs.omissions test_rs_proofs.delivery test_rs_flow_rules test_rs_flow_rules.projects test_rs_flow_ops test_rs_flow_ops.review test_rs_flow_ops.stories test_rs_flow test_rs_proofs_places test_rs_proofs_places.random test_rs_proofs_places.review test_rs_factory_verify test_rs_factory_verify.trees test_rs_factory_verify.written test_rs_factory_verify.ends test_rs_factory_verify.twins test_rs_factory_verify.unseen test_changes test_changes_state test_take test_twins test_twins.parity test_twins.projects test_twins.protections test_unseen test_switch test_on_agent test_install_git test_staged_checks test_install_complete"
-# These render adapters into the repository root, so they share one lane.
-ROOT_SUITES=" test_cli_adapter_parity test_steering test_hooks test_portable_template test_target_clis test_plugin_adapters "
-
+SLOW_SUITES="test_rust_code test_rust_check test_rs_checks test_rs_judge test_rs_story test_rs_integrate test_rs_flow_states test_rs_flow test_rs_factory_verify test_changes test_changes_state test_setup test_rs_update test_rs_update.undo test_rs_update.answers test_rs_going test_rs_create test_rs_check test_rs_look test_rs_on_agent test_rs_take"
 registered=$SUITES
 if [ -n "${SMFF_ZONES:-}" ]; then
 	from=${SMFF_ZONES_FROM:-$ROOT_DIR}
@@ -72,17 +69,15 @@ run_free() {
 		exists "$t" && (set -C; : >"$logs/$t.taken") 2>/dev/null && run_suite "$t"
 	done
 }
-# One lane owns the root: it runs those suites first, and then helps with the others.
 free=""
 for t in $SLOW_SUITES $SUITES; do
 	case " $SUITES " in *" $t "*) ;; *) continue ;; esac
-	case "$ROOT_SUITES" in *" $t "*) ;; *) free="$free $t" ;; esac
+	free="$free $t"
 done
 if [ "$jobs" -eq 1 ]; then
 	run_free "$SUITES"
 else
-	(run_free "$ROOT_SUITES"; run_free "$free") &
-	for ((lane=1; lane < jobs; lane++)); do
+	for ((lane=0; lane < jobs; lane++)); do
 		run_free "$free" &
 	done
 	wait
@@ -99,7 +94,8 @@ for t in $SUITES; do
 	else
 		echo "  [FAIL] ${t} (bash tests/${t}.sh to reproduce); whole log: $logs/${t}.log"
 		kept=1
-		grep -E '^(FAIL|ERROR): ' "$logs/$t.log" 2>/dev/null | head -n 20 | sed 's/^/        /'
+		# Of bun, what was expected is said before the name of the test.
+		grep -E -B 14 '^(\(fail\)|\[FAIL\]|test .* FAILED|error(\[|:))' "$logs/$t.log" 2>/dev/null | head -n 120 | sed 's/^/        /'
 		tail -n 15 "$logs/$t.log" 2>/dev/null | sed 's/^/        /'
 		status=1
 	fi

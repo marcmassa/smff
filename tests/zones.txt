@@ -1,47 +1,86 @@
 # Which suites a change needs: with SMFF_ZONES=<commit>, tests/run-suites.sh runs those of the zones that changed since it.
 #   files <zone> <a name, a folder/, or one * in the last name>...     suites <zone> <suite>...
-# A file can be of several zones. One that is of none needs every suite: so are, on purpose, rs/{kernel,base,smff,gates}/, the
-# Cargo files, what most of the Python uses, bootstrap*.sh, check.sh and its parts, modules.json, run-suites.sh, the helpers of the tests, and this list.
+# A file can be of several zones. One that is of none needs every suite: so are, on purpose, rs/{kernel,base,smff}/, the zones code, the
+# Cargo files, bootstrap*.sh, check.sh and its parts, modules.json, run-suites.sh, the helpers of the tests, and this list.
 
 # Always: what says if two parts agree. A file of this zone needs no more.
-files always tests/test_zones.sh tests/bun/zones.test.js progress/ specs/ feature_list.json rs/ported.txt
-files always tests/test_docs_contract* tests/test_capability_matrix* tests/test_command_values.py tests/test_ported* tests/test_rs_story.today* tests/bun/token-limit.test.js tests/test_token_limit*
-suites always test_zones test_docs_contract test_capability_matrix test_token_limit test_ported test_rs_story.today test_rust_code
+files always tests/test_zones.sh tests/bun/zones.test.js progress/ specs/ feature_list.json
+files always tests/test_no_python.sh tests/bun/no-python.test.js
+files always tests/test_docs.sh tests/bun/docs.test.js tests/bun/token-limit.test.js tests/test_token_limit*
+suites always test_no_python test_zones test_docs test_token_limit test_rust_code
 
 files docs docs/
 files create docs/framework-map.md docs/framework-overview.md
 files panel docs/framework-overview.md
-suites docs test_install_git test_install test_modules test_check_plan test_rust test_proofs_flow
+suites docs test_setup
 
-# The pieces that are made in Rust and that nobody calls yet. Each one gets a zone with the suites of its own when it has them.
-files made rs/orders/ rs/create/ rs/panel/ rs/look/ rs/render/ rs/update/ rs/release/ rs/briefs/ rs/insight/ rs/shell/ panel-rs/
-suites made test_rs_interfaces test_rs_gates test_rs_gates.program
+files rs-hooks rs/gates/src/pre_commit.rs rs/gates/src/run_hooks.rs rs/gates/src/skills.rs tests/test_rs_hooks.sh tests/bun/rs-hooks.test.js
+suites rs-hooks test_rs_hooks test_rs_judge
 
-files orders .agents/lib/order*.py .agents/lib/panel_orders.py .agents/orders/ docs/orders.md
-files orders tests/test_orders* tests/orders_*.py tests/order*.js tests/test_panel_order* tests/bun/order*.test.js
-suites orders test_orders test_panel_orders test_create test_panel test_panel_decide
+files insight rs/insight/ tests/test_insight*.sh tests/bun/insight*.test.js
+suites insight test_rs_judge test_insight test_insight_reports test_insight_digests
 
-files panel .agents/lib/panel*.py .agents/panel/ .agents/measures/ docs/panel.md
-files panel tests/test_panel* tests/panel_*.py tests/markdown_support.py tests/bun/page.js tests/bun/panel*.test.js
-suites panel test_panel test_panel_actions test_panel_decide test_panel_update test_panel_orders test_create test_orders test_telemetry test_on_agent test_rs_log
+files orders .agents/orders/ docs/orders.md
+suites orders test_rs_page test_rs_orders test_rs_panel
+
+files panel .agents/panel/ .agents/measures/ docs/panel.md
+files panel tests/bun/page.js tests/bun/panel*.test.js
+suites panel test_rs_on_agent test_rs_judge test_rs_page test_rs_panel
 
 files gates rs/checks/ rs/pace/ rs/proofs/ rs/flow/ rs/factory/
-files gates tests/test_rs_checks_* tests/test_rs_pace_* tests/test_rs_proofs* tests/test_rs_flow* tests/test_rs_factory_* tests/test_rs_integrate* tests/test_rs_verify_queue* tests/test_rs_gates*
-suites gates test_rs_checks_edit.more test_rs_checks_edit.random test_rs_checks_edit.review test_rs_checks_edit test_rs_checks_phase.more test_rs_checks_phase.review test_rs_checks_phase test_rs_checks_quality.mutations test_rs_checks_quality test_rs_checks_run.review test_rs_checks_run test_rs_checks_stacks.review test_rs_checks_stacks test_rs_checks_turns.limits test_rs_checks_turns test_rs_factory_verify.ends test_rs_factory_verify test_rs_factory_verify.trees test_rs_factory_verify.twins test_rs_factory_verify.unseen test_rs_factory_verify.written test_rs_flow test_rs_flow_ops.review test_rs_flow_ops test_rs_flow_ops.stories test_rs_flow_rules.projects test_rs_flow_rules test_rs_gates.program test_rs_gates test_rs_integrate.ends test_rs_integrate.git test_rs_integrate.queue test_rs_integrate.race test_rs_integrate.random test_rs_integrate.records test_rs_integrate.review test_rs_integrate test_rs_pace_groups.limits test_rs_pace_groups.review test_rs_pace_groups test_rs_pace_plan.review test_rs_pace_plan test_rs_pace_run.prior test_rs_pace_run.review test_rs_pace_run test_rs_proofs.delivery test_rs_proofs.omissions test_rs_proofs.random test_rs_proofs.review test_rs_proofs test_rs_proofs_code.random test_rs_proofs_code test_rs_proofs_places.random test_rs_proofs_places.review test_rs_proofs_places test_rs_story.clone test_rs_story.entries test_rs_story.faults test_rs_story.installation test_rs_story.mixed test_rs_story.python-installation test_rs_story.python test_rs_story.revoke test_rs_story test_rs_verify_queue.ends test_rs_verify_queue.place test_rs_verify_queue
+files gates tests/test_rs_checks* tests/test_rs_flow* tests/test_rs_factory_* tests/test_rs_integrate* tests/bun/gates.js tests/bun/rs-checks* tests/bun/rs-pace* tests/bun/rs-flow* tests/bun/rs-proofs* tests/bun/factory.js tests/bun/rs-factory* tests/bun/merges.js tests/bun/rs-integrate* tests/bun/rs-gates*
+files gates tests/test_rs_story* tests/bun/rs-story* tests/bun/story.js tests/bun/switch.js
+suites gates test_rs_factory_verify test_rs_flow test_rs_flow_states test_rs_judge test_rs_integrate test_rs_story test_rs_checks
 
-files install .agents/lib/export.py .agents/lib/release.py .agents/lib/capabilities.py
 files install .agents/adapters/ .agents/skeletons/ docs/maintenance.md docs/compatibility.md
-files install tests/test_update_* tests/test_install* tests/test_init_* tests/test_release* tests/test_export_* tests/test_modules* tests/install_page.py tests/install_projects.py
-suites install test_update test_update_render test_panel_update test_install test_install_complete test_install_existing test_install_settings test_install_git test_install_e2e test_init_apply test_inventory test_modules test_release test_cli_adapter_parity test_portable_template test_target_clis test_plugin_adapters test_steering test_soul_md test_hooks test_m5_e2e test_on_agent test_check_plan test_rs_log test_telemetry test_program_update test_switch
+suites install test_rs_on_agent test_rs_judge test_setup test_rs_update test_rs_entry
 
-files create .agents/lib/create*.py .agents/lib/panel_create.py .agents/create/ docs/create.md
-files create tests/test_create* tests/test_panel_create* tests/create_support.py tests/panel_create_support.py
-suites create test_create test_panel
+files create .agents/create/ docs/create.md
+suites create test_rs_create test_rs_panel test_rs_page
 
 files changes rs/changes/ docs/changes.md
-files changes tests/test_changes* tests/changes_*
+files changes tests/test_changes* tests/changes_* tests/bun/changes*
 suites changes test_changes test_changes_state
 
-files texts .agents/lib/trace.py .agents/lib/reports.py .agents/lib/emit.py .agents/prompts/ docs/telemetry.md docs/context-digest.md
-files texts tests/test_session_brief* tests/test_work_brief* tests/test_impl_log.py tests/test_digest* tests/test_trace* tests/test_telemetry* tests/test_activity* tests/test_agent_* tests/test_report* tests/report_support.py
-suites texts test_session_brief test_work_brief test_digest test_trace test_spec_dirs test_telemetry test_panel test_panel_orders test_agent_template_placeholders test_proofs_flow test_rs_log
+files texts .agents/prompts/ docs/telemetry.md docs/context-digest.md
+suites texts test_rs_judge test_rs_briefs test_insight test_insight_reports test_insight_digests
+
+files rs-orders rs/orders/ tests/test_rs_orders* tests/bun/rs-orders*
+suites rs-orders test_rs_orders test_rs_judge
+
+files setup rs/render/ tests/test_setup.sh tests/bun/setup*
+suites setup test_setup test_rs_judge
+
+files rs-briefs rs/briefs/ tests/test_rs_briefs.sh tests/bun/rs-briefs*
+suites rs-briefs test_rs_briefs test_rs_judge
+
+# The pages and the files of rs/inputs are compiled in the program too, but their zones have the suites that see them.
+files rs-panel rs/panel/ tests/test_rs_panel.sh tests/bun/rs-panel* tests/test_rs_page.sh tests/bun/rs-page*
+suites rs-panel test_rs_panel test_rs_page test_rs_judge
+
+files rs-desk rs/desk/
+suites rs-desk test_rs_panel test_rs_page test_rs_orders test_rs_judge
+
+files update rs/update/ tests/test_rs_update* tests/test_rs_going* tests/bun/update* tests/bun/going* tests/bun/setup.js
+suites update test_rs_update test_rs_update.undo test_rs_update.answers test_rs_going test_rs_judge
+
+files rs-create rs/create/ rs/flow/src/creation.rs tests/test_rs_create.sh tests/bun/rs-create*
+suites rs-create test_rs_create test_rs_judge
+
+files rs-look rs/look/ tests/test_rs_look.sh tests/bun/rs-look*
+suites rs-look test_rs_look test_rs_create test_rs_judge
+
+# Its code, rs/gates/, is of no zone on purpose: these are only its suites.
+files check tests/test_rs_check.sh tests/bun/check.test.js
+suites check test_rs_check
+
+files entry rs/shell/ tests/test_rs_entry.sh tests/bun/entry.test.js
+suites entry test_rs_entry test_rs_judge
+
+# The launcher, rs/build.sh, what takes a program and rs/log/ are of no zone on purpose: these are only their suites.
+files program tests/test_rs_program.sh tests/test_rs_take.sh tests/test_rs_on_agent.sh tests/bun/program.js tests/bun/rs-program.test.js tests/bun/rs-build.test.js tests/bun/rs-take.test.js tests/bun/rs-on-agent.test.js
+suites program test_rs_program test_rs_take test_rs_on_agent test_rust_check
+
+# The check of the Rust itself, test_rust_code, is of `always`.
+files rust-check tests/test_rust_code.sh tests/test_rust_check.sh tests/bun/rust-check*
+suites rust-check test_rust_check

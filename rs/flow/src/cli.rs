@@ -31,7 +31,7 @@ fn human(name: &str, a: &Options<'_>) -> Option<&'static str> {
     })
 }
 
-fn validate(j: &Judge, id: &str, a: &Options<'_>, services: &Services<'_>) -> Found<Value> {
+fn validate(j: &Judge, id: &str, a: &Options<'_>) -> Found<Value> {
     let data = state::load_state(j)?;
     let feature = rules::find_feature(&data, id)?;
     let record = state::read_record(j, feature)?;
@@ -39,15 +39,11 @@ fn validate(j: &Judge, id: &str, a: &Options<'_>, services: &Services<'_>) -> Fo
         feature,
         target: a["--target"],
         record: record.as_ref(),
-        evidence: record.as_ref().and_then(|r| r.get("evidence")),
-        policy: &Value::Null,
         feature_data: &data,
         reason: a.get("--reason").copied(),
         revision: a.get("--revision").copied(),
-        recorded_state: false,
-        trusted_review: None,
     };
-    rules::validate_transition(j, &asked, services)
+    rules::validate_transition(j, &asked)
 }
 
 fn transition(j: &Judge, id: &str, a: &Options<'_>, services: &Services<'_>) -> Found<Value> {
@@ -58,7 +54,7 @@ fn transition(j: &Judge, id: &str, a: &Options<'_>, services: &Services<'_>) -> 
         .and_then(|data| rules::find_feature(&data, id).ok()?.get("status").cloned())
         .unwrap_or(Value::Null);
     let to = a["--target"];
-    let result = ops::mutate_transition(j, id, to, a.get("--reason").copied(), a.get("--revision").copied(), services)?;
+    let result = ops::mutate_transition(j, id, to, a.get("--reason").copied(), a.get("--revision").copied())?;
     if before.text() != Some(to) {
         events::emit(
             j.root(),
@@ -80,7 +76,7 @@ fn run(name: &str, j: &Judge, a: &Options<'_>, services: &Services<'_>) -> Found
     }
     let id = a["--feature-id"];
     match name {
-        "validate" => validate(j, id, a, services),
+        "validate" => validate(j, id, a),
         "transition" => transition(j, id, a, services),
         "approve" => {
             let result = ops::record_approval(
@@ -178,26 +174,6 @@ fn project(root: &str, running: Option<&str>) -> Found<Judge> {
     })
 }
 
-pub(crate) fn team(command: &str, argv: &[String], running: Option<&str>) -> Found<u8> {
-    let name = command.strip_prefix("workflow-").unwrap();
-    let (root, _) = match args::project(argv) {
-        Ok(request) => request,
-        Err(message) => return usage(&message),
-    };
-    let j = project(root, running)?;
-    if let Err(reason) = kernel::optional::require_command(j.root(), command) {
-        return fail(reason.said());
-    }
-    match args::parse(name, argv) {
-        Ok(None) => output(&args::help(name), UNCHANGED, 0),
-        Err(message) => usage(&message),
-        Ok(Some(_)) => match rules::manifest(&j) {
-            Ok(_) => fail("this operation requires an active team_policy in .agents/agentic.json"),
-            Err(reason) => fail(reason.said()),
-        },
-    }
-}
-
 /// Guard human decisions before any project lookup. Keep a stop intact
 /// for the dispatcher's 128 + signal, even when a pending hook remains.
 pub(crate) fn main(command: &str, argv: &[String], running: Option<&str>, services: &Services<'_>) -> Found<u8> {
@@ -211,12 +187,6 @@ pub(crate) fn main(command: &str, argv: &[String], running: Option<&str>, servic
         return fail(&format!("an order cannot {what}"));
     }
     let j = project(root, running)?;
-    if name == "review" && ["--role", "--acceptance-evidence"].iter().any(|key| a.get(key).is_some_and(|s| !s.is_empty())) {
-        if let Err(reason) = rules::manifest(&j) {
-            return fail(reason.said());
-        }
-        return fail("--role and --acceptance-evidence are for a project with a team_policy: take them out");
-    }
     // Only these values become decision text. Paths still accept raw OS bytes.
     for field in ["--reviewer", "--authorized-by", "--evidence-ref", "--reason"] {
         if (field != "--reason" || name == "review") && a.get(field).is_some_and(|s| utf8(s).is_none()) {

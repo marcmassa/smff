@@ -32,7 +32,7 @@ Callers: every page and command of `.agents/`, `check.sh`, hooks of the CLIs, Gi
 - **E5** If the end of a failed check cannot be written, because no program can run, the shell takes away the pass that was kept (`checks.json`), never through a link.
 - **E6** A format that is not known stops before anything is written. Commands that only read go on.
 - **E7** A module is here only if all its paths are. What the manifest asks of one that is not here is a failure, never silence.
-- **E8** While an update is cut, only `update-restore`, `help`, `version` and `program` work (R10).
+- **E8** While an update is cut, only `update-restore`, `help`, `version`, `program` and `order --stop` work (R10, D10).
 - **E9** Each name has one unit that serves it. A name with none exits 2; it never falls to another.
 - **E10** `ROOT_DIR` of the environment moves `bootstrap.sh` to that project, as today; not `check.sh`, nor the runner of hooks (*gates*, G10).
 - **E11** `--take` keeps the checks that it has today: the digest of the order, and those of the table. No signature.
@@ -45,7 +45,7 @@ See what there is, know which version is here and what was changed, have the pro
 |---|---|
 | Python is not looked for: "SMFF needs Python 3.10" goes | R1 |
 | Without the program all commands exit 2, also those that need none today. `help` too: a short text of the shell, with the order that solves it. **Exit 0 → 2** | the text is inside the program |
-| While an update is cut, all but the four of E8 exit 2; hooks, as E4. Today only update and the states look. **0 → 2** | R10 |
+| While an update is cut, all but those of E8 exit 2; hooks, as E4. Today only update and the states look. **0 → 2** | R10 |
 | A command that went says so in one line, and what to do: **exit 1** | it is not a word that nobody knows |
 | An unknown format: **1 → 2** for `check.sh`, `verify`, `integrate`, `workflow-*`, `phase-checks` | R7: could not look |
 | A module is known by its pages, tables and commands, not by Python files. Its catalogue stays with format 1 | the files go |

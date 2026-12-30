@@ -191,9 +191,9 @@ fn status(gate: &mut Integration) -> Found<u8> {
     Ok(0)
 }
 
-const USAGE: &str = "usage: integrate.py [-h] [--root ROOT] [--into INTO] [--message MESSAGE]
-                    [--queue | --drain | --status]
-                    [branch]";
+const USAGE: &str = "usage: integrate [-h] [--root ROOT] [--into INTO] [--message MESSAGE]
+                 [--queue | --drain | --status]
+                 [branch]";
 const HELP: &str = r#"A local merge queue: the main line only moves to merge commits that passed the full verification.
 
     integrate BRANCH [--into MAIN] [--message TEXT]   merge BRANCH on the tip of the main line in the
@@ -204,7 +204,7 @@ const HELP: &str = r#"A local merge queue: the main line only moves to merge com
     integrate --status                                branches with work the main line lacks, and how
                                                       far behind it each one is
 
-The merge is built where the full verification runs (`verify.py`), so the working tree is never
+The merge is built where the full verification runs (`verify`), so the working tree is never
 touched until the result is known; the queue lives in that verification place too, so every
 worktree of the repository feeds the same queue. When the main line moved while the merge was verified, the
 merge is built and verified again on the new tip. A merge whose tree already passed (the branch
@@ -212,8 +212,8 @@ was verified and the main line had not moved) is not verified a second time. A b
 merge fails, leaves the main line where it was. So does one that changes what is not saved in the worktree of the main line, and
 that is said before anything is checked. The main line moves by fast-forward: in the
 worktree that has it checked out (so that worktree's files follow), or as a plain ref update
-when none has. It is the one that a feature is asked to be in (`proof_code.main_line`), unless --into
-names another. Standard library only.
+when none has. It is the one that a feature is asked to be in (the main line of its settings), unless --into
+names another.
 
 positional arguments:
   branch
@@ -230,7 +230,7 @@ options:
 const OPTIONS: [&str; 7] = ["--help", "--root", "--into", "--message", "--queue", "--drain", "--status"];
 
 fn usage(why: &str) -> Found<u8> {
-    writeln!(std::io::stderr(), "{USAGE}\nintegrate.py: error: {why}")?;
+    writeln!(std::io::stderr(), "{USAGE}\nintegrate: error: {why}")?;
     Ok(2)
 }
 

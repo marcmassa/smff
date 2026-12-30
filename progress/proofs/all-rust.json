@@ -1,5 +1,33 @@
 {
   "format_version": 1,
   "feature_id": "FEAT-025",
-  "since": "b28ef7b8023c7e9ff219bc74fec330385c3ad4da"
+  "since": "b28ef7b8023c7e9ff219bc74fec330385c3ad4da",
+  "review": {
+    "decision": "approved",
+    "reviewer": "Claude Opus 5.6, sub-agent that built nothing of it (two earlier ones reviewed up to 3bf7221)",
+    "evidence_ref": "session of 2026-12-30: approved 3bf7221..ea726e2 and 5584e76; what is left for after is in progress/impl_all-rust-trace.md",
+    "reason": "",
+    "branch": "feat/rust-switch",
+    "revision": "5584e767885a2e90c1f62fadba9492dc4224a230",
+    "code": "17a310e9e5c254ec533af8b5140847ce4be056d8d5bfcc797850a4411507f411",
+    "only_records": false,
+    "at": "2026-12-30T18:18:49Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "6280854d4bc16a9f998a9b86e4c769baaf631dd3",
+      "into": "main",
+      "commits_after_it": 0
+    },
+    "checks": {
+      "commit": "6280854d4bc16a9f998a9b86e4c769baaf631dd3",
+      "at": "2026-12-30T18:30:35Z",
+      "full": true
+    },
+    "not_in_the_main_line": "the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree review-update (no branch, at f2ca5965c7ce, not committed: rv/env.sh, rv/fix.patch, rv/setup.js and 161 more); the worktree passes (feat/suite-passes); the worktree codex-build (feat/build-live); the worktree codex-rust-review (spec/rust-base, not committed: specs/FEAT-021-rust-base/feat-015-amendment.md, specs/FEAT-021-rust-base/panel-rs-README.txt, specs/FEAT-023-rust-complete/map.md); origin/prueba-linux-6; origin/prueba-linux-5; origin/prueba-linux-4; origin/prueba-linux-3; origin/prueba-linux-2",
+    "project_checks": 0,
+    "not_required": []
+  }
 }

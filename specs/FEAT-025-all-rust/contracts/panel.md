@@ -16,6 +16,7 @@ Callers: `docs/panel.md`, `INSTALL.md`, `README.md`, `help.txt`.
 ## 2. Files
 - **List** `~/.config/smff/panel.json` (or `$XDG_CONFIG_HOME`): `{version: 1, projects: ["~/a", "/b"], name?}`, up to 1 MB. Lock: `panel.lock`.
 - **Turns** `turns/<dev>-<ino>`: `{running: {…}|null, ended: {what: time}}`, 0600.
+  What a crash cut keeps its row there with `state: lost` and `cut: time`: it is told for 10 minutes, and what was asked for before is refused as `cut` (review, 2026-12-30).
 - **Releases** `~/.cache/smff/releases/<commit>/{release,seal}`; deleted after a day without use.
 - **Writes in a project**, besides what its commands do: the line `action finished` of the log (`action, result, seconds`, feature), but for plans, the list and `create`; and `repeat.log` of a repeated verification.
 - **Browser:** theme, and what was read and answered (3,000 marks).
@@ -38,7 +39,7 @@ Callers: `docs/panel.md`, `INSTALL.md`, `README.md`, `help.txt`.
 ## 4. What is there, and what is missing
 **There** (`panel-rs`): server, page, all readings, history, releases, the queue and its codes. **Missing**, in Python: look and find (`panel_look`, `look.py`); changing the list; preparing, sealing and running an action (`act.py`, `execute.py`, `turns.py`); decisions; update; orders and create (`optional_actions`, `order_*`, `cli_help`, `step`, `place`).
 
-**Size (bytes).** `look`: 19,500 there and some 61,000 to make; limit 83,000. `panel`: 493,000 there and some 136,000 to make; **its limit stays at 537,000**. To make is a supposition: 1.75 for each byte of Python. Unit tests go to `tests/` of the crate, or they count. It is measured after phase 39, and more is asked to the owner then. What could make it smaller: the readers of orders and create in their own crates (some 42,000), and what repeats `base` and `kernel` (some 102,000).
+**Size (bytes).** `look`: 19,500 there and some 61,000 to make; limit 83,000. `panel`: 493,000 there and some 136,000 to make; **its limit is 600,000** (the owner, 2026-12-30, after phase 39: 529,482 bytes). With the orders it had 602,400, and create was missing: what reads orders and creation goes to a crate of its own, `desk`, with a limit of 60,000, and **the limit of `panel` is now 580,000** (the owner, 2026-12-30). To make is a supposition: 1.75 for each byte of Python. Unit tests go to `tests/` of the crate, or they count. It is measured after phase 39, and more is asked to the owner then. What could make it smaller: the readers of orders and create in their own crates (some 42,000), and what repeats `base` and `kernel` (some 102,000).
 
 ## 5. What changes
 | Change | Why |

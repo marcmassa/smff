@@ -103,7 +103,7 @@ A run may use half the cores, four at most, and a quarter of the memory, 3072 Mi
 - **Cores.** Checks run together while their `cores` fit. The number is a promise, not a limit: give your tool that many workers.
   The command finds it in `HARNESS_CHECK_CORES_SHARE`; Cargo takes it alone if you declare `cores`.
 - **Memory.** SMFF remembers the most that each check took; a new one counts as a quarter of the limit.
-  Without `ps` nothing is measured, and each one ends 2 s later.
+  Without `ps` nothing is measured.
 - A check that needs more than a limit runs alone. If the whole run uses too much memory, or too many cores for 15
   seconds, it is stopped with exit 125, and the message names the checks that were running.
 

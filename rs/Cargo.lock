@@ -24,6 +24,7 @@ dependencies = [
  "flow",
  "insight",
  "kernel",
+ "pace",
  "proofs",
 ]
 
@@ -51,9 +52,26 @@ version = "0.1.0"
 dependencies = [
  "base",
  "flow",
+ "gates",
  "kernel",
  "look",
  "orders",
+ "render",
+ "rustix",
+ "update",
+]
+
+[[package]]
+name = "desk"
+version = "0.1.0"
+dependencies = [
+ "base",
+ "briefs",
+ "kernel",
+ "log",
+ "look",
+ "orders",
+ "rustix",
 ]
 
 [[package]]
@@ -85,6 +103,7 @@ dependencies = [
  "base",
  "kernel",
  "proofs",
+ "rustix",
 ]
 
 [[package]]
@@ -93,9 +112,15 @@ version = "0.1.0"
 dependencies = [
  "base",
  "checks",
+ "factory",
  "flow",
+ "insight",
  "kernel",
+ "log",
+ "pace",
+ "proofs",
  "render",
+ "rustix",
 ]
 
 [[package]]
@@ -105,6 +130,8 @@ dependencies = [
  "base",
  "kernel",
  "log",
+ "rustix",
+ "signal-hook",
 ]
 
 [[package]]
@@ -142,6 +169,7 @@ version = "0.1.0"
 dependencies = [
  "base",
  "kernel",
+ "rustix",
 ]
 
 [[package]]
@@ -153,8 +181,9 @@ dependencies = [
  "flow",
  "insight",
  "kernel",
- "log",
  "look",
+ "rustix",
+ "signal-hook",
 ]
 
 [[package]]
@@ -174,10 +203,14 @@ dependencies = [
  "base",
  "briefs",
  "create",
+ "desk",
  "flow",
  "kernel",
+ "log",
  "look",
  "orders",
+ "rustix",
+ "signal-hook",
  "update",
 ]
 
@@ -191,20 +224,13 @@ dependencies = [
 ]
 
 [[package]]
-name = "release"
-version = "0.1.0"
-dependencies = [
- "base",
- "kernel",
-]
-
-[[package]]
 name = "render"
 version = "0.1.0"
 dependencies = [
  "base",
  "checks",
  "kernel",
+ "rustix",
 ]
 
 [[package]]
@@ -227,6 +253,7 @@ dependencies = [
  "base",
  "kernel",
  "render",
+ "update",
 ]
 
 [[package]]
@@ -262,26 +289,16 @@ dependencies = [
  "flow",
  "gates",
  "insight",
+ "kernel",
  "log",
  "look",
  "orders",
  "pace",
  "panel",
  "proofs",
- "release",
  "render",
  "shell",
- "team",
  "update",
-]
-
-[[package]]
-name = "team"
-version = "0.1.0"
-dependencies = [
- "base",
- "flow",
- "kernel",
 ]
 
 [[package]]
@@ -291,6 +308,8 @@ dependencies = [
  "base",
  "kernel",
  "render",
+ "rustix",
+ "signal-hook",
 ]
 
 [[package]]

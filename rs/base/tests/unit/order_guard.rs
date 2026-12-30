@@ -17,7 +17,7 @@ fn finishing_after_listing_does_not_veto_other_reads() {
     assert!(crate::process::Commands::new(1).execute(end, "finish", 3).unwrap().0);
     assert!(home.join("marker").is_file() && note.symlink_metadata().is_err());
     let root = from_os(home.as_os_str());
-    let answer = check_listed(&home, &root, &[], before, Err);
+    let answer = check_listed(&home, &root, &[], before, common, Err);
     fs::remove_dir_all(&home).unwrap();
     assert_eq!(answer, Ok(()));
 }

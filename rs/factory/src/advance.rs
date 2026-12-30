@@ -144,6 +144,16 @@ pub(super) fn tip(root: &Path, into: &str) -> Found<String> {
             target.trim_end().trim_start_matches("refs/heads/")
         ));
     }
+    // Where capitals are no difference, `git switch Main` takes `main`, and Git lists only `main`. The one checkout that has it says its name.
+    let mut taken =
+        places::entries(root)?.into_iter().filter_map(|entry| entry.branch).filter(|name| name.eq_ignore_ascii_case(into));
+    if taken.next().as_deref() == Some(into)
+        && taken.next().is_none()
+        && git_as(Env::Place, root, &["symbolic-ref", "-q", &name], None, None)?.code == 1
+        && let Some(id) = super::tree::object(root, &name)?
+    {
+        return Ok(id);
+    }
     wrong(format!("not a local branch: {into}"))
 }
 

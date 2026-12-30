@@ -1,4 +1,4 @@
-//! `impl_log.py`: which sections of the log of a feature, `progress/impl_<name>.md`, somebody has to read.
+//! Which sections of the log of a feature, `progress/impl_<name>.md`, somebody has to read.
 use std::collections::BTreeMap;
 use std::path::Path;
 

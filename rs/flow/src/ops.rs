@@ -6,9 +6,9 @@ use kernel::workflow_store::{self as store, locked};
 use kernel::{approval, optional};
 use proofs::{Judge, Review};
 
+use crate::Transition;
 use crate::rules::{self, identity};
 use crate::state::{self, Proof, State, object, remove, set, text};
-use crate::{Services, Transition};
 
 pub const COMMAND_EVENTS: [&str; 5] =
     ["on_check_pass", "on_implementation_complete", "on_implementation_start", "on_review_complete", "on_review_start"];
@@ -160,14 +160,7 @@ pub fn run_lifecycle_hook(j: &Judge, id: &str, event: &str) -> Found<Value> {
     finish(j, started)
 }
 
-pub fn mutate_transition(
-    j: &Judge,
-    id: &str,
-    target: &str,
-    reason: Option<&str>,
-    revision: Option<&str>,
-    services: &Services<'_>,
-) -> Found<Value> {
+pub fn mutate_transition(j: &Judge, id: &str, target: &str, reason: Option<&str>, revision: Option<&str>) -> Found<Value> {
     let started = locked(j.root(), || {
         let mut state = State::begin(j, id)?;
         rules::manifest(j)?;
@@ -178,23 +171,12 @@ pub fn mutate_transition(
             return wrong("transition must change status");
         }
         if state::read_record(j, original)?.is_some() {
-            return wrong("work records exist but team_policy is not active");
+            return wrong(rules::RECORDS);
         }
         let proof = matches!(target, "in_progress" | "done").then(|| Proof::read(j, original)).transpose()?;
-        let asked = Transition {
-            feature: original,
-            target,
-            record: None,
-            evidence: None,
-            policy: &Null,
-            feature_data: &state.data,
-            reason,
-            revision,
-            recorded_state: false,
-            trusted_review: None,
-        };
+        let asked = Transition { feature: original, target, record: None, feature_data: &state.data, reason, revision };
         // This includes check_start. An inspection error is not missing evidence.
-        let validation = rules::validate_transition(j, &asked, services)?;
+        let validation = rules::validate_transition(j, &asked)?;
         let f = &mut state.feature;
         set(f, "status", text(target));
         remove(f, "blocked_from");

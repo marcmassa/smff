@@ -113,3 +113,8 @@ The gates have their twins in Rust, built and not switched. Linux is green on Gi
 FEAT-026 was given up, and FEAT-025 brings all of SMFF to Rust with one switch at the end. The first suites run with bun.
 Corrected in the version in use: the record of an order gave permission to write (`--resume`) and a folder to run Git in (`--stop`).
 Seen once on a slow Mac of GitHub: `test_panel_newer`, a line of the activity log written after the picture was taken.
+
+## 2026-12-30 — FEAT-025 `all-rust` is done
+- Every entry calls one program in Rust; the Python and its tests are deleted, with the owner's yes. `team` and the readiness of a release wait until after 1.0.0.
+- The suites run with bun: 35, in 319 s on the owner's computer, and on Ubuntu and macOS in GitHub Actions.
+- The last version with gates in Python is the tag `gates-python-last`. What is left for after: `progress/impl_all-rust-trace.md`.

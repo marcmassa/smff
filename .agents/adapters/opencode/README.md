@@ -6,14 +6,12 @@ SDD framework natively.
 
 ## How it is rendered
 
-`./.agents/bootstrap.sh opencode` (or equivalently,
-`./.agents/adapters/_common/render.py --cli opencode --root .`) reads
+`./.agents/bootstrap.sh opencode` reads
 `.agents/agentic.json`, applies `project_detect` rules, and produces
 `./opencode.json` deterministically. No LLM is involved.
 
-opencode is the **default** CLI: `./.agents/bootstrap.sh --all` always
-renders it. Other CLI adapters (gemini-cli, claude-code) are prompted
-interactively — pass `--yes` to skip prompts.
+opencode is the **default** CLI: `./.agents/bootstrap.sh --all` renders those of
+`target_clis`, or opencode when there is none. It never asks.
 
 ## Output path
 
@@ -44,8 +42,7 @@ interactively — pass `--yes` to skip prompts.
 
 - **Stack-aware overrides**: only `implementer` is auto-overridden. If you need
   stack-aware overrides for other agents, add a `project_detect` rule in
-  `.agents/agentic.json` and extend the renderer in
-  `.agents/adapters/_common/render.py`.
+  `.agents/agentic.json` and extend the crate `render` of SMFF.
 - **opencode's `mode: "primary"` agents are limited**: only one primary agent
   can be `default_agent`. Other `mode: "primary"` entries are still declared
   but the `default_agent` is the entry point.

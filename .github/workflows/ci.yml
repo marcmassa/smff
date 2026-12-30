@@ -27,7 +27,6 @@ jobs:
       fail-fast: false
       matrix:
         os: [ubuntu-latest, macos-latest]
-        python-version: ['3.10', '3.13']
         # Each part runs some of the suites. GitHub gives fewer macOS computers at once, so there are two parts there.
         part: [1/4, 2/4, 3/4, 4/4, 1/2, 2/2]
         exclude:
@@ -42,19 +41,21 @@ jobs:
         with:
           fetch-depth: 0
           persist-credentials: false
-      - uses: actions/setup-python@ece7cb06caefa5fff74198d8649806c4678c61a1 # v6.3.0
-        with:
-          python-version: ${{ matrix.python-version }}
       - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.5
       - name: Fetch locked crates for the offline Rust suites
         timeout-minutes: 5
         run: cargo fetch --locked --manifest-path=rs/Cargo.toml
+      - name: Build the program, which runs the checks
+        run: ./rs/build.sh
       - name: Validate framework
         env:
           HARNESS_CHECK_PART: ${{ matrix.part }}
         run: ./check.sh
+      - name: Programs that crashed
+        if: failure() && runner.os == 'macOS'
+        run: head -c 6000 ~/Library/Logs/DiagnosticReports/git-*.ips || true
       - name: Check changed authored files
         shell: bash
         env:
@@ -65,13 +66,13 @@ jobs:
         run: |
           set -euo pipefail
           if [[ "$EVENT_NAME" == "pull_request" ]]; then
-            python3 .githooks/pre-commit --base "$BASE_REVISION" --candidate "$CANDIDATE_REVISION"
+            .githooks/pre-commit --base "$BASE_REVISION" --candidate "$CANDIDATE_REVISION"
           elif [[ "$BASE_REVISION" =~ ^0+$ ]] && git rev-parse -q --verify "origin/$DEFAULT_BRANCH^{commit}" >/dev/null \
               && [[ "$(git rev-parse "origin/$DEFAULT_BRANCH")" != "$CANDIDATE_REVISION" ]]; then
             # A new branch is not an initial push: check what it changes relative to the default branch.
-            python3 .githooks/pre-commit --base "origin/$DEFAULT_BRANCH" --candidate "$CANDIDATE_REVISION"
+            .githooks/pre-commit --base "origin/$DEFAULT_BRANCH" --candidate "$CANDIDATE_REVISION"
           elif [[ "$BASE_REVISION" =~ ^0+$ ]]; then
-            python3 .githooks/pre-commit --initial --candidate "$CANDIDATE_REVISION"
+            .githooks/pre-commit --initial --candidate "$CANDIDATE_REVISION"
           else
-            python3 .githooks/pre-commit --direct --base "$BASE_REVISION" --candidate "$CANDIDATE_REVISION"
+            .githooks/pre-commit --direct --base "$BASE_REVISION" --candidate "$CANDIDATE_REVISION"
           fi

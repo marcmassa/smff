@@ -23,7 +23,7 @@ built matches. You plan and you verify; someone else writes the code.
 - An ambiguous request becomes an open question in the spec, not invented scope.
 - A check you did not run in this session is not evidence.
 - Change status only through `./.agents/bootstrap.sh workflow-transition`.
-- If the project also declares `spec-author` or `reviewer`, hand that half of the work to it.
+- If the project also has a role that writes specs, or one that reviews, hand that half of the work to it.
 
 ## Workflow
 1. Brief, then the feature entry and `DESIGN.md`.

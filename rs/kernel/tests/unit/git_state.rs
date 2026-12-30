@@ -78,3 +78,40 @@ fn r5_the_places_of_a_worktree_with_a_line_break_in_its_name() {
     }
     assert!(places(Path::new("/")).is_err());
 }
+
+#[test]
+fn r4_a_clone_with_a_part_of_the_history_is_an_error_and_not_a_no() {
+    let dir = resolve(&std::env::temp_dir()).join(format!("shallow-{}", std::process::id()));
+    let (root, part) = (dir.join("whole"), dir.join("part"));
+    std::fs::create_dir_all(&root).unwrap();
+    let run = |place: &Path, args: &[&str]| {
+        let said = git(place, args, None).unwrap();
+        assert!(said.well(), "{args:?} {said:?}");
+        said.text()
+    };
+    run(&root, &["init", "--template=", "-q", "-b", "main"]);
+    for text in ["a", "b", "c", "d", "e"] {
+        std::fs::write(root.join("check.sh"), text).unwrap();
+        run(&root, &["add", "check.sh"]);
+        run(&root, &["-c", "user.name=a", "-c", "user.email=a@b", "-c", "commit.gpgsign=false", "commit", "-qm", text]);
+    }
+    let all = path_history(&root, "check.sh").unwrap();
+    assert_eq!(all.len(), 5);
+    let from = format!("file://{}", root.display());
+    run(&dir, &["clone", "-q", "--depth=2", &from, part.to_str().unwrap()]);
+    assert!(is_ancestor(&part, &all[1], &all[0]).unwrap());
+    run(&part, &["fetch", "-q", "--depth=1", "origin", &all[3]]);
+    for (what, error) in [
+        ("is_ancestor", is_ancestor(&part, &all[3], &all[0]).err()),
+        ("path_history", path_history(&part, "check.sh").err()),
+        ("historical_versions", historical_versions(&part, "check.sh").err()),
+        ("paths_in_history", crate::candidate::paths_in_history(&part, "docs").err()),
+    ] {
+        let said = error.unwrap_or_else(|| panic!("{what} answers"));
+        assert!(said.said().contains("only a part of its history: git fetch --unshallow"), "{what}: {said}");
+    }
+    run(&part, &["fetch", "-q", "--unshallow"]);
+    assert!(is_ancestor(&part, &all[3], &all[0]).unwrap() && !is_ancestor(&part, &all[0], &all[3]).unwrap());
+    assert_eq!(path_history(&part, "check.sh").unwrap(), all);
+    std::fs::remove_dir_all(dir).unwrap();
+}

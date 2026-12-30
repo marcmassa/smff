@@ -1,4 +1,4 @@
-//! Shared with check_resources.py. A different temporary directory or uid would admit two deliveries at once.
+//! Shared by every version of SMFF. A different temporary directory or uid would admit two deliveries at once.
 use std::collections::hash_map::RandomState;
 use std::env;
 use std::fs::{self, DirBuilder, OpenOptions};
@@ -39,7 +39,7 @@ impl Pool {
         }
     }
 
-    /// verify.py sets the child's default to this maximum only when the caller supplied no wait.
+    /// `verify` sets the child's default to this maximum only when the caller supplied no wait.
     pub fn wait_limit(self) -> u64 {
         match self {
             Self::Checks | Self::Now => 120,

@@ -1,8 +1,8 @@
 # Shared Rust commands
 
 The source commit is in `src/lib.rs`. The workspace builds independently of the panel.
-Run `bash tests/test_rs_base.sh` from the checkout to compare both implementations
-and exercise the Git safeguards in disposable repositories.
+Run `cargo test -p base` in `rs/` to exercise the Git safeguards in disposable
+repositories.
 
 ## Reading a project
 

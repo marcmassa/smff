@@ -1,5 +1,5 @@
-//! How the last commit of a change is (R5). The rules of the checks, the reviews and the orders are those of
-//! the Python, read again here: `tests/test_changes_rules.py` asks both.
+//! How the last commit of a change is (R5). The rules of the checks, the reviews and the orders are read
+//! again here, from their files.
 use std::collections::BTreeMap;
 use std::fs::{self, File, OpenOptions, TryLockError};
 use std::io::{Read, Write};
@@ -31,11 +31,6 @@ pub fn is_code(name: &str) -> bool {
         !["", "templates"].contains(&of) && ["requirements.md", "design.md", "tasks.md"].contains(&file)
     });
     !(name == FEATURE_LIST || name.starts_with("progress/") || name.starts_with(".harness/") || of_spec)
-}
-
-/// `git_candidate.STATE_PATHS`: the records that a team can still write when a work is reviewed.
-pub fn is_state(name: &Name) -> bool {
-    name.as_str() == FEATURE_LIST || name.as_str().starts_with("progress/")
 }
 
 /// `proof_code.code`: a digest of the code of a commit.
@@ -81,10 +76,13 @@ impl<'a> Records<'a> {
         json(said, name)
     }
 
-    /// What it says of a team policy; None without settings.
-    fn policy(&self) -> Found<Option<Value>> {
+    /// Team policy was retired. Nobody can say here how a change is reviewed while the settings ask for it.
+    fn no_team(&self) -> Found<()> {
         let settings = self.read(optional::MANIFEST)?;
-        Ok(settings.map(|all| all.get("team_policy").filter(|one| one.is_true()).cloned().unwrap_or(Value::Null)))
+        if settings.is_some_and(|all| all.get("team_policy").is_some_and(Value::is_true)) {
+            return wrong("this project has a team policy, which was retired: take `team_policy` out of .agents/agentic.json");
+        }
+        Ok(())
     }
 
     /// The feature with a name. The Python is given one of two with the same. Here only the name is known, so nobody can say of which
@@ -193,17 +191,11 @@ pub struct Feature {
     pub noted: bool,
     /// Every record of a review of this version lets it in.
     pub reviewed: bool,
-    /// Under a team policy, who reviews, and whether the work is of those that need less.
-    pub team: Option<(Vec<String>, bool)>,
-    /// Under it, what was proved is of the last commit, which is not done; and whether that one is approved.
-    pub proved: Option<bool>,
 }
 
 pub struct States<'a> {
     project: &'a Project,
     main: Records<'a>,
-    /// The policy of the team, or Null.
-    team: Value,
 }
 
 pub struct State {
@@ -215,8 +207,7 @@ pub struct State {
 impl<'a> States<'a> {
     pub fn new(project: &'a Project) -> Found<Self> {
         let main = Records::new(&project.aside, project.main.folder.as_deref(), project.main.tips()[0])?;
-        let team = main.policy()?.unwrap_or(Value::Null);
-        Ok(Self { project, main, team })
+        Ok(Self { project, main })
     }
 
     /// The settings of the main line, not those that the change can have written.
@@ -247,10 +238,8 @@ impl<'a> States<'a> {
         let Some(name) = change.branch.as_deref().and_then(|branch| branch.rsplit('/').next()) else { return Ok(None) };
         let (aside, main) = (&self.project.aside, &self.project.main);
         let theirs = Records::new(aside, change.folder.as_deref(), &change.commit)?;
-        let judges = |records: &Records| self.team.text().map(|file| records.read(file)).transpose();
-        if theirs.policy()?.is_some_and(|its| its != self.team) || judges(&theirs)? != judges(&self.main)? {
-            return wrong("the main line and the change have another \"team_policy\", which says how it is reviewed");
-        }
+        self.main.no_team()?;
+        theirs.no_team()?;
         let (code, mut found, mut decided) = (code(aside, &change.commit)?, None, None);
         for (records, folder) in [(&self.main, &main.folder), (&theirs, &change.folder)] {
             let Some(entry) = records.entry(name)? else { continue };
@@ -262,27 +251,6 @@ impl<'a> States<'a> {
                 return wrong(format!("{} is the feature {mine} in the main line, and {its} in the change", seen(name)));
             }
             let works = status == "in_progress";
-            if self.team.is_true() {
-                // There a feature is done before its branch is let in, and only its records can change afterwards.
-                let work = records.read(&format!("progress/work/{name}.json"))?.unwrap_or(Value::Null);
-                let review = work.get("closing_review").unwrap_or(&Value::Null);
-                let of = |word: &str| text(review, word).unwrap_or_default();
-                let approved = of("decision") == "approved";
-                if is_object_id(of("revision"))
-                    && aside.files(of("revision"), &change.commit)?.iter().all(|file| is_state(&file.name))
-                {
-                    decided = Some(approved && decided != Some(false));
-                    one.reviewed = decided == Some(true) && (one.reviewed || status == "done");
-                }
-                let light = text(&work, "risk") == Some("lightweight");
-                one.team = Some((self.reviewers(light)?, light));
-                one.folder = change.folder.clone().filter(|_| works);
-                let of_this = |one: &Value| text(one, "revision") == Some(&change.commit);
-                let checks = work.get("checks").and_then(Value::list).unwrap_or_default();
-                one.proved = (works && checks.iter().chain([review]).any(of_this)).then_some(approved && of_this(review));
-                one.status = status;
-                continue;
-            }
             if works && one.folder.is_none() {
                 one.folder.clone_from(folder);
                 one.noted = entry.get("proofs").is_some_and(Value::is_true)
@@ -299,19 +267,9 @@ impl<'a> States<'a> {
         Ok(found)
     }
 
-    /// The roles that can review. Only a person does what is not `light`.
-    fn reviewers(&self, light: bool) -> Found<Vec<String>> {
-        let policy = self.main.read(self.team.text().unwrap_or_default())?.unwrap_or(Value::Null);
-        let person = |role: &&str| policy.get("roles").and_then(|all| all.get(role)?.get("kind")?.text()) == Some("human");
-        let roles = policy.get("authority").and_then(|all| all.get("technical_review")?.list()).unwrap_or_default();
-        Ok(roles.iter().filter_map(Value::text).filter(|role| light || person(role)).map(String::from).collect())
-    }
-
     fn reviews(&self, change: &Change, code: Option<&str>, this: &str) -> Found<Vec<String>> {
         let Some(branch) = &change.branch else { return Ok(vec!["nobody: it has no branch, and so no feature".into()]) };
-        if self.team.is_true() {
-            return wrong("this project has a team policy, and its reviews are in progress/work");
-        }
+        self.main.no_team()?;
         let (aside, main) = (&self.project.aside, &self.project.main);
         let feature = branch.rsplit('/').next().unwrap_or_default();
         let mine = self.main.review(feature)?;

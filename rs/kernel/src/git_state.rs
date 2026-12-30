@@ -1,4 +1,4 @@
-//! `git_state.py`: what the records ask Git, and what the worktrees of a repository share.
+//! What the records ask Git, and what the worktrees of a repository share.
 //!
 //! Its Git is that of the Python, for the project of the person: with its filters and its settings. Without them, a repository with
 //! Git LFS would have changes that nobody made. `base::git` is for one that nobody has to trust.

@@ -1,6 +1,6 @@
-//! `optional.py`: the modules of SMFF, and whether one is installed. A module is installed when all its files are there.
+//! The modules of SMFF, and whether one is installed. A module is installed when all its files are there.
 //!
-//! In Python `report` and `gate` also bring the code of the module. Here every unit is in the program, so a caller only asks:
+//! Every unit is in the program, so a caller only asks:
 //! `installed` for what it can do without, `gate` for a control that the project asked for.
 use std::fs::{self, Metadata};
 use std::io;
@@ -27,7 +27,7 @@ pub struct Module {
     pub paths: Vec<String>,
     pub settings: Vec<String>,
     pub commands: Vec<String>,
-    /// Those of `paths` that are told each event.
+    /// Who is told each event, by the names of `events::Listener`.
     pub listeners: Vec<String>,
     pub needs: Vec<String>,
 }
@@ -49,8 +49,7 @@ impl Catalogue {
     }
 }
 
-/// All of the file is read first, so an entry of another shape is an error for every module. The Python finds it, and ends with a
-/// traceback, only when it needs that entry.
+/// All of the file is read first, so an entry of another shape is an error for every module.
 pub fn catalogue(framework: &Path) -> Found<Catalogue> {
     let data = match read_text(&below(framework, &[CATALOGUE]).unwrap_or_default()) {
         Err(Trouble::Missing(_)) => {
@@ -132,7 +131,17 @@ pub fn valid(names: &Value, catalogue: &Catalogue, place: &str) -> Found<Vec<Str
 pub fn selection(root: &Path, framework: &Path) -> Found<Option<Vec<String>>> {
     let manifest = manifest(root)?;
     let Some(names) = manifest.get("modules") else { return Ok(None) };
-    valid(names, &catalogue(framework)?, &format!("\"modules\" in {MANIFEST}")).map(Some)
+    let all = catalogue(framework)?;
+    valid(&current(names, &all), &all, &format!("\"modules\" in {MANIFEST}")).map(Some)
+}
+
+/// A list without `team`, which was retired: one that still names it is read.
+pub fn current(names: &Value, all: &Catalogue) -> Value {
+    let mut names = names.clone();
+    if let Value::List(names) = &mut names {
+        names.retain(|name| name.text() != Some("team") || all.get("team").is_some());
+    }
+    names
 }
 
 /// The module of a path, however it is written; None is the core.
@@ -340,9 +349,10 @@ fn turned_on(manifest: &Value, catalogue: &Catalogue, module: &Module) -> Found<
     Ok(module.settings.iter().filter(|setting| is_on(manifest, setting, defaults.contains(setting))).cloned().collect())
 }
 
-fn asked(manifest: &Value, catalogue: &Catalogue, module: &Module) -> Found<Vec<String>> {
+/// What a project asks of a module: its settings that are on, and the checks that name one of `SELECTORS`.
+pub fn asked(manifest: &Value, catalogue: &Catalogue, module: &Module) -> Found<Vec<String>> {
     let mut found = turned_on(manifest, catalogue, module)?;
-    if !module.paths.iter().any(|path| path == ".agents/lib/affected.py") {
+    if module.name != "pace" {
         return Ok(found);
     }
     for check in manifest.get("quality_checks").and_then(Value::list).unwrap_or_default() {

@@ -496,17 +496,17 @@
       "title": "All of SMFF in Rust, with one switch",
       "description": "What is missing of SMFF is made again in Rust from a contract of one page for each piece, everything is switched on once, and no Python is left: neither in what a project receives, nor in the panel, nor in the tests, which run with bun. Before it, tests by zone and fewer tests. All the functions of the factory and of the panel stay; team is retired.",
       "type": "feature",
-      "status": "in_progress",
+      "status": "done",
       "sdd": true,
       "priority": "P0",
       "agent": "implementer",
       "sprint": "S25",
       "proofs": 1,
       "spec_approval": {
-        "spec_digest": "3ada768e9a6f458244d50dbe252f21bc547ddf206e65537c7dcfa450938541a5",
+        "spec_digest": "91ecc35efce21728059c8bb0d1f68d7358078473feb96cf2f9940c1dee255751",
         "task_digest": "d60b646adc361059edabdb699907030ef97f3e68b13cfd82c850db61d07a5032",
-        "reviewer": "MarcMassa (project owner), by delegation to Claude Code as judge",
-        "evidence_ref": "chat, 2026-12-30: «avísame cuando esté el texto único, si lo ves bien, apruebalo, actua como juez»; read and corrected in five points; the owner has not read the text itself",
+        "reviewer": "MarcMassa (project owner); the text of before, by delegation to Claude Code as judge",
+        "evidence_ref": "chat, 2026-12-30: «vale, omite toda prueba de python, no son necesarias para la migracion» (D11, limits R6 and R16), and «apruebo» to D10; the rest as approved before by delegation",
         "assurance": "declared-unmanaged-no-roles"
       }
     }

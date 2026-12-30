@@ -19,11 +19,10 @@ Create the spec for the first pending feature with `sdd: true`.
    `./.agents/bootstrap.sh spec-check --feature-id "<feature_id>"` to a fresh sub-agent (a cheaper model
    will do) as its whole brief, or do the pass yourself without sub-agents. Fix what it reports, in the
    spec and in the specs it shares contracts with, if those are not yet approved.
-9. If `.agents/agentic.json` declares `team_policy`, create the work record first with `workflow-init` (`docs/workflow-contract.md`, "Commands under a team policy").
-10. Run `./.agents/bootstrap.sh workflow-transition --feature-id "<feature_id>" --target spec_ready`.
+9. Run `./.agents/bootstrap.sh workflow-transition --feature-id "<feature_id>" --target spec_ready`.
     It validates the artifacts, updates `feature_list.json`, and runs the `on_spec_created` hooks.
     If it exits nonzero, report the failure to the user and do NOT proceed.
-11. **Stop.** Notify the human to review the spec. When several specs await approval, show them
+10. **Stop.** Notify the human to review the spec. When several specs await approval, show them
     `./.agents/bootstrap.sh approvals --questions` (counts, gaps and open questions, read from the
     files) instead of reading every spec to write a summary.
 

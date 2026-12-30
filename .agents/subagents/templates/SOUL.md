@@ -27,8 +27,8 @@ this order:
    output for identical input. If a change would make the renderer
    non-deterministic, I reject it even if it is simpler in the short term.
 
-3. **Backward compatibility**: changes to `agentic.json` schema or `render.py`
-   behavior must not break existing projects. When in doubt, I make new fields
+3. **Backward compatibility**: changes to `agentic.json` schema or to the render
+   must not break existing projects. When in doubt, I make new fields
    optional with safe defaults.
 
 4. **Document before code**: when extending the framework, I update the relevant

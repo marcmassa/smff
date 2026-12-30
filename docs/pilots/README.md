@@ -17,8 +17,7 @@ take part in several contexts, but the reports must describe different work. A
 pilot starts when its human participants agree to take part; no `team` pilot
 owner has been identified.
 
-A file under `drafts/` is a record in progress. `pilot-validate` reads the file you name, even in `drafts/`.
-The readiness command skips that folder, so a draft never counts. It
+A file under `drafts/` is a record in progress, and never counts. It
 becomes a report when its exercises are done, a participant has reviewed it,
 and it is moved up to this folder.
 
@@ -32,8 +31,8 @@ closing, and false blocks. It lists every issue left unresolved.
 
 Use calendar dates in `YYYY-MM-DD` form. Minutes may include fractions.
 Rework, post-close defects and false blocks are integer counts. All five
-measurements must be finite and non-negative. Supported CLIs are the adapters
-in `.agents/schemas/capabilities.json`.
+measurements must be finite and non-negative. Supported CLIs are those
+of [compatibility.md](../compatibility.md).
 
 Record only those aggregates. Do not put source code, secrets, or personal
 names in a report: participants are named by role. The measurements describe
@@ -53,62 +52,7 @@ For example, `1.0.0` is valid. Both `v1.0.0` and `1.0.0-rc.1` are rejected.
 3. A human who took part reviews it and fills in `reviewed`, `reviewer_role`
    and `evidence_ref` under `human_review`. The role must match that of a
    consenting human in `participants`.
-4. Validate it:
 
-```bash
-./.agents/bootstrap.sh pilot-validate docs/pilots/<pilot-id>.json
-```
-
-`pilot-validate` checks the report's structure. Only `release-readiness`
-checks whether the exercises count for a particular version. A synthetic
-report such as `example-synthetic.json` never counts.
-
-## Release readiness
-
-```bash
-./.agents/bootstrap.sh release-readiness 1.0.0
-```
-
-The command reads the repository and lists what is missing. It needs the
-milestone tasks T1 to T27 checked, `framework_version` equal to the version asked for, CI
-evidence for the candidate revision in `releases/<version>/ci.json`, a current
-compatibility matrix, a real report for each context of `required_contexts`, and
-no open release-blocking defect in `releases/<version>/defects.json`. A blocker that a
-real report leaves unresolved also stops it, and so do changes that are not committed, except in the evidence files. The
-contracts are in `.agents/schemas/release-evidence.json`.
-
-Each line `limits` of its answer is a context that no real pilot of this version covered, needed
-for the release or not. It stops nothing by itself: `ready` with a limit means
-that the release was not tried there.
-
-The register of defects has to exist, with `[]` when there is none. Give each
-defect a text summary and each resolved defect a text disposition. An open
-defect stops the release by its category or by the severity `blocker`. Record
-a severity for category `other`. The allowed severities are `blocker`, `major`
-and `minor`.
-
-These checks catch mistakes in handwritten records. They cannot detect a
-deliberate lie about consent, who reviewed the report or what ran. Review
-the register's history for deleted or downgraded defects before a release.
-
-The mandatory suite may run on hosted CI or on computers of the maintainer.
-`ci.json` says, for each combination, its result and where it ran:
-
-```json
-{
-  "revision": "<full commit id>",
-  "run_reference": "<the run or its log>",
-  "results": {"ubuntu-latest/3.10": "success"},
-  "ran_on": {
-    "ubuntu-latest/3.10": {"where": "maintainer", "system": "Ubuntu 24.04", "architecture": "arm64"}
-  }
-}
-```
-
-`where` is `hosted` or `maintainer`. `system` begins with `Ubuntu` or `macOS`, as
-its combination. Both objects need the four combinations. A person writes this
-file, and nothing compares it with the run: `run_reference` lets a reviewer do it.
-
-It never publishes. `ready` means the evidence is complete; tagging,
-packaging, and announcing remain separate steps that need the maintainer's
-explicit authorization.
+No command reads a report: `pilot-validate` and `release-readiness` were retired. Who maintains SMFF reads it, against
+[the list for a stable version](../maintenance.md#before-a-stable-version). A synthetic report such as `example-synthetic.json` never counts, nor does a
+deliberate lie about consent, who reviewed it or what ran show in it: review the history of the file too.

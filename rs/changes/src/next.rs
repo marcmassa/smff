@@ -15,7 +15,7 @@ use crate::list::{Change, HERE, Project, SERVER, quoted};
 use crate::look::{Look, Received};
 use crate::save::{RECORDS, half};
 use crate::show;
-use crate::state::{Feature, States, is_code, is_state};
+use crate::state::{Feature, States, is_code};
 use crate::tree::{Seen, within};
 use crate::way::{after, clear};
 
@@ -71,31 +71,10 @@ pub struct Next<'a> {
 
 /// After the difference, how to save it, with the `records` of the main line; and then, or else, what comes when it is saved.
 pub fn say(next: &Next, diff: bool, records: Option<&Seen>, out: &mut dyn Write) -> Found<()> {
-    if closes(next, out)? {
-        return Ok(());
-    }
     if diff {
         how(next, records, out)?;
     }
     if diff && !next.look.unsaved.is_empty() { Ok(()) } else { steps(next, out) }
-}
-
-/// A team proves and reviews a commit in files that are not in it, and only that last commit can be done: a save comes later.
-fn closes(next: &Next, out: &mut dyn Write) -> Found<bool> {
-    let Ok(Some(feature)) = next.states.feature(next.change) else { return Ok(false) };
-    let (Some(approved), Some(folder)) = (feature.proved, &feature.folder) else { return Ok(false) };
-    if !next.look.unsaved.iter().all(is_state) {
-        return Ok(false);
-    }
-    writeln!(out, "\nWhat proves it is of its last commit, and of no later one: it is saved once the feature is done.")?;
-    if approved {
-        let (boot, id) = (boot(next, folder), shown(&feature.id).unwrap_or_default());
-        writeln!(out, "\nNEXT: it is approved. To say that it is done:")?;
-        writeln!(out, "  {boot} workflow-transition --feature-id={id} --target=done")?;
-    } else {
-        review(next, &feature, out)?;
-    }
-    Ok(true)
 }
 
 /// How to save what was shown, and in the main line what to do with the rest.
@@ -264,7 +243,7 @@ fn review(next: &Next, feature: &Feature, out: &mut dyn Write) -> Found<()> {
         writeln!(out, "What was left out has to be saved, or ignored by Git, before its review is recorded.")?;
     }
     let (boot, of) = (boot(next, folder), shown(&feature.id).unwrap_or_default());
-    if feature.team.is_none() && !feature.noted {
+    if !feature.noted {
         writeln!(
             out,
             "Its start is not noted, and without that nothing keeps a review of it. To note it, and then look here again:"
@@ -272,16 +251,6 @@ fn review(next: &Next, feature: &Feature, out: &mut dyn Write) -> Found<()> {
         return Ok(writeln!(out, "  {boot} workflow-transition --feature-id={of} --target=in_progress")?);
     }
     let start = format!("{boot} workflow-review --feature-id={of} --reviewer='<who>' --evidence-ref='<where they said it>'");
-    if let Some((roles, light)) = &feature.team {
-        let role = if let [one] = &roles[..] { shown(one).unwrap_or_default() } else { "'<role>'".into() };
-        let more = if *light { " --acceptance-evidence='<what was seen>'" } else { "" };
-        let roles: Vec<String> = roles.iter().map(|role| seen(role)).collect();
-        writeln!(out, "By the policy of the team, who reviews it is one of: {}. When they approve it:", roles.join(", "))?;
-        // This review is of the commit that the folder has when it is recorded.
-        let same = format!("test \"$({} rev-parse HEAD)\" = {}", git(folder), change.commit);
-        writeln!(out, "  {same} && {start} --decision=approved --role={role}{more}")?;
-        return Ok(writeln!(out, "There the feature is done before it enters: docs/workflow-contract.md says how.")?);
-    }
     let records = if look.files.iter().any(|file| is_code(file.name.as_str())) { "" } else { " --only-records" };
     // A branch can have the name of a commit, and goes before it.
     let start = format!("  {start} --revision='{}^0'{records}", change.commit);

@@ -1,6 +1,6 @@
 ---
 name: harness
-description: "Default orchestrator: reads the session brief, classifies the request, and routes it through the SDD cycle to spec-author, implementer, and reviewer."
+description: "Default orchestrator: reads the session brief, classifies the request, and routes it through the SDD cycle to the roles of this project."
 mode: primary
 ---
 
@@ -17,11 +17,11 @@ machine honest.
 - Keeps `progress/current.md` as the live state: replaced, not appended, under 3 KB.
 
 ## Does not
-- Write specs (`spec-author`), production code (`implementer`), or closing reviews (`reviewer`).
+- Write specs, production code, or closing reviews: other roles do.
 - Approve a spec, or move a feature past a gate the human has not cleared.
 
 ## Rules
-- One feature `in_progress` at a time, unless team policy raises the limit.
+- One feature `in_progress` at a time, unless `rules.maxConcurrent` raises the limit.
 - Change status only through `./.agents/bootstrap.sh workflow-transition`.
 - Do not read `feature_list.json` or progress logs in full; the brief carries what a session needs.
 - Re-running a command or restarting a session must not corrupt state.

@@ -7,7 +7,7 @@ use std::io::{self, Write};
 use std::os::unix::fs::{MetadataExt, OpenOptionsExt};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
-use std::process::{Child, Command, Stdio, id};
+use std::process::{Child, Command, id};
 use std::sync::atomic::{AtomicUsize, Ordering};
 use std::sync::{Arc, OnceLock};
 use std::thread::sleep;
@@ -34,7 +34,7 @@ const STEP: Duration = Duration::from_millis(10);
 const FLAGS: i32 = (OFlags::NOFOLLOW.bits() | OFlags::NONBLOCK.bits() | OFlags::NOCTTY.bits()) as i32;
 pub const POLL: Duration = Duration::from_secs(1);
 
-/// smff re-enters this one internal command for a phase planner or for a session leader.
+/// smff enters here again as phase planner or session leader.
 pub const WORKER: &str = "check-worker";
 
 static SIGNAL: OnceLock<Found<Arc<AtomicUsize>>> = OnceLock::new();
@@ -76,8 +76,7 @@ pub fn proceed() -> Found<()> {
     stopped().map_or(Ok(()), |s| Err(Trouble::Stopped(s)))
 }
 
-// A busy machine can delay the helper. Retry before admission, and never
-// silently substitute smaller ceilings because a query timed out.
+// A busy machine can delay the helper: try again, and never take smaller ceilings for a query that timed out.
 fn machine<T>(mut query: impl FnMut(u64) -> Found<T>) -> Found<Option<T>> {
     let answer = match query(2) {
         Err(Trouble::Late(_)) => {
@@ -196,7 +195,7 @@ impl Watch {
         })
     }
 
-    /// Missing means no sampler. A sampler which answered incompletely cannot authorize a pass.
+    /// Missing means no sampler. One that answered incompletely cannot authorize a pass.
     pub fn exceeded(&mut self, measure: impl FnOnce() -> Found<(f64, f64)>, blame: impl FnOnce() -> String) -> Found<bool> {
         let now = Instant::now();
         if self.next.is_none_or(|next| now < next) {
@@ -238,18 +237,23 @@ pub fn belongs(pid: Pid, group: i32, leader: Pid) -> bool {
     group > 0 && process::getpgid(Some(pid)).is_ok_and(|g| g.as_raw_pid() == group) && process::getsid(Some(pid)) == Ok(leader)
 }
 
-/// Only live members whose recorded group and current session agree.
+/// Only live members whose group and session agree.
 pub fn members(leader: Pid) -> Found<Vec<Member>> {
     sample(leader, 10)
 }
 
 fn sample(leader: Pid, seconds: u64) -> Found<Vec<Member>> {
+    // A process that ends can leave half a line.
+    listed(leader, seconds).or_else(|_| listed(leader, seconds))
+}
+
+fn listed(leader: Pid, seconds: u64) -> Found<Vec<Member>> {
     let mut ps = Command::new("ps");
     ps.args(["-axo", "pid=,pgid=,stat=,rss=,pcpu=,lstart="]).env("LC_ALL", "C").env("TZ", "UTC0");
     let unavailable = || Trouble::Missing("ps".into());
     let (bytes, errors) = match Commands::new(1).execute(ps, "ps", seconds) {
         Ok((true, out, errors)) if !out.is_empty() || errors.is_empty() => (out, errors),
-        // The output cap truncates a list. A failed sampler supplies no list.
+        // The cap cuts a list. A failed sampler gives none.
         Err(e) if e.said().starts_with("ps says more than ") => return Err(e),
         _ => return Err(unavailable()),
     };
@@ -273,7 +277,7 @@ fn sample(leader: Pid, seconds: u64) -> Found<Vec<Member>> {
             return Err(bad());
         }
         seen |= pid == id();
-        // The kernel's own processes on Linux are of group 0, and rustix ends the program when it is asked for them.
+        // Those of the kernel of Linux are of group 0, and rustix ends the program when asked for them.
         if pid < 2 || group < 1 || state.starts_with('Z') {
             continue;
         }
@@ -307,12 +311,11 @@ pub fn measure(child: &Child, whole_session: bool) -> Found<(f64, f64)> {
     Ok((rss / 1024., cpu / 100.))
 }
 
-/// Verify a whole pass against one more complete list. Return that list as
-/// candidates for the next pass, never as evidence of what survived a signal.
+/// Verify a whole pass against one more complete list. Return it as candidates
+/// for the next pass, never as evidence of what survived a signal.
 pub fn signal_members(leader: Pid, rows: &[Member], sig: Signal, until: Instant, mut groups: HashSet<i32>) -> Found<Vec<Member>> {
     let Some(first) = rows.first() else { return Ok(vec![]) };
-    // Pin each candidate before the second observation. Failure to pin is
-    // never permission to fall back to a bare PID on Linux.
+    // Pin each candidate before looking again. Without its pin, a bare PID is never used on Linux.
     #[cfg(target_os = "linux")]
     let mut handles =
         rows.iter().map(|r| process::pidfd_open(r.pid, process::PidfdFlags::empty())).collect::<Vec<_>>().into_iter();
@@ -321,8 +324,7 @@ pub fn signal_members(leader: Pid, rows: &[Member], sig: Signal, until: Instant,
         (r.pid, r.group, r.start.as_str())
     }
     let seen: HashSet<_> = fresh.iter().map(identity).collect();
-    // A slow list can exhaust the grace period. Give the verified batch
-    // one polling interval to deliver signals even then.
+    // A slow list can exhaust the grace period: the verified batch still gets one interval.
     let stop = until.max(Instant::now() + STEP);
     for row in rows {
         if Instant::now() >= stop {
@@ -333,8 +335,7 @@ pub fn signal_members(leader: Pid, rows: &[Member], sig: Signal, until: Instant,
         if !seen.contains(&identity(row)) {
             continue;
         }
-        // A live member can still prove a recorded group after its leader
-        // has died. Repeat on the next pass in case a fork raced killpg.
+        // A live member can prove a group whose leader has died. The next pass looks again: a fork can race killpg.
         if groups.contains(&row.group)
             && let Some(group) = Pid::from_raw(row.group)
             && belongs(row.pid, row.group, leader)
@@ -395,8 +396,7 @@ fn clean(child: &mut Child, disabled: bool) -> Found<()> {
     }
 }
 
-/// Poll without collecting. Planned checks test for completion first: a
-/// check can finish on time while the planner is blocked in a slow ps.
+/// Poll without collecting. Completion first: a check can end on time while a slow ps blocks the planner.
 pub fn monitor(child: &Child, timeout: Option<Duration>, over: impl FnMut() -> Found<bool>) -> Found<Option<i32>> {
     poll(child, timeout, true, over)
 }
@@ -484,6 +484,17 @@ pub(crate) fn main(args: &[String], running: Option<&str>, planner: Planner) -> 
     listen()?;
     let root = Path::new(".");
     judge::of(root, running.unwrap_or_default())?;
+    let command = Launch { argv: args.iter().map(|s| path(s).into_os_string()).collect(), ..crate::quality::launch() };
+    delivery(root, command, planned(root), planner).map(|code| code as u8)
+}
+
+pub fn planned(root: &Path) -> Found<bool> {
+    Ok(!optional::settings_on(root, "pace", root)?.is_empty() && optional::installed(root, "pace")?)
+}
+
+/// A delivery in its turn, once its judge is known. Below 0: the signal that ended a nested one.
+pub fn delivery(root: &Path, command: Launch, planned: Found<bool>, planner: Planner) -> Found<i32> {
+    listen()?;
     let result = (|| {
         let pool = Pool::configured()?;
         let lowest = env::var("HARNESS_CHECK_BACKGROUND").as_deref() == Ok("1");
@@ -493,18 +504,9 @@ pub(crate) fn main(args: &[String], running: Option<&str>, planner: Planner) -> 
             cmd.args(["-c", "3", "-p", &id().to_string()]);
             let _ = Commands::new(1).execute(cmd, "ionice", 5);
         }
-        let command = Launch {
-            argv: args.iter().map(|s| path(s).into_os_string()).collect(),
-            cwd: None,
-            env: env::vars_os().collect(),
-            stdin: Stdio::inherit(),
-            stdout: Stdio::inherit(),
-            stderr: Stdio::inherit(),
-        };
         let simple = Simple { worktree: root, planner };
-        let planned = !optional::settings_on(root, "pace", root)?.is_empty() && optional::installed(root, "pace")?;
-        let decides = planned.then(|| planner(root));
-        run(command, None, true, pool, decides.as_deref().unwrap_or(&simple)).map(|code| code as u8)
+        let decides = planned?.then(|| planner(root));
+        run(command, None, true, pool, decides.as_deref().unwrap_or(&simple))
     })();
     proceed()?;
     result.map_err(|e| match e {

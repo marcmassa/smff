@@ -1,9 +1,0 @@
-{
-  "command": "copy",
-  "git": false,
-  "cases": [
-    {"name": "line", "kind": "normal", "project": "no-git", "stdin": "one\n"},
-    {"name": "cut", "kind": "broken", "project": "empty", "stdin": "{\udcff"},
-    {"name": "outside", "kind": "hostile", "project": "link", "stdin": "two\u0000"}
-  ]
-}

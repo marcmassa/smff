@@ -6,8 +6,7 @@ without LLM translation.
 
 ## How it is rendered
 
-`./.agents/bootstrap.sh cursor` (or equivalently,
-`./.agents/adapters/_common/render.py --cli cursor --root .`) reads
+`./.agents/bootstrap.sh cursor` reads
 `.agents/agentic.json`, applies `project_detect` rules, and produces the
 files below deterministically. No LLM is involved.
 

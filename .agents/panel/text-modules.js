@@ -39,7 +39,7 @@ export const TEXT = {
   'modules.unsized': ['aquí no tiene archivos', 'it has no files here'],
   'modules.unsized.why': ['Este SMFF no tiene archivos suyos: no lo tiene instalado, o no hay nada que instalar.', 'This SMFF has no files of it: it is not installed, or there is nothing to install.'],
   'files': ['archivos: {n}', 'files: {n}'],
-  'module.team': ['Registros con dueño, pruebas y revisiones que se pueden demostrar. Para equipos que deben enseñar quién aprobó y quién revisó.', 'Records with an owner, evidence and reviews that can be proved. For teams that must show who approved and who reviewed.'],
+  'module.team': ['Se retiró. Una actualización lo quita de la lista del proyecto.', 'It was retired. An update takes it out of the list of the project.'],
   'module.factory': ['Verifica cada commit entero en segundo plano, y solo fusiona lo que pasa. Para pruebas lentas o varias ramas a la vez.', 'Verifies each commit whole in the background, and merges only what passes. For slow tests or several branches at once.'],
   'module.pace': ['Ordena las comprobaciones: primero las ligeras, después las pesadas, sin pasar de lo que aguanta la máquina.', 'Puts the checks in order: the light ones first, then the heavy ones, within what the machine can bear.'],
   'module.insight': ['Apunta en esta máquina lo que ocurre, guarda los informes de los agentes y resume los diarios largos.', 'Notes on this machine what happens, keeps the reports of the agents and sums up long logs.'],
@@ -51,7 +51,6 @@ export const TEXT = {
   'module.program': ['Nada que elegir: está en el núcleo.', 'Nothing to choose: the core has it.'],
   'module.changes': ['Enseña lo que espera para entrar.', 'Shows what waits to enter.'],
   // Without it: what can no longer be done.
-  'lost.team': ['Ya no se podrá exigir a cada trabajo dueño, pruebas y revisión.', 'Work can no longer be asked for an owner, evidence and a review.'],
   'lost.factory': ['Ya nada verifica cada commit en segundo plano: las fusiones se hacen a mano, después de check.sh.', 'Nothing verifies each commit in the background: merges are made by hand, after check.sh.'],
   'lost.pace': ['Las comprobaciones van de una en una: ya no se podrá activar un plan que las reparta.', 'The checks run one at a time: a plan for them can no longer be turned on.'],
   'lost.insight': ['Ya no se podrá apuntar lo que ocurre: aquí no se verán sus agentes ni sus tiempos, ni habrá informes ni resúmenes de los diarios.', 'What happens can no longer be noted: its agents and times will not be seen here, nor will there be reports or summaries of long logs.'],
@@ -103,7 +102,6 @@ export const TEXT = {
   'step.fix.4': ['Lo entrega con la orden integrate.', 'Hands it over with the command integrate.'],
   'step.fix.5': ['main avanza si la verificación pasa.', 'main moves if the verification passes.'],
   'also.insight': ['Con insight, cada paso que se registra queda en el registro de esta máquina.', 'With insight, each step that is recorded stays in the log of this machine.'],
-  'also.team': ['Con team, la decisión lleva dueño y pruebas.', 'With team, the decision has an owner and evidence.'],
   'also.factory': ['Sin factory, la fusión se hace a mano después de check.sh. No lo tiene: {names}.', 'Without factory, the merge is made by hand after check.sh. Without it: {names}.'],
 
   'act.modules': ['Módulos de {name}', 'Modules of {name}'],

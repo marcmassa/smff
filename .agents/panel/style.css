@@ -1,5 +1,5 @@
 /* Every colour is a variable, with its value in light and in dark. Texts are --ink, --ink-2 or --accent, on a surface; the
-   kinds of work and the states colour marks only. tests/test_panel_page.py computes the contrast of each pair. */
+   kinds of work and the states colour marks only. Each pair needs a contrast of 4.5, or of 3 for a mark. */
 :root {
   color-scheme: light dark;
   --page: light-dark(#f5f5f7, #0f0f11);

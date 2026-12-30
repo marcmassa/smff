@@ -147,7 +147,7 @@ fn exceptions(j: &Judge, features: &[Value], faults: &mut Faults) -> String {
     String::new()
 }
 
-/// An incomplete transaction or a managed project has no unmanaged snapshot to judge.
+/// An incomplete transaction or a project with a team policy has no snapshot to judge.
 pub fn check_repository(j: &Judge) -> Found<String> {
     refuse_incomplete(j.root())?;
     manifest(j)?;
@@ -158,7 +158,7 @@ pub fn check_repository(j: &Judge) -> Found<String> {
         if records {
             return wrong("work records exist without feature_list.json");
         }
-        return faults.finish("[SKIP] strict workflow (no feature_list.json and no team_policy)".into());
+        return faults.finish("[SKIP] strict workflow (no feature_list.json)".into());
     };
     let features = validate_feature_list(&data)?;
     let hooks: Vec<_> = features.iter().filter(|f| f.get("pending_hook").is_some_and(Value::is_true)).map(id).collect();
@@ -167,12 +167,10 @@ pub fn check_repository(j: &Judge) -> Found<String> {
     }
     capacity(j, &data, features, &mut faults);
     if records {
-        faults.note("work records require team_policy; examples are not active defaults");
+        faults.note(crate::rules::RECORDS);
     }
     let unusual = exceptions(j, features, &mut faults);
     let bound = approved(j, features, &mut faults);
     let warning = if unusual.is_empty() { String::new() } else { format!("\n  [WARN] not as usual: {unusual}") };
-    faults.finish(format!(
-        "[SKIP] strict workflow (no team_policy opt-in; declared in .agents/agentic.json); {bound} in-progress approved spec(s) unchanged{warning}"
-    ))
+    faults.finish(format!("[SKIP] strict workflow; {bound} in-progress approved spec(s) unchanged{warning}"))
 }

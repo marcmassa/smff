@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# FEAT-024 T44. The program and every repository live in the private suite home.
+# FEAT-025, T9: the merges: when main moves, and what a death or a change meanwhile leaves, with the program in Rust.
 set -euo pipefail
-export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-export BASE_REGISTRY="${BASE_REGISTRY:-${CARGO_HOME:-$HOME/.cargo}/registry}"
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 . "$(dirname "$0")/isolated.sh"
-cd "$(dirname "$0")/.."
-case "${1:-}" in
-    --mutations) shift; exec python3 -B tests/test_rs_integrate.mutations "$@" ;;
-esac
-exec python3 -B tests/test_rs_integrate.py "$@"
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT_DIR/tests/bun.sh"
+bun_tests rs-integrate.test.js rs-integrate-cuts.test.js

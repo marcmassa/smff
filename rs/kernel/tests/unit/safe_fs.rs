@@ -105,7 +105,7 @@ fn r3_publish_pins_the_parent_through_rename() {
     replace(root, &name, b"old").unwrap();
     fs::create_dir(root.join("other")).unwrap();
     fs::write(root.join("other/state"), b"outside").unwrap();
-    publish(root, &name, |file| {
+    publish(root, &name, false, |file| {
         file.write_all(b"new")?;
         fs::rename(root.join("p"), root.join("moved"))?;
         symlink("other", root.join("p"))?;
@@ -126,7 +126,7 @@ fn r3_failed_writes_clean_only_their_own_temporary() {
     let name = Name::new("record.json").unwrap();
     replace(root, &name, b"old").unwrap();
     fs::write(root.join(".record.json.000000000000.tmp"), b"other").unwrap();
-    let result = publish(root, &name, |file| {
+    let result = publish(root, &name, false, |file| {
         file.write_all(b"cut")?;
         wrong("cut")
     });

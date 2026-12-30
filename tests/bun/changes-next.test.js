@@ -1,0 +1,280 @@
+// What comes next of a change, with the commands that `changes` prints run as they are, up to the main line (R5, R10, R11, R13).
+import { existsSync } from 'node:fs'
+import { FEATURES, ORDER, PROOF, after, bytes, differs, has, join, lacks, lines, no, same, text, yes } from './changes.js'
+import { onSteps, steps } from './changes-work.js'
+
+onSteps('r11_from_files_that_nobody_saved_to_the_main_line', (at) => {
+  let said
+  // With a worktree, asked in the folder of the main line and in that of the work: the same commands, in the same folders.
+  at.work = at.tree('it is work', 'feat/total')
+  at.write('a.txt', 'mine\n', at.work)
+  at.write('picture.bin', bytes('\0\u0001'), at.work)
+  at.write('.env', 'KEY=1\n', at.work)
+  at.write('build/x', 'x\n', at.work)
+  for (const root of [at.shop, at.work]) {
+    said = at.changes('total', { root })
+    has(said, 'NEXT, to save it: ./.agents/bootstrap.sh changes feat/total --diff')
+    lacks(said, 'integrate ')
+    lacks(said, 'workflow-review')
+  }
+  at.saves({ root: at.work })
+  const commit = at.commit({ cwd: at.work })
+  said = at.changes('total', { root: at.work })
+  const steps = said.slice(said.indexOf('NEXT: '))
+  same(steps, at.changes('total').slice(-steps.length))
+  yes(at.changes('total', '--diff').endsWith(steps))
+  lacks(at.changes('total', '--diff', '--file=a.txt'), 'NEXT')
+  has(steps, 'nobody has approved this version of the feature F-1. It can enter all the same.')
+  has(steps, 'NOT TEXT, and it enters with the others: picture.bin (2 bytes).')
+  has(steps, `  ${at.shop}/.agents/bootstrap.sh workflow-review --feature-id=F-1 `)
+  at.do(said, '--decision=approved')
+  const review = JSON.parse(text(join(at.shop, PROOF))).review
+  same([review.decision, review.reviewer, review.revision, review.branch], ['approved', 'Eva', commit, 'feat/total'])
+  said = at.changes('total')
+  has(said, 'NEXT: the review of the feature F-1 lets this version in.')
+  lacks(said, 'workflow-review')
+  lacks(said, 'IN THE WAY')
+  at.saves({ name: 'main' })
+  at.letsIn(at.changes('total'), commit)
+  for (const root of [at.shop, at.work]) {
+    said = at.changes('total', { root })
+    has(said, `It is in main, since the commit ${at.commit('main').slice(0, 12)}.`)
+    has(said, 'they go with it: .env, build/.')
+    lacks(said, ' integrate ')
+  }
+  same(text(join(at.work, '.env')), 'KEY=1\n')
+  at.write('later.txt', 'x\n')
+  const since = at.commit('main').slice(0, 12)
+  at.save()
+  has(at.changes('total'), `since the commit ${since}.`)
+  const [last] = lines(said).filter((line) => line.includes('worktree remove'))
+  yes(last.startsWith('When nobody needs its folder: '))
+  at.sh(['sh', '-c', after(last, ': ')], { cwd: at.root })
+  no(existsSync(at.work))
+  said = at.changes('total')
+  has(said, 'It is in main, since')
+  lacks(said, 'worktree remove')
+})
+
+// The records go in the branch, with the code.
+onSteps('r11_with_one_folder', (at) => {
+  at.git('switch', '-q', '-c', 'feat/total')
+  at.write('a.txt', 'mine\n')
+  at.work = at.shop
+  at.saves()
+  let said = at.changes('total')
+  at.do(said, '--decision=approved')
+  has(at.changes('total'), 'NEXT, to save it')
+  at.saves()
+  said = at.changes('total')
+  has(said, 'lets this version in')
+  has(said, 'This record came in the change itself')
+  at.letsIn(said, at.commit())
+  said = at.changes('total')
+  lacks(said, 'worktree remove')
+  const [line] = lines(said).filter((line) => line.startsWith('To go on in the main line: '))
+  at.sh(['sh', '-c', after(line, ': ')], { cwd: at.root })
+  same(at.git('branch', '--show-current').trim(), 'main')
+})
+
+onSteps('r11_without_a_review_and_with_one_that_is_of_no_use', (at) => {
+  const commit = at.branch('feat/total', { 'a.txt': 'mine\n' })
+  at.review(commit, { decision: 'changes_requested' })
+  at.save()
+  has(at.changes('total'), 'nobody has approved this version')
+  at.review(at.first)
+  at.save()
+  let said = at.changes('total')
+  has(said, 'nobody has approved this version')
+  // What the change says of itself is not what the main line says.
+  at.git('switch', '-q', 'feat/total')
+  at.git('merge', '-q', 'main')
+  at.review(commit)
+  const itself = at.save()
+  at.git('switch', '-q', 'main')
+  has(at.changes('total'), 'lets this version in')
+  at.review(itself, { decision: 'changes_requested' })
+  said = at.changes('total')
+  has(said, 'This record came in the change itself')
+  has(said, 'nobody has approved this version')
+  at.git('restore', PROOF)
+  at.git('branch', '-q', '-f', 'feat/total', commit)
+  said = at.changes('total')
+  at.letsIn(said, commit)
+})
+
+onSteps('r11_waived_and_only_records', (at) => {
+  const commit = at.branch('feat/total', { 'progress/note.md': 'mine\n' })
+  const said = at.changes('total')
+  has(said, 'Only the owner can do without a review:')
+  has(said, ' --only-records --decision=waived')
+  at.do(said, '--decision=waived')
+  has(at.changes('total'), 'lets this version in')
+  has(at.changes('total'), 'waived by "Eva"')
+  at.letsIn(at.changes('total'), commit)
+})
+
+// The list of features, the record of the review and a file that Git ignores there, which a merge writes over.
+onSteps('r11_what_is_not_saved_in_the_main_line_and_is_in_the_change', (at) => {
+  at.write('build/x', 'of the person\n')
+  at.git('switch', '-q', '-c', 'feat/total')
+  at.write('a.txt', 'mine\n')
+  at.write('new/file.txt', 'mine\n')
+  at.write('feature_list.json', JSON.stringify(FEATURES, null, 1))
+  at.write('build/x', 'of the change\n')
+  at.write('.env/x', 'of the change\n')
+  at.git('add', '-f', 'build/x', '.env/x')
+  at.save()
+  at.git('switch', '-q', 'main')
+  lacks(at.changes('total'), 'IN THE WAY')
+  at.write('build/x', 'of the person\n')
+  at.write('.env', 'of the person\n')
+  at.write('new', 'a file in the place of the folder\n')
+  at.write('b.txt', 'not in the change\n')
+  at.write('feature_list.json', JSON.stringify(FEATURES) + '\n')
+  const said = at.changes('total')
+  has(said, `IN THE WAY, not saved in ${at.shop} and also in the merge: .env, build/x, feature_list.json, new.\n`)
+  yes(said.indexOf('IN THE WAY') < said.indexOf(' integrate '))
+  has(at.do(said, ' integrate ', { ok: false }), 'changes what is not saved in')
+})
+
+// The review is recorded in the main line, and the branch changed the same file: it is named, and it enters once it is saved.
+onSteps('r11_the_branch_touched_the_record', (at) => {
+  at.work = at.tree('work', 'feat/total')
+  at.write('a.txt', 'mine\n', at.work)
+  const proof = JSON.parse(text(join(at.work, PROOF)))
+  at.write(PROOF, JSON.stringify(proof) + '\n', at.work)
+  const commit = at.save({ cwd: at.work })
+  at.do(at.changes('total'), '--decision=approved')
+  let said = at.changes('total')
+  has(said, `IN THE WAY, not saved in ${at.shop} and also in the merge: ${PROOF}.`)
+  at.saves({ name: 'main' })
+  said = at.changes('total')
+  has(said, `NEXT: it cannot enter main with its conflict in ${PROOF}.`)
+  lacks(said, ' integrate ')
+  at.do(said, ' merge ', { ok: false })
+  at.git('checkout', '-q', '--theirs', PROOF, { cwd: at.work })
+  at.save({ cwd: at.work })
+  said = at.changes('total')
+  has(said, 'lets this version in')
+  lacks(said, 'IN THE WAY')
+  differs(at.commit({ cwd: at.work }), commit)
+  at.letsIn(said, at.commit({ cwd: at.work }))
+})
+
+onSteps('r11_a_conflict_of_a_branch_without_a_folder', (at) => {
+  at.branch('feat/total', { 'a.txt': 'mine\n' })
+  at.write('a.txt', 'theirs\n')
+  at.save()
+  at.git('tag', 'main', at.first)
+  const said = at.changes('total')
+  has(said, 'it cannot enter main with its conflict in a.txt')
+  at.do(said, ' merge ', { ok: false })
+  same(at.status(at.shop), ['UU a.txt'])
+  same(at.git('branch', '--show-current').trim(), 'feat/total')
+})
+
+onSteps('r11_a_tag_with_the_name_of_the_branch', (at) => {
+  at.git('tag', 'feat/total', at.first)
+  const commit = at.branch('feat/total', { 'a.txt': 'mine\n' })
+  const said = at.changes('total')
+  at.do(said, '--decision=approved')
+  same(JSON.parse(text(join(at.shop, PROOF))).review.revision, commit)
+  at.letsIn(said, commit)
+})
+
+onSteps('r11_without_the_module_factory', (at) => {
+  at.git('rm', '-q', 'docs/factory.md')
+  at.save()
+  for (const folder of [true, false]) {
+    const commit = at.branch('feat/total', { 'a.txt': `mine ${folder}\n` })
+    if (!folder) {
+      at.git('switch', '-q', 'feat/total')
+    }
+    const said = at.changes('total')
+    has(said, 'Without the module `factory` nothing checks the merge')
+    lacks(said, 'integrate')
+    at.do(said, 'merge --no-ff')
+    same([at.commit('main^2'), at.git('branch', '--show-current').trim()], [commit, 'main'])
+    at.git('branch', '-q', '-D', 'feat/total')
+  }
+})
+
+onSteps('r11_a_name_that_is_a_command', (at) => {
+  const name = "feat/x;touch$(id)'s"
+  const commit = at.branch(name, { 'a.txt': 'mine\n' })
+  const said = at.changes(name)
+  has(said, 'no feature has the name of its branch')
+  at.do(said, ' integrate ')
+  same([at.commit('main^2'), at.git('log', '-1', '--format=%s').trim()], [commit, `Merge branch ${name}`])
+})
+
+onSteps('r11_of_the_server_and_without_a_branch', (at) => {
+  const commit = at.branch('feat/total', { 'a.txt': 'mine\n' })
+  at.git('update-ref', 'refs/remotes/origin/feat/total', commit)
+  at.git('branch', '-q', '-D', 'feat/total')
+  let said = at.changes('total')
+  at.do(said, '--decision=approved')
+  has(at.changes('total'), 'lets this version in')
+  at.git('worktree', 'add', '-q', '--detach', join(at.root, 'loose'), commit)
+  said = at.changes(join(at.root, 'loose'))
+  has(said, 'no feature has the name of its branch')
+  at.do(said, ' integrate ')
+  same(at.commit('main^2'), commit)
+})
+
+// Only that it is in is known. A folder where a file is left out has nothing to be taken away.
+onSteps('r13_what_a_server_squashed_is_in', (at) => {
+  at.work = at.tree('work', 'feat/total')
+  at.write('a.txt', 'mine\n', at.work)
+  at.save({ cwd: at.work })
+  at.git('merge', '-q', '--squash', 'feat/total')
+  at.save('squashed')
+  let said = at.changes('total')
+  has(said, 'What it has is in main, with other commits.')
+  lacks(said, 'since the commit')
+  has(said, `git -C ${at.shop} -c status.showUntrackedFiles=normal worktree remove ${at.work}`)
+  at.write('.gitignore', '', at.work)
+  at.save({ cwd: at.work })
+  at.git('merge', '-q', '--ff-only', 'feat/total', { ok: false })
+  at.git('merge', '-q', '-X', 'theirs', '-m', 'all', 'feat/total')
+  at.write('.env', 'KEY=1\n', at.work)
+  said = at.changes('total')
+  has(said, 'its last commit is in main, and only what was not looked at or is left out stays here')
+  lacks(said, 'worktree remove')
+})
+
+// Nor from inside it, when no folder has the main line.
+onSteps('r13_no_folder_goes_while_an_order_works_there', (at) => {
+  at.work = at.tree('work', 'feat/total')
+  const free = at.order(at.work, ORDER)
+  const said = at.changes('total')
+  has(said, 'The order o-0000000000001-abcdef works in its folder: wait for it.')
+  lacks(said, 'worktree remove')
+  free()
+  at.git('switch', '-q', '-c', 'feat/other')
+  const [last] = lines(at.changes('total', { root: at.work })).filter((line) => line.includes('worktree remove'))
+  at.sh(['sh', '-c', after(last, ': ')], { cwd: at.root })
+  no(existsSync(at.work))
+})
+
+// `integrate` would hear a setting that nobody saved.
+onSteps('r11_the_main_line_that_was_shown', (at) => {
+  const commit = at.branch('feat/total', { 'a.txt': 'mine\n' })
+  at.git('branch', 'develop')
+  at.settings({ proofs: { main_line: 'main' } })
+  at.save()
+  at.settings({ proofs: { main_line: 'develop' } })
+  at.letsIn(at.changes('total'), commit)
+})
+
+// Team policy was retired, in the main line or in the change: nothing says how it is reviewed.
+onSteps('r11_a_team_policy', (at) => {
+  const old = JSON.stringify({ team_policy: 'policy.json' })
+  at.branch('feat/total', { 'a.txt': 'mine\n', '.agents/agentic.json': old })
+  has(at.changes('total'), 'a team policy, which was retired')
+  lacks(at.changes('total'), 'workflow-review')
+  at.write('.agents/agentic.json', old)
+  at.save()
+  has(at.changes('total'), 'a team policy, which was retired')
+})

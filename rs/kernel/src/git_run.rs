@@ -36,11 +36,11 @@ impl Ended {
 /// Whose environment Git gets. What it brings is a part of what a project means, so each unit asks as its Python does.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Env {
-    /// `git_state.py`, `git_candidate.py`: without any `GIT_*`, and a path is never a pattern.
+    /// The states and the candidate: without any `GIT_*`, and a path is never a pattern.
     All,
-    /// `verify.py`, `integrate.py`: only without `GIT_LOCATION`.
+    /// `verify` and `integrate`: only without `GIT_LOCATION`.
     Place,
-    /// `quality.py`, `check_inputs.py`, `continuous.py`: as it is.
+    /// The checks: as it is.
     Keep,
 }
 
@@ -48,7 +48,7 @@ pub enum Env {
 const HELD: Duration = Duration::from_secs(5);
 const LOOK: Duration = Duration::from_millis(20);
 
-/// `_git` of `git_state.py`.
+/// Git for the states.
 pub fn git(root: &Path, args: &[&str], input: Option<&[u8]>) -> Found<Ended> {
     git_as(Env::All, root, args, input, None)
 }
@@ -110,7 +110,7 @@ fn called(root: &Path, args: &[&str]) -> String {
 fn collected(command: &mut Command, name: &str, input: Option<&[u8]>, limit: Option<Duration>) -> Found<Ended> {
     let broken = |error: std::io::Error| os_error(&error, Path::new("git"));
     command.stdin(if input.is_some() { Stdio::piped() } else { Stdio::inherit() });
-    let mut child = command.stdout(Stdio::piped()).stderr(Stdio::piped()).spawn().map_err(broken)?;
+    let mut child = base::process::start(command.stdout(Stdio::piped()).stderr(Stdio::piped())).map_err(broken)?;
     let began = Instant::now();
     let (tell, hear) = channel();
     // They are not joined: one can be held by what Git left behind.

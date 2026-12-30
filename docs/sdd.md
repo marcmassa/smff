@@ -58,7 +58,7 @@ SDD prioritizes **traceability** and **early human approval** over code writing 
 
 **Who:** An implementer and an independent reviewer.
 
-**Default workflow** (for a team policy, see [the team steps](workflow-contract.md#commands-under-a-team-policy)).
+**The workflow:**
 1. The implementer follows `tasks.md` by phase, marking `[x]`. `/done` handles the `Closure` phase.
 2. For each implementation task: write code, configuration, or infrastructure.
 3. For each test task: write tests that verify the referenced R<n>.
@@ -122,10 +122,11 @@ SDD prioritizes **traceability** and **early human approval** over code writing 
   narrative, command output or code. `next-phase` and the phase checks report a phase section over
   that budget in one line; it never blocks.
 - At delivery `trace --write` fills the table from the names of the tests the feature wrote
-  (`r<n>_…`, `test_r<n>_…`, titles starting `R<n>`, in `it`/`test` calls and their `.each`, `.only`
-  and `.skip` forms) and keeps rows written by hand. A test counts only where the feature's own
+  (`r<n>_…`, `test_r<n>_…`, titles starting `R<n>`, in `it`/`test` calls and their `.each` and `.only`
+  forms) and keeps rows written by hand. A test counts only where the feature's own
   commits or uncommitted work added the line that names it, so another feature's tests in a file
-  this one edited stay out (`--all` reads every line). When the log already holds a requirement table
+  this one edited stay out (`--all` reads every line). One that is skipped, in a comment or in Markdown does
+  not count. When the log already holds a requirement table
   under another heading, `--write` refuses to add a second one unless `--force`.
 - Briefs never send an agent to read the log whole. They name the sections a task needs, each with
   its line range `[L<start>-<end>]`, computed from the headings when the brief is built: the phase
@@ -164,19 +165,19 @@ If the spec is in `spec_ready` but the human hasn't approved, NO code is written
 ## 6. FAQ
 
 ### Can I have specs for features that are not sdd:true?
-Without a team policy, yes: nothing validates or requires them. Under a team policy, a feature with a spec cannot be lightweight work. For complex features, use `sdd: true`.
+Yes: nothing validates or requires them. For complex features, use `sdd: true`.
 
 ### What if a feature changes during implementation?
-Stop and ask the human. Changed requirements or design need a new approval of the exact text (`workflow-approve`); changed task text needs a new human approval too; if `team_policy` is declared, it needs a human-authorized `workflow-scope-change` instead. Only the `[x]` markers in `tasks.md` change without one.
+Stop and ask the human. Changed requirements, design or task text need a new approval of the exact text (`workflow-approve`). Only the `[x]` markers in `tasks.md` change without one. `next-phase` gives no phase of a feature whose spec changed after its approval.
 
 ### What if the reviewer is an AI agent?
-The AI reviewer verifies traceability and task completeness. Without a team policy its review counts to close a feature, if it did not build it and `workflow-review` records it. The human approval of the spec is always required. If `team_policy` is declared, a human also gives the closing review of a feature with a spec.
+The AI reviewer verifies traceability and task completeness. Its review counts to close a feature, if it did not build it and `workflow-review` records it. The human approval of the spec is always required.
 
 ### When do I use sdd: false?
-For small, low-risk changes: typos, name changes, dependency updates, purely mechanical refactors. It has no spec to approve, and ends with the same proofs; under a team policy, with those of lightweight work (`docs/team-policy.md`). If in doubt, use `sdd: true`.
+For small, low-risk changes: typos, name changes, dependency updates, purely mechanical refactors. It has no spec to approve, and ends with the same proofs. If in doubt, use `sdd: true`.
 
 ### Where do defects go?
-If `.agents/lib/verify.py` exists, defects go through `/fix`, with no entry in `feature_list.json`: a failing test first, the smallest change, and a merge through `integrate`, which moves the main branch only when the full verification of that merge passes. Without that file, the same by hand: a branch, a test that fails, the smallest change, `./check.sh` and the merge. A fix restores agreed behaviour; anything that adds or changes behaviour is a feature and starts with `/spec`.
+With the module `factory` (`docs/factory.md`), defects go through `/fix`, with no entry in `feature_list.json`: a failing test first, the smallest change, and a merge through `integrate`, which moves the main branch only when the full verification of that merge passes. Without it, the same by hand: a branch, a test that fails, the smallest change, `./check.sh` and the merge. A fix restores agreed behaviour; anything that adds or changes behaviour is a feature and starts with `/spec`.
 
 ## 7. Lifecycle Hooks
 
@@ -231,18 +232,18 @@ controls the behavior on failure:
 The runner fails closed: a manifest that cannot be read stops with an error (without one there are no hooks to run). A script
 that is missing, not executable, or outside the repository (absolute path,
 `..`, or a symlink leading out) counts as a failed hook and follows the same
-policy; an unknown policy is treated as `error`. Each hook has a time limit:
-its optional `timeout_seconds`, else `$HOOK_TIMEOUT_SECONDS`, else 300 seconds.
+policy; an unknown policy is treated as `error`.
 
-`hooks/run-hooks.sh` is a copy of `.agents/lib/hook-runner.sh`; change the
-canonical file and copy it, never the installed one.
+A hook runs with `bash`, whatever its first line, and gets no input and no terminal. It has a time limit: its optional
+`timeout_seconds`, else `$HOOK_TIMEOUT_SECONDS`, else 300 seconds. Then all that it started is stopped.
+The folder of the spec is `specs/$FEATURE_ID-$FEATURE_NAME`.
 
-### 7.4 Managing Hooks
+### 7.4 Adding a Hook
 
-```bash
-./.agents/bootstrap.sh add-hook --event on_spec_created --script hooks/my-hook.sh --on-failure warn
-./.agents/bootstrap.sh remove-hook --event on_spec_created --script hooks/my-hook.sh
-./.agents/bootstrap.sh --list-hooks
+Write the script in `hooks/`, make it executable, and add its entry to `hooks[]` in `.agents/agentic.json`. To take it out, delete both.
+
+```json
+{"event": "on_spec_created", "script": "hooks/my-hook.sh", "description": "Tells the team", "on_failure": "warn"}
 ```
 
-`./.agents/bootstrap.sh --help` lists the commands; some say more with `<command> --help`.
+`./.agents/bootstrap.sh help` lists the commands of SMFF.

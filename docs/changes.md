@@ -22,9 +22,6 @@ echo '<text>' | ./.agents/bootstrap.sh changes <name> --say --file=<path> --line
 For `feat/total`, `total` is enough. For a name that begins with `-`, write `--change=<name>`.
 In a text between `'`, do not write another `'`.
 
-If it says `No program was run: this version is not built here`, the program is missing. Run the line `./rs/build.sh …` that it prints
-in your copy of SMFF. It needs Rust ([more](framework-overview.md#commands-in-rust)).
-
 ## From the work to the main line
 
 1. **Look.** `changes`, then `changes <name>`, then `--diff`.
@@ -56,7 +53,6 @@ With one folder and no other, step 5 gives the `git switch` that goes back to th
 
 `It can enter all the same` means that a review is missing and nothing stops you. An open remark stops nothing either.
 With a conflict, `NEXT` gives the `git merge` that brings the main line into the change. Correct the files, make the commit and look again.
-Under a team policy, the feature is reviewed and `done` before it enters, and `NEXT` follows that order.
 
 ## What a save does
 

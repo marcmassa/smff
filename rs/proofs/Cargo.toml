@@ -8,13 +8,5 @@ base = { path = "../base" }
 kernel = { path = "../kernel" }
 checks = { path = "../checks" }
 
-[features]
-probe = []
-
-[[example]]
-name = "proofs_probe"
-path = "tests/probe/probe.rs"
-required-features = ["probe"]
-
 [lints]
 workspace = true

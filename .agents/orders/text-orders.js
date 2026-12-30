@@ -114,7 +114,7 @@ export const TEXT = {
   'unready.none': ['No añadió ninguna funcionalidad.', 'It added no feature.'],
   'unready.several': ['Añadió varias funcionalidades, y se le pidió una.', 'It added several features, and it was asked for one.'],
   'unready.tools': ['Cambiaron archivos que SMFF ejecuta. Míralos antes de usar nada de ese proyecto:', 'Files that SMFF runs changed. Look at them before you use anything of that project:'],
-  'unready.team': ['Tu equipo pide un registro del trabajo. Pide a tu agente que haga workflow-init con ella.', 'Your team asks for a record of the work. Ask your agent to do workflow-init with it.'],
+  'unready.team': ['Este proyecto tiene una política de equipo (`team_policy`), que SMFF ya no tiene. Quítala de .agents/agentic.json y pide su spec otra vez.', 'This project has a team policy (`team_policy`), which SMFF no longer has. Take it out of .agents/agentic.json and ask for its spec again.'],
   'unready.error': ['Su spec no se pudo comprobar.', 'Its spec could not be checked.'],
   'order.spec.hooks': ['Los hooks de on_spec_created no se han ejecutado: son programas del proyecto.', 'The hooks of on_spec_created were not run: they are programs of the project.'],
   'order.moved': ['Dejó aprobada o empezada {names} sin que tú lo hicieras. No cuenta: léela y decide tú.', 'It left {names} approved or started without you. That does not count: read it and decide yourself.'],

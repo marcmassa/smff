@@ -84,7 +84,7 @@ ends. The same command in a terminal leaves no `action finished`; what it does c
 
 ### Orders
 
-An order (`docs/orders.md`, if `.agents/lib/orders.py` exists) keeps its text and its record in `orders/`, beside the log, and not in it. Its agent
+An order (`docs/orders.md`, with the module `orders`) keeps its text and its record in `orders/`, beside the log, and not in it. Its agent
 may leave no `session started` or `turn started`: with "only read", Claude Code does not run the hooks that write them. The panel
 then takes the order from its record, and shows it among the agents all the same.
 
@@ -178,7 +178,8 @@ feature titles, or people's names or emails.
 
 Telemetry is on only when the `telemetry.posthog` key exists, that variable is non-empty, and
 `HARNESS_TELEMETRY` is not `off`. Host: `host`, else `POSTHOG_HOST`, else `https://us.i.posthog.com`.
-Events go to `POST {host}/i/v0/e/` with a 3 s timeout, from a detached process; errors are swallowed.
+Events go to `POST {host}/i/v0/e/` with `curl` and a 3 s timeout, from a detached process; errors are swallowed, and without `curl` nothing is
+sent. The key goes by standard input, never in an argument or a file.
 `HARNESS_TELEMETRY_SYNC=1` sends inline (used by tests).
 
 ### Events that are sent

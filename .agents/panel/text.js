@@ -6,6 +6,7 @@ import { TEXT as DECIDE } from './text-decide.js';
 import { TEXT as MODULES } from './text-modules.js';
 import { TEXT as NOW } from './text-now.js';
 import { TEXT as READ } from './text-read.js';
+import { TEXT as REASONS } from './text-reasons.js';
 
 export const TEXT = {
   'live.on': ['En vivo', 'Live'],
@@ -145,7 +146,7 @@ export const LANGUAGE = (navigator.languages || [navigator.language]).map((one) 
 const WORDS = {};
 /** Adds words, each `key: [Spanish, English]`. */
 export const learn = (...all) => all.flatMap(Object.entries).forEach(([key, said]) => { WORDS[key] = said[LANGUAGES.indexOf(LANGUAGE)]; });
-learn(TEXT, READ, NOW, MODULES, ACT, ADD, DECIDE);
+learn(TEXT, READ, NOW, MODULES, ACT, REASONS, ADD, DECIDE);
 const number = new Intl.NumberFormat(LANGUAGE, { maximumFractionDigits: 1 });
 const ago = new Intl.RelativeTimeFormat(LANGUAGE, { numeric: 'auto', style: 'short' });
 const hour = new Intl.DateTimeFormat(LANGUAGE, { hour: '2-digit', minute: '2-digit' });

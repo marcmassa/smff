@@ -25,7 +25,7 @@ The author of this project is the sole copyright holder of
 limited to:
 
 - The canonical manifest at `.agents/agentic.json`.
-- The adapter renderer at `.agents/adapters/_common/render.py`.
+- The source of its program at `rs/`, with the adapter renderer.
 - The CLI adapters at `.agents/adapters/{opencode,gemini-cli,claude-code}/`.
 - The sub-agent role definitions at `.agents/subagents/*/SUBAGENT.md`.
 - The skill definitions at `.agents/skills/*/SKILL.md`.

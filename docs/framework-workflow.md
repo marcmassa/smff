@@ -10,7 +10,7 @@
 | **2. Spec Driven Development** | For SDD features, no code is written until requirements are specified, designed, and approved by a human | `specs/<ID>-<name>/{requirements,design,tasks}.md` with R<n> ↔ test traceability |
 | **3. Operational Memory on Disk** | Session state, decisions, and backlog live in files, not in the chat | `progress/{current,progress,backlog,decisions,handoff}.md` |
 | **4. Executable Verification** | A script (`check.sh`) validates builds, tests, spec integrity, and harness rules | `check.sh` — the gateway for declaring a task as `done` |
-| **5. Customizable Agent Behavior** | Steering files customize per-role directives; lifecycle hooks automate SDD transition points | `agentic.json#steering[]` and `#hooks[]`, managed via `bootstrap.sh add-steering` / `add-hook` |
+| **5. Customizable Agent Behavior** | Steering files customize per-role directives; lifecycle hooks automate SDD transition points | `steering[]` and `hooks[]` of `agentic.json` |
 
 ---
 
@@ -66,95 +66,28 @@ An agent installs SMFF by following [`.agents/INSTALL.md`](../.agents/INSTALL.md
 person to `./check.sh` in green, in an empty folder or in a repository with code. This section explains the step
 of that page that shapes the sub-agents.
 
-On a fresh manifest the short path is one command, which performs the three
-stages below for the sub-agents, runs the gate and says how much text is left
-to write. If the project has a `PROJECT.md`, agree on it first:
+What `export` writes has only examples of roles, in `_template_subagents_examples[]` of the manifest: two that every project gets and six
+that are optional. One command chooses them, once `PROJECT.md` is agreed:
 
 ```bash
+./.agents/bootstrap.sh init --plan      # proposes the command for this project, and writes nothing
 ./.agents/bootstrap.sh init --apply --clis claude-code --implementer 'python=**/*.py'
 ```
 
-`./.agents/bootstrap.sh init --plan` prints that command for the project at
-hand (detected stack and CLIs) without writing anything.
-`--implementer <language>=<glob>[,<glob>]` is repeatable and creates
-`<language>-implementer`; without it there is one generic `implementer`.
-`--add <scaffold>` activates an optional role, and `--dry-run` prints the
-plan without writing. It refuses a manifest that already has sub-agents.
-By default it installs two kinds of role: `architect-qa`, which routes work,
-writes the spec and runs the closing review but never implements, and the
-implementers. Add `harness`, `spec-author` or `reviewer` with `--add` only
-when the team wants those duties split out; one role can cover several
-duties (front-end developer and designer, architect and QA) as long as the
-role that reviews is not the one that implements. The default roles ship with
-a finished `SOUL.md`; tailoring them to the project is optional. The stages remain available by hand:
+- `--implementer <language>=<glob>[,<glob>]` is repeatable and creates `<language>-implementer`; without it there is one `implementer`.
+- `--add <role>` adds an optional one, and `--dry-run` shows the plan.
+- By default there are two kinds of role: `architect-qa`, which routes work, writes the spec and runs the closing review but never
+  implements, and the implementers. Add `harness`, `spec-author` or `reviewer` only when the team wants those duties apart. One role can
+  have several duties, as long as the one that reviews is not the one that implements.
+- It looks at everything first. If something is not right it writes nothing, and it can be repeated.
+- It takes the examples out of the manifest, with the roles that nobody uses, and renders the files of the CLIs. No other command is needed.
 
-When you copy this framework into a project, the sub-agents ship as **scaffolds** — patterns to use as a starting point, never installed by default. The lifecycle has 3 stages:
-
-```
-                      ┌──────────────────────────────────────────────────┐
-                      │   Copy the framework into your project           │
-                      │   (preserves _template_subagents_examples[])     │
-                      └────────────────────────┬─────────────────────────┘
-                                               │
-                                               ▼
-   ┌─────────────────────────────────────────────────────────────────────┐
-   │  STAGE 1 — SCAFFOLD                                                  │
-   │  $ ./.agents/bootstrap.sh profile                                   │
-   │                                                                     │
-    │  Read the entries in _template_*_examples[] to see the                │
-    │  patterns the framework provides.                                     │
-    │  8 sub-agent scaffolds (2 defaults + 6 optional) +                    │
-    │  2 steering + 3 hooks. Each carries _lifecycle: "scaffold".          │
-   └────────────────────────────────────┬────────────────────────────────┘
-                                        │
-                                        ▼
-   ┌─────────────────────────────────────────────────────────────────────┐
-    │  STAGE 2 — IMPLEMENT                                                 │
-    │  For each sub-agent / steering file / hook your project needs,       │
-    │  copy a scaffold into the corresponding active array:                │
-    │  subagents[], steering[], hooks[].                                   │
-    │                                                                     │
-    │  Quick try:    ./.agents/bootstrap.sh add-agent <name> --yes        │
-    │                ./.agents/bootstrap.sh add-steering <name> --yes     │
-    │                ./.agents/bootstrap.sh add-hook --event ... --script  │
-    │  Customize:    copy + edit .agents/agentic.json by hand             │
-   │                 (e.g. implementer -> python-implementer)            │
-   │                                                                     │
-   │  The renderer auto-scaffolds the SUBAGENT.md from                   │
-   │  .agents/subagents/agent-template/ if it is missing.                │
-   └────────────────────────────────────┬────────────────────────────────┘
-                                        │
-                                        ▼
-   ┌─────────────────────────────────────────────────────────────────────┐
-   │  STAGE 3 — REMOVE                                                    │
-   │  $ ./.agents/bootstrap.sh remove-examples --yes                     │
-   │                                                                     │
-    │  Drops _template_subagents_examples[] and _template_lifecycle from   │
-    │  .agents/agentic.json. Entries already promoted to subagents[],     │
-    │  steering[], hooks[] stay. Re-renders the selected adapters.        │
-    └────────────────────────────────────┬────────────────────────────────┘
-                                        │
-                                        ▼
-    ┌─────────────────────────────────────────────────────────────────────┐
-    │  FINAL — project-only manifest                                      │
-    │                                                                     │
-    │  subagents[] / steering[] / hooks[] = the project's definitions.    │
-    │  Steering and hook examples stay in the manifest.                   │
-   │  Only active entries are rendered.                                  │
-   └─────────────────────────────────────────────────────────────────────┘
-```
-
-The intent is documented **inside the manifest itself** at `agentic.json#_template_lifecycle` — the lifecycle is part of the project's source of truth, not external documentation that can drift.
-
-`bootstrap.sh init --validate` checks the shape of the manifest and catches the common agent mistakes observed during real-world testing:
-- Scaffold metadata leaked into `subagents[]` (`_lifecycle`, `_intent`, `category`)
-- Invalid role mode (must be `primary` or `subagent`)
-- Scaffolds not dropped (`_template_subagents_examples[]` still present)
-- `role_file` pointing to a non-existent file
-- Required fields missing (`name`, `mode`, `description`, `role_file`, `permission`)
-
-It does not see text still to write. The install is complete when `./.agents/bootstrap.sh init --pending` and
+It ends with how many places are left to write. The install is complete when `./.agents/bootstrap.sh init --pending` and
 `./check.sh` both exit 0; do not declare `/init` done before.
+
+For roles that the command cannot express, write `subagents[]` by hand and take out the keys `_template_*`.
+`./.agents/bootstrap.sh init --validate` then says what is wrong in the shape of the manifest: a field that is missing, a mode that is not
+`primary` or `subagent`, a role without its file, or something left of the examples. It does not see text still to write.
 
 ---
 
@@ -173,7 +106,8 @@ It does not see text still to write. The install is complete when `./.agents/boo
 │   ├── agentic.json           #   Canonical manifest (source of truth)
 │   ├── INSTALL.md             #   How an agent installs SMFF in a project
 │   ├── BOOTSTRAP.md           #   LLM fallback for unknown CLIs
-│   ├── bootstrap.sh           #   Renderer dispatcher
+│   ├── bootstrap.sh           #   Finds the program and calls it
+│   ├── program/               #   The launcher, and which program this project asks for
 │   ├── adapters/              #   CLI adapter templates (opencode, gemini-cli, claude-code, cursor, codex, ...)
 │   ├── subagents/             #   Sub-agent role files
 │   │   ├── agent-template/    #     Scaffold source for new sub-agents
@@ -217,12 +151,12 @@ their own after cloning.
 | `/spec` | Create the spec for the first `pending` feature with `"sdd": true`. |
 | `/approve` | Approve a `spec_ready` feature and flip it to `in_progress`. |
 | `/implement` | Execute `tasks.md` for the feature in `in_progress`. |
-| `/fix` | If `.agents/lib/verify.py` exists, fix a defect and verify its merge. |
+| `/fix` | With the module `factory`, fix a defect and verify its merge. |
 | `/done` | Checks, independent review, merge into the main line, and `done` with those proofs by default. |
 | `/check` | Shortcut to `./check.sh`. |
 
 In Cursor their names begin with `harness-`. Codex and Antigravity have no such commands: ask the agent to follow `.agents/commands/<name>.md`.
-The SDD commands call the shared gates in [the workflow contract](workflow-contract.md), including optional team-policy enforcement.
+The SDD commands call the shared gates in [the workflow contract](workflow-contract.md).
 
 ---
 

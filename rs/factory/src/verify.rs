@@ -1,4 +1,4 @@
-//! `verify.py`, one commit: its full check in the verification tree, and what is kept of it.
+//! `verify`, one commit: its full check in the verification tree, and what is kept of it.
 use std::collections::hash_map::RandomState;
 use std::fs::{File, OpenOptions, TryLockError, create_dir_all, remove_dir_all};
 use std::hash::BuildHasher;

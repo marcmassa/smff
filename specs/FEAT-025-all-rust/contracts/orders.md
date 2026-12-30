@@ -55,5 +55,7 @@ Ask, also for changes or a feature with its spec; answer; stop any; see text, an
 3. `team_policy` active: a new feature stays `pending`, why `team`, with the new text; the work record's approval is still read.
 4. The guard and the start of the CLI are private steps: a step notes its number and becomes the CLI.
 5. New refusals, exit 2: `--resume` of one that wrote, without `--may` (today it writes); a record's minutes out of the limits. The page sends the permission shown. No field changes.
+6. **The record of a creation** (`create.json`) is kept out of the repository before an order that writes, with its digest in `creation` of `order.json`, and put back at its end: *create*, 5 (review, 2026-12-30).
+7. **Who follows an order** is known by its guard, `<store>/<digest> order --step=guard <id>`, and not by the record; that of the record counts only without a guard. It writes the record again if it is another; while an order is followed or has the turn, it has not ended (review, 2026-12-30).
 
 **Sizes.** Text and answer 512 KB; output 200 KB; JSON answer 4 MB, line 64 KB; 1,000 files named; 500 MB read in a look; 50 orders kept. Slow: `ps` each second, hashing, the CLI's help (20 s at most).

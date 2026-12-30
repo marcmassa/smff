@@ -6,6 +6,12 @@ edition.workspace = true
 [dependencies]
 base = { path = "../base" }
 kernel = { path = "../kernel" }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+
+# The door of the tests: the panel calls these functions, and it is not joined yet.
+[[example]]
+name = "look-probe"
+path = "tests/probe.rs"
 
 [lints]
 workspace = true

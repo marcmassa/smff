@@ -138,7 +138,6 @@ export const TEXT = {
   'act.why.busy': ['Otro panel hace algo en este proyecto. Espera a que acabe y vuelve a mirar.', 'Another panel does something in this project. Wait until it ends and look again.'],
   'act.why.done': ['Lo mismo se hizo después de que lo pidieras, y no se ha repetido. Vuelve a mirar.', 'The same was done after you asked for it, and it was not repeated. Look again.'],
   'act.why.turn': ['No se pudo reservar el proyecto. ¿Puedes escribir en turns, junto a la lista del panel?', 'The project could not be reserved. Can you write in turns, beside the panel’s list?'],
-  'act.why.system': ['El sistema no lo dejó empezar. La terminal del panel dice por qué.', 'The system did not let it begin. The panel’s terminal says why.'],
   'act.why.closing': ['El panel se está cerrando. Ábrelo y repítelo.', 'The panel is closing. Open it again and repeat it.'],
   'act.why.refused': ['Esta página ya no tiene permiso. Abre la última dirección de la terminal.', 'This page is no longer allowed. Open the last address of the terminal.'],
   'act.why.silent': ['El panel no responde. Mira en su terminal si sigue abierto.', 'The panel does not answer. See in its terminal whether it is still open.'],

@@ -1,0 +1,16 @@
+[package]
+name = "desk"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+kernel = { path = "../kernel" }
+briefs = { path = "../briefs" }
+look = { path = "../look" }
+orders = { path = "../orders" }
+activity = { package = "log", path = "../log" }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "stdio"] }
+
+[lints]
+workspace = true

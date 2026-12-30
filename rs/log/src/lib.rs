@@ -15,7 +15,7 @@ pub struct Activity;
 
 impl Listener for Activity {
     fn place(&self) -> (&'static str, &'static str) {
-        ("insight", ".agents/lib/activity.py")
+        ("insight", "activity")
     }
 
     fn receive(&self, root: &Path, event: &str, _: Option<&Fields>, log: Option<&Fields>) -> Found<()> {

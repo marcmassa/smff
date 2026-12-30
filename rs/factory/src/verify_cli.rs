@@ -134,6 +134,13 @@ fn start(root: &Path, place: &Path, deferred: &str, out: &mut dyn Write) -> Foun
     if env::var_os("HARNESS_VERIFY_DIR").is_some_and(|s| !s.is_empty()) {
         env.insert("HARNESS_VERIFY_DIR".into(), place.into());
     }
+    // An order ends all that has exactly its name here, and what a check leaves is not of it. With a space before, it is still inside
+    // an order for who asks, and a report, which has no space at the ends of a line, names the order.
+    if let Some(order) = env.get_mut(std::ffi::OsStr::new("SMFF_ORDER")).filter(|order| !order.is_empty()) {
+        let mut other = std::ffi::OsString::from(" ");
+        other.push(&*order);
+        *order = other;
+    }
     let launch = Launch {
         argv: vec![
             "/bin/bash".into(),
@@ -161,13 +168,13 @@ fn start(root: &Path, place: &Path, deferred: &str, out: &mut dyn Write) -> Foun
     Ok(())
 }
 
-const USAGE: &str = "usage: verify.py [-h] [--root ROOT] [--queue | --drain | --status |
-                 --install-hooks] [--start] [--fresh]
-                 [rev]";
+const USAGE: &str = "usage: verify [-h] [--root ROOT] [--queue | --drain | --status |
+              --install-hooks] [--start] [--fresh]
+              [rev]";
 const OPTIONS: [&str; 8] = ["--help", "--root", "--queue", "--drain", "--status", "--install-hooks", "--start", "--fresh"];
 
 fn usage(why: &str) -> Found<u8> {
-    writeln!(std::io::stderr(), "{USAGE}\nverify.py: error: {why}")?;
+    writeln!(std::io::stderr(), "{USAGE}\nverify: error: {why}")?;
     Ok(2)
 }
 

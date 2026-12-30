@@ -45,6 +45,7 @@ State of a file: digest, null (absent), `link:<target>`, `not known`. `record`: 
 10. **Versions:** no downgrade, none under the minimum (stays 0.9.0), no unknown format.
 11. **Render:** what it may touch is compared and copied before; none through a link, a hard link or outside.
 12. **R9**, in the plan and again before writing.
+13. **Theirs beside** (the owner, 2026-12-30). A `check.sh` or `.githooks/pre-commit` that `update-accept` named stays as `<name>.yours`, or `.yours-2`… if taken, with its bytes and mode, as an `add` of the plan and its journal. Undoing takes it away; one that somebody changed stays and is said (the Python asks for `--overwrite-edits`).
 
 **Way back.** The program undoes journals of the Python, also cut, and the Python those of the program: names, meanings and lock above do not change; fields can be added. Traps:
 - Once the inventory says a version above 0.9.0, the Python refuses `--id`, also from its panel. The plain one works, a step each time (tried). **The texts recommend it:** until `restored` is the update and no `accept-`, not once more (it undoes an older one); then `update-keep` again.
@@ -57,8 +58,10 @@ Install; plan, apply, undo, also an old one; keep theirs or take SMFF's; change 
 ## 5. Changes
 
 1. **Order of writes.** Today: files, launcher, inventory, catalogue, removals. Now `bootstrap.sh` and `check.sh` first, removals last; undoing, removals, the rest, the inventory, and those two last. Old entries do not look at the journal (R10).
+   (review, 2026-12-30) The program goes before the entries and leaves after them, and `.githooks/pre-commit` is one of the entries: else a cut update could not stop an order (D10), and let a commit pass. Limit of R10, only between a version in Python and this one: with the old entries in place (before they are replaced, or once they are back) their gates still answer, as that Python does not look at the journal. All that they use is whole then. From one version in Rust to another there is no such moment.
 2. **Its own render** cannot use the project's entries, which refuse while `started`. The program renders by itself; the project's `<cli> --check` and `version` are not run. `update-plan` names a renderer changed by hand: it will not be used.
 3. **The set** takes the place of the rule for `on-agent`. `update-accept` of one shows all, by one digest, and writes none: they are noted as `accepted`, and `update-apply` changes them together.
+   A project with a `check.sh` or a `pre-commit` of its own can go on, with that yes in it: the texts say where theirs is, how to add its checks to `quality_checks`, and what in it goes (the owner, 2026-12-30).
 4. TERM and HUP give back, as Ctrl-C, if not ignored at the start. Today they leave it cut.
 5. New refusals, exit 1: R9. New notes: R18, R9 (`python3 .githooks/pre-commit` in CI, hooks with `spec_paths.py`: *gates* 5).
 6. `reason` is free, but the panel reads `deleted locally`, `symlink in path`, `parent is not a directory`, `not a regular file`, and `module ` at the start.

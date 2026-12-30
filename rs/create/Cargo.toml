@@ -9,6 +9,10 @@ kernel = { path = "../kernel" }
 flow = { path = "../flow" }
 look = { path = "../look" }
 orders = { path = "../orders" }
+render = { path = "../render" }
+update = { path = "../update" }
+gates = { path = "../gates" }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
 
 [lints]
 workspace = true

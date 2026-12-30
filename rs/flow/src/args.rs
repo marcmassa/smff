@@ -1,4 +1,4 @@
-//! The two argparse passes in workflow_cli.py. Keep declaration order for
+//! The two argparse passes of the `workflow-*` commands. Keep declaration order for
 //! abbreviations, required arguments, usage and help.
 use std::collections::BTreeMap;
 
@@ -10,28 +10,16 @@ use crate::ops::COMMAND_EVENTS;
 pub(super) type Options<'a> = BTreeMap<&'static str, &'a str>;
 type Field = (&'static str, bool, &'static str);
 const FEATURE: Field = ("--feature-id", true, "");
-const ROLE: Field = ("--role", false, "policy role; required when team_policy is active");
 const EVIDENCE: Field = ("--evidence-ref", true, "");
 const EVENT: Field = ("--event", true, "");
 const HELP: Field = ("--help", false, "show this help message and exit");
-const AUTHOR: Field = ("--authorized-by", true, "policy role of the deciding human");
-const OWNER: Field = ("--owner", true, "");
-const BRANCH: Field = ("--branch", false, "");
-const TREE: Field = ("--worktree", false, "");
-const REASON: Field = ("--reason", true, "");
-const REQUIREMENT: Field = ("--requirement", true, "");
-const SOURCE: Field = ("--source", true, "");
-const PROGRAM: &str = "workflow_cli.py";
+const AUTHOR: Field = ("--authorized-by", true, "the person who decides");
+const PROGRAM: &str = "workflow";
 const COMMANDS: &str = "{digest,validate,transition,approve,review,run-hook,recover,check} ...";
-
-const TEAM: &str = "init,scope-change,evidence,evidence-remove,run-checks,rollback,claim,reassign,handoff,resume,migrate-session";
 
 fn allowed(name: &str, key: &str) -> &'static [&'static str] {
     match key {
         "--event" if name == "run-hook" => &COMMAND_EVENTS,
-        "--reapproval" => &["required", "not-required"],
-        "--kind" => &["automated", "manual"],
-        "--result" => &["passed", "failed", "reviewed"],
         _ => &[],
     }
 }
@@ -44,7 +32,6 @@ fn fields(name: &str) -> &'static [Field] {
             HELP,
             FEATURE,
             ("--reviewer", true, "declared human reviewer"),
-            ROLE,
             EVIDENCE,
             ("--spec-digest", false, "of the text that was read (`spec-digest` prints it): another is not approved"),
             ("--pull-request", false, "repository mode: the pull request the provider review is on"),
@@ -52,61 +39,16 @@ fn fields(name: &str) -> &'static [Field] {
         "review" => &[
             HELP,
             FEATURE,
-            ("--decision", true, "approved, changes_requested or, without a team policy, waived"),
+            ("--decision", true, "approved, changes_requested or waived"),
             ("--reviewer", true, "who reviewed it, or the owner who waives it"),
             ("--evidence-ref", true, "where they said it"),
             ("--reason", false, "why it is waived"),
             ("--revision", false, "the branch or the commit with the work, when no branch has the name of the feature"),
             ("--only-records", false, "the work changes no code"),
-            ROLE,
-            ("--acceptance-evidence", false, "of lightweight work, when team_policy is active"),
         ],
         "run-hook" => &[HELP, FEATURE, EVENT],
         "recover" => &[HELP, FEATURE, EVENT, AUTHOR, EVIDENCE],
         "check" => &[HELP],
-        "init" => &[
-            HELP,
-            FEATURE,
-            OWNER,
-            BRANCH,
-            TREE,
-            ("--dependency", false, ""),
-            ("--scope", false, ""),
-            ("--risk-rationale", false, ""),
-            ("--author-role", false, ""),
-            ("--no-high-risk", false, "the classifying human states that no high-risk flag applies"),
-            ("--classified-by", false, "policy scope role of the classifying human"),
-            ("--classification-ref", false, "reference to the classification decision"),
-        ],
-        "scope-change" => {
-            &[HELP, FEATURE, REASON, ("--authorized-by", true, ""), ("--affected-control", true, ""), ("--reapproval", true, "")]
-        }
-        "evidence" => &[
-            HELP,
-            FEATURE,
-            REQUIREMENT,
-            ("--kind", true, ""),
-            SOURCE,
-            ("--result", true, ""),
-            ("--check-command", false, ""),
-            ("--reviewer", false, ""),
-            ("--reviewer-role", false, ""),
-        ],
-        "evidence-remove" => &[HELP, FEATURE, REQUIREMENT, SOURCE, REASON],
-        "run-checks" | "migrate-session" => &[HELP, FEATURE],
-        "rollback" => &[HELP, AUTHOR, EVIDENCE],
-        "claim" => &[HELP, FEATURE, OWNER],
-        "reassign" => &[HELP, FEATURE, ("--new-owner", true, ""), REASON, AUTHOR, EVIDENCE, BRANCH, TREE],
-        "handoff" => &[
-            HELP,
-            FEATURE,
-            ("--objective", true, ""),
-            ("--changes", true, ""),
-            ("--checks", true, ""),
-            ("--pending", true, ""),
-            ("--next-action", true, ""),
-        ],
-        "resume" => &[HELP, FEATURE, OWNER, BRANCH, TREE],
         _ => unreachable!(),
     }
 }
@@ -114,7 +56,7 @@ fn fields(name: &str) -> &'static [Field] {
 fn label(name: &str, key: &str) -> String {
     match key {
         "--help" => "-h, --help".into(),
-        "--only-records" | "--no-high-risk" => key.into(),
+        "--only-records" => key.into(),
         _ if !allowed(name, key).is_empty() => format!("{key} {{{}}}", allowed(name, key).join(",")),
         _ => format!("{key} {}", key[2..].to_uppercase().replace('-', "_")),
     }
@@ -259,13 +201,8 @@ pub(super) fn project(args: &[String]) -> Result<(&str, &[String]), String> {
     Ok((".", args))
 }
 
-fn extra(name: &str, words: &[&str]) -> String {
-    let list = if TEAM.split(',').any(|item| item == name) {
-        COMMANDS.replace('}', &format!(",{TEAM}}}"))
-    } else {
-        COMMANDS.to_string()
-    };
-    let usage = wrap(format!("usage: {PROGRAM}"), ["[-h]".into(), "[--root ROOT]".into()].into_iter(), &list);
+fn extra(words: &[&str]) -> String {
+    let usage = wrap(format!("usage: {PROGRAM}"), ["[-h]".into(), "[--root ROOT]".into()].into_iter(), COMMANDS);
     format!("{usage}\n{PROGRAM}: error: unrecognized arguments: {}", words.join(" "))
 }
 
@@ -304,7 +241,7 @@ pub(super) fn parse<'a>(name: &str, argv: &'a [String]) -> Result<Option<(&'a st
             }
             return Ok(None);
         }
-        if matches!(option, "--only-records" | "--no-high-risk") {
+        if matches!(option, "--only-records") {
             if let Some(v) = explicit {
                 return Err(invalid(format!("ignored explicit argument {}", quoted(v))));
             }
@@ -329,7 +266,7 @@ pub(super) fn parse<'a>(name: &str, argv: &'a [String]) -> Result<Option<(&'a st
         return Err(error(format!("the following arguments are required: {}", missing.join(", "))));
     }
     if !unknown.is_empty() {
-        return Err(extra(name, &unknown));
+        return Err(extra(&unknown));
     }
     Ok(Some((root, options)))
 }

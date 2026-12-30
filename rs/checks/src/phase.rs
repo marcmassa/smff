@@ -1,4 +1,4 @@
-//! `continuous.py`: the checks at the end of a phase. `on-edit` runs its own with the same `each`, `fire` and `phase`.
+//! The checks at the end of a phase. `on-edit` runs its own with the same `each`, `fire` and `phase`.
 use std::env;
 use std::io::{self, Write};
 use std::path::{Path, PathBuf};
@@ -278,7 +278,7 @@ pub(crate) struct Options {
     pub event: bool,
 }
 
-// The three actions of continuous.py take the options of all.
+// The three actions take the options of all.
 pub(crate) fn options(args: &[String]) -> Found<Options> {
     let mut o = Options { root: ".".into(), ..Options::default() };
     let flags = ["--changed", "--hook-input", "--reply-json", "--json"];

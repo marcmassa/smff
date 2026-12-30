@@ -8,7 +8,7 @@ use base::text::{path, strip};
 use crate::python::{self, Broken};
 use crate::safe_fs::{self, Name};
 
-/// Only the module team writes it; every project refuses to go on while it is there.
+/// Only `team` wrote it, which was retired; every project refuses to go on while it is there.
 pub const JOURNAL: &str = "progress/work/.transition-journal.json";
 pub const FEATURE_LIST: &str = "feature_list.json";
 
@@ -124,7 +124,8 @@ pub fn write_state_json(root: &Path, relative: &Name, expected: Option<&str>, va
 pub fn refuse_incomplete(root: &Path) -> Found<()> {
     if safe_fs::exists(root, &Name::new(JOURNAL)?)? {
         return wrong(format!(
-            "incomplete workflow mutation detected ({JOURNAL}); inspect it, then run ./.agents/bootstrap.sh workflow-rollback"
+            "incomplete workflow mutation detected ({JOURNAL}): it is of `team`, which was retired. Compare the project with Git, and then \
+             take the journal away"
         ));
     }
     Ok(())

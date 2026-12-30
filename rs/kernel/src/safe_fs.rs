@@ -273,12 +273,18 @@ fn sync(fd: &OwnedFd) -> Found<()> {
 
 /// Install a complete file in a single rename. Until then only a private, exclusive .tmp name is visible.
 pub fn replace(root: &Path, relative: &Name, bytes: &[u8]) -> Found<()> {
-    publish(root, relative, |file| file.write_all(bytes).map_err(unnamed))
+    publish(root, relative, false, |file| file.write_all(bytes).map_err(unnamed))
 }
 
-fn publish(root: &Path, relative: &Name, write: impl FnOnce(&mut File) -> Found<()>) -> Found<()> {
-    let (parent, name) = folder_of(root, relative, true)?;
+/// The same only for its owner, in a folder that is there, and also in the place of a link.
+pub fn replace_own(root: &Path, relative: &Name, bytes: &[u8]) -> Found<()> {
+    publish(root, relative, true, |file| file.write_all(bytes).map_err(unnamed))
+}
+
+fn publish(root: &Path, relative: &Name, own: bool, write: impl FnOnce(&mut File) -> Found<()>) -> Found<()> {
+    let (parent, name) = folder_of(root, relative, !own)?;
     let mode = match kind(&parent, &name)? {
+        _ if own => Mode::from_raw_mode(0o600),
         None => Mode::from_raw_mode(0o644),
         Some((Kind::File, mode)) => mode,
         Some((other, _)) => {
@@ -313,7 +319,7 @@ pub fn replace_if_unchanged(root: &Path, relative: &Name, expected: Option<&str>
             relative.label()
         )));
     }
-    publish(root, relative, |file| file.write_all(encoded(text)?.as_bytes()).map_err(unnamed))
+    publish(root, relative, false, |file| file.write_all(encoded(text)?.as_bytes()).map_err(unnamed))
 }
 
 // JSON can carry a lone surrogate. Never persist its internal spelling. The diagnostic counts Python characters.

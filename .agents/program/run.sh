@@ -72,8 +72,8 @@ own_file() { own "$1" && { closed "$(acls "$1")" || ! echo "${BASH_REMATCH-}" >&
 launch() {
     root=$1 built= platform= binary=
     shift
-    { IFS= read -r source_id; read -r uncommitted; } < "$root/.agents/program/source"
-    [[ ${source_id:-} =~ ^[0-9a-f]{64}$ ]] || refuse ".agents/program/source has no source digest"
+    { IFS= read -r source_id; read -r uncommitted; } 2>/dev/null < "$root/.agents/program/source"
+    [[ ${source_id:-} =~ ^[0-9a-f]{64}$ ]] || refuse ".agents/program/source has no source digest. In a checkout of SMFF, build it: ./rs/build.sh"
     find_store
     receipt=$store/$source_id.$target
     [[ ! -f $receipt || -L $receipt ]] || read -rd '' built platform binary < "$receipt"
@@ -96,7 +96,9 @@ $where:
     # Only after the look at the store.
     own "$program" && sum_up < "$program" || refuse "cannot trust or read $program"
     [ "$sum" = "$binary" ] && [ -x "$program" ] || refuse "delete $program, which was changed"
+    shopt -s execfail
     exec "$program" "$@"
+    refuse "$program does not run on this computer"
 }
 
 [ "${BASH_SOURCE[0]}" != "$0" ] || launch "$@"

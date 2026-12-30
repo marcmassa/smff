@@ -1,88 +1,75 @@
 # Contributing
 
-This repository is SMFF. A change here reaches every
-project on its next update, so each one goes through the same gates the
-framework asks of its users.
+This repository is SMFF. A change here reaches every project on its next update, so each one goes through the same gates that SMFF asks
+of its users.
 
 ## Set up
 
-Requires Bash, Git, Python 3.10 or later and stable Rust with Cargo, rustfmt and Clippy.
-Python uses only the standard library. Fetch Rust dependencies from crates.io before checking offline.
+You need Bash, Git 2.38 or later, stable Rust with Cargo, rustfmt and Clippy, and bun for the tests. A project that uses SMFF needs
+neither Rust nor bun.
 
 ```sh
-git config --local core.hooksPath .githooks   # enables the staged-file size hook
-./.agents/bootstrap.sh <your-cli>             # generates your CLI's adapter (git-ignored)
-cargo fetch --locked --manifest-path=rs/Cargo.toml
+git config --local core.hooksPath .githooks   # refuses a staged file that is too large
+cargo fetch --locked --manifest-path=rs/Cargo.toml   # once, and when the lockfile changes; the rest works offline
+./rs/build.sh                                 # the program of this source
+./.agents/bootstrap.sh <your-cli>             # what your CLI reads (Git ignores it)
 ./check.sh --quiet                            # must pass before and after your change
 ```
 
-The hook rejects staged authored text above 20,000 bytes. In `feature_list.json` it counts each feature apart. Split the file by
-responsibility; do not exempt it. Details: [.githooks/README.md](.githooks/README.md).
+A file that somebody writes has at most 20,000 bytes; in `feature_list.json` each feature is counted apart. Split it by responsibility, and do
+not exempt it ([details](.githooks/README.md)). After a change in `rs/`, run `./rs/build.sh` again.
 
-Run `bash tests/test_rust_code.sh` for the workspace alone. It checks a copy, using only cached crates, and builds again only
-what changed; `--fresh` builds all.
-Keep Rust safe. A command is in one language: its switch to Rust deletes its Python,
-and Python that `rs/ported.txt` calls `ported` changes only together with its crate. Put Rust tests in
-the crate's `tests/` directory. Each Rust file counts in full toward the file limit.
-`tests/rust_check.py` sets source limits per module (excluding tests) and the release executable limit.
+## The tests
 
-Use the standard library first. A dependency needs owner approval, an MIT or Apache-2.0 license
-and a reason in `rs/crates.txt` for every added crate, including indirect dependencies.
-Only add one for work that would require unsafe code or for tables that need regular updates.
-See [how to build and run](docs/framework-overview.md#commands-in-rust).
+A test that calls commands is in `tests/bun/` and runs with bun. One of the inside of the Rust is in `tests/` of its crate and runs with
+Cargo. There is no other language.
+
+| To run | Command |
+|---|---|
+| One suite | `bash tests/<suite>.sh` |
+| The Rust alone: format, Clippy, sizes, crates and unit tests | `bash tests/test_rust_code.sh`; `--fresh` builds all |
+| What a change needs, by zones | `SMFF_ZONES=<commit> bash tests/run-suites.sh` |
+| Everything | `./check.sh --full` |
+
+- **Zones.** `tests/zones.txt` says which suites each path needs. `integrate` runs those of what the merge touches, and the common ones. A
+  file of no zone runs every suite. A result by zones never counts as a whole one: before you publish, run `./.agents/bootstrap.sh verify`.
+- **15 minutes** is the most that `./check.sh --full` may take, in four lanes, on the maintainer's computer and with no kept pass.
+- **Which tests.** Only about loss of data, permissions, approvals, orders, update or undo, the normal path of a feature, or a fault that
+  happened. See each one fail with its rule broken.
+- A new suite has a small `.sh` in `tests/`, its name in `tests/run-suites.sh` and its line in `tests/zones.txt`.
+
+## The Rust
+
+[The crates](docs/framework-map.md#the-parts-of-smff) and what each one is for. Keep Rust safe. `tests/bun/rust-check.js` has the limit of
+size of each crate and of the program.
+
+Use the standard library first. A dependency needs the owner's approval, an MIT or Apache-2.0 license and a reason in `rs/crates.txt`, also
+for the crates that it brings. Add one only for work that would need unsafe code, or for tables that need regular updates.
 
 ## Make a change
 
-1. Branch from `main`. At most four features are in progress at a time (`rules.maxConcurrent` in
-   `feature_list.json`); one whose review is approved or waived waits for its merge and does not count.
-2. For a feature with `"sdd": true`, write the spec and wait for a human to
-   approve it before implementing: [docs/sdd.md](docs/sdd.md). A small
-   maintenance change is registered in `feature_list.json` with `"sdd": false`.
-3. Add a regression test under `tests/`. A new suite gets a small `.sh`
-   launcher and is registered in `tests/run-suites.sh`.
-4. Change capabilities in `.agents/agentic.json` or the templates, never in a
-   generated adapter. Re-render and confirm `./.agents/bootstrap.sh --check`
-   reports no drift.
-5. If the change alters what an adapter delivers, edit
-   `.agents/schemas/capabilities.json` and run
-   `./.agents/bootstrap.sh capabilities --write`.
-6. Open a pull request. CI runs `./check.sh` and the changed-file size gate on
-   Ubuntu and macOS with Python 3.10 and 3.13.
+1. Branch from `main`. At most four features are in progress at a time (`rules.maxConcurrent` in `feature_list.json`); one whose review is
+   approved or waived waits for its merge and does not count.
+2. For a feature with `"sdd": true`, write the spec and wait for a human to approve it: [docs/sdd.md](docs/sdd.md). A small maintenance
+   change is registered in `feature_list.json` with `"sdd": false`.
+3. Add its test.
+4. Change what a CLI gets in `.agents/agentic.json` or in `.agents/adapters/`, never in a generated file. Render, and see that
+   `./.agents/bootstrap.sh --check` reports no drift. If what a CLI gets is another thing now, correct
+   [docs/compatibility.md](docs/compatibility.md) by hand.
+5. Test it in an exported copy too: a project receives what `./.agents/bootstrap.sh export <dir>` writes.
+6. Open a pull request.
 
-Where things are: [docs/framework-workflow.md](docs/framework-workflow.md).
-How to extend the manifest, `check.sh`, or add a CLI:
-[docs/framework-customization.md](docs/framework-customization.md).
-
-## What a consumer receives
-
-A release is what `./.agents/bootstrap.sh export <dir>` writes. Test a change
-against an exported copy, not only against this repository. Files are owned by
-the framework or by the project, as recorded in the installed inventory:
-[docs/maintenance.md](docs/maintenance.md).
-
-| Topic | Document |
-|---|---|
-| Versions, inventory, updating a project, rollback, adopting a legacy install | [docs/maintenance.md](docs/maintenance.md) |
-| Roles, human authority, review modes, exceptions | [docs/team-policy.md](docs/team-policy.md) |
-| Gates behind `/spec`, `/approve`, `/implement`, `/done` | [docs/workflow-contract.md](docs/workflow-contract.md) |
-| Trusted repository review and its deployment | [docs/trusted-review.md](docs/trusted-review.md) |
-| What each CLI adapter enforces | [docs/compatibility.md](docs/compatibility.md) |
-| Quality gateway and context budget | [docs/quality-checks.md](docs/quality-checks.md) |
+How to add a CLI or change the manifest: [customization](docs/framework-customization.md).
 
 ## Releases
 
-The maintainer of this repository owns releases. Nobody else, human or agent,
-tags, packages, or publishes.
+The maintainer owns releases. Nobody else, human or agent, tags, packages or publishes, and each publication needs their explicit yes.
 
-1. Set `framework_version` in `.agents/schemas/versions.json`. A change to the
-   manifest, work-record, or inventory format adds a format version and keeps
-   the previous one in `supported` until a migration exists.
-2. Run `./check.sh` and confirm that it passes for the candidate on Ubuntu and macOS, each with Python 3.10 and 3.13,
-   in hosted CI or on the maintainer's machines. Record the four results in `releases/<version>/ci.json` and run `./.agents/bootstrap.sh release-readiness <version>`:
-   it lists the evidence still missing ([docs/pilots/README.md](docs/pilots/README.md)).
-3. Exercise an update from the previous release with
-   `./.agents/bootstrap.sh update-plan <project>` on an exported copy of that release.
-4. Tag and publish. Publication is a separate step that requires the
-   maintainer's explicit authorization each time.
+1. Set `framework_version` in `.agents/schemas/versions.json`. A change to a format adds a format version, and keeps the one of before in
+   `supported` until there is a migration.
+2. Run `./.agents/bootstrap.sh verify` on the commit. `verify --status` must exit 0: 3 means that it passed by zones only.
+3. Update an exported copy of the release of before, and undo it.
+4. For a stable version, go through [the list](docs/maintenance.md#before-a-stable-version).
+5. Tag and publish.
 
 Security reports: [SECURITY.md](SECURITY.md).

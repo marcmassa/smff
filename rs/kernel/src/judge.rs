@@ -120,9 +120,9 @@ const CHECKOUT: &str = "rs/smff/Cargo.toml";
 /// What starts the program, with the inventory and each `.sh` of `.agents/lib/` that it names.
 const STARTS: [&str; 4] = ["check.sh", ".agents/bootstrap.sh", ".agents/program/run.sh", SOURCE];
 
-/// Refuses an update that was cut, or that nobody can know about. `update_journal.py` writes its journal before the first change, so
-/// a folder without one changed nothing. One that was undone gets another name.
-fn whole(root: &Path) -> Found<()> {
+/// Refuses an update that was cut, or that nobody can know about. `update` writes its journal before the first change, so
+/// a folder without one changed nothing. One that was undone gets another name. The gates ask it, and so does what renders.
+pub fn whole(root: &Path) -> Found<()> {
     // Only .harness may be a link, as for all that use it.
     let harness = resolved(&root.join(".harness"))?;
     if look::entry(&harness)?.is_none() {

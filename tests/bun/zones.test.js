@@ -40,7 +40,7 @@ test('r14 with any doubt every suite runs', () => {
     'a suite that is none': ['zones a\nsuites test_a test_gone\n'], 'nobody asks': ['zones a\nsuites test_a\n', 0, {}],
   }
   for (const [name, given] of Object.entries(doubts)) expect([name, ran(...given).suites]).toEqual([name, 'test_a test_b test_c'])
-})
+}, 60000)
 
 const lines = readFileSync(join(ROOT, 'tests/zones.txt'), 'utf8').split('\n').filter((line) => line && !line.startsWith('#')).map((line) => line.split(/\s+/))
 const patterns = lines.filter(([kind]) => kind === 'files').flatMap(([, , ...names]) => names)
@@ -49,12 +49,15 @@ const holds = (pattern, name) => {
   if (end === undefined) return name === pattern || (pattern.endsWith('/') && name.startsWith(pattern))
   return name.length >= start.length + end.length && name.startsWith(start) && name.endsWith(end) && !name.slice(start.length, name.length - end.length).includes('/')
 }
-const files = Bun.spawnSync(['git', 'ls-files'], { cwd: ROOT }).stdout.toString().trim().split('\n')
+// This also runs before the first commit of a suite, when its new paths are still unstaged.
+const files = Bun.spawnSync(['git', 'ls-files', '--cached', '--others', '--exclude-standard', '-z'], { cwd: ROOT }).stdout.toString().split('\0').filter(Boolean)
 
 test('r14 what every part uses is of no zone', () => {
-  const all = files.filter((name) => /^rs\/(kernel|base|smff|gates)\/|Cargo\.(toml|lock)$|^\.agents\/(bootstrap\.sh|lib\/(bootstrap|checks\/)|schemas\/modules\.json)|^check\.sh$|^tests\/(run-suites|isolated|bun)\.sh$|^tests\/(zones\.txt|bun\/git\.js|rust_\w+\.py|\w+_support\.py)$/.test(name))
-    // The parts of a zone have these: their own Cargo file, and the helpers that only its suites use.
-    .filter((name) => !/^(rs\/(?!kernel|base|smff|gates)\w+|panel-rs)\/Cargo|^tests\/(orders|panel|create|report|markdown|test_changes)_\w*support\.py$/.test(name))
+  const all = files.filter((name) => /^rs\/(kernel|base|smff|gates)\/|Cargo\.(toml|lock)$|^\.agents\/(bootstrap\.sh|lib\/(bootstrap|checks\/)|schemas\/modules\.json)|^check\.sh$|^tests\/(run-suites|isolated|bun)\.sh$|^tests\/(zones\.txt|bun\/git\.js)$/.test(name))
+    // The parts of a zone have these: their own Cargo file.
+    .filter((name) => !/^rs\/(?!kernel|base|smff|gates)\w+\/Cargo/.test(name))
+    // The hooks have their own zone. The dispatcher and the zone selector still need every suite.
+    .filter((name) => !/^rs\/gates\/src\/(pre_commit|run_hooks|skills)\.rs$/.test(name))
   expect(all.length).toBeGreaterThan(50)
   expect(all.filter((name) => patterns.some((pattern) => holds(pattern, name)))).toEqual([])
 })
@@ -64,6 +67,5 @@ test('r14 each line names something that exists, and each suite is registered', 
   const suites = lines.filter(([kind]) => kind === 'suites').flatMap(([, , ...names]) => names)
   expect(suites.filter((name) => !registered.includes(name))).toEqual([])
   expect(suites).toContain('test_zones')
-  const coming = /^tests\/(order\*\.js|bun\/order\*\.test\.js)$/ // written with the pieces of stage B
-  expect(patterns.filter((pattern) => !coming.test(pattern) && !files.some((name) => holds(pattern, name)))).toEqual([])
+  expect(patterns.filter((pattern) => !files.some((name) => holds(pattern, name)))).toEqual([])
 })

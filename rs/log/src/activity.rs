@@ -1,4 +1,4 @@
-//! `activity.py`: what happens in the flow, one JSON object in each line of a file that the worktrees of a repository share. A
+//! What happens in the flow, one JSON object in each line of a file that the worktrees of a repository share. A
 //! line that cannot be written is lost.
 use std::env;
 use std::fs::{self, DirBuilder, File, OpenOptions};
@@ -36,7 +36,7 @@ pub struct Activity<'a> {
 
 impl Listener for Activity<'_> {
     fn place(&self) -> (&'static str, &'static str) {
-        ("insight", ".agents/lib/activity.py")
+        ("insight", "activity")
     }
 
     /// In a verification tree, only the results of the tests: the run that owns the tree tells the rest.

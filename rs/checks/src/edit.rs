@@ -1,4 +1,4 @@
-//! `continuous.py on-edit`: what a command-line agent calls after each edit. It never bothers: it waits only a moment for a
+//! `on-edit`: what a command-line agent calls after each edit. It never bothers: it waits only a moment for a
 //! turn, and one that is stopped leaves its files for the next edit.
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{Metadata, OpenOptions};

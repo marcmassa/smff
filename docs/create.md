@@ -25,7 +25,8 @@ Open it again in Projects: it goes on from what its files say, and repeats no fi
 - **The check failed:** the project is as it was. Correct what it says and repeat.
 - **The page changed after you agreed:** read it and agree again.
 - **Something unexpected:** each one is named, with what to do, and nothing begins. `--mend` puts back the files of
-  SMFF, and keeps what was there in `.git/smff/mended/`. If you updated SMFF since, it cannot: create the project again.
+  SMFF, and keeps what was there in `.git/smff/mended/`. If you updated SMFF since, neither it nor the check goes on: go on with your own
+  agent, or create the project again in another folder.
 
 **"Go on with my own agent"** gives a text for any agent, which does the rest. The panel then sends no order and checks nothing: run
 `./check.sh`. It cannot be undone. Codex cannot write in `.agents/`: run yourself the `init` that it gives you.
@@ -39,8 +40,7 @@ P="$HOME/shop"
 ./.agents/bootstrap.sh create --look="$P"    # does it serve? `why` null: yes
 echo "A shop for my street" | ./.agents/bootstrap.sh create --folder="$P"
 ./.agents/bootstrap.sh create --step="$P"    # step, page, digest, order
-./.agents/bootstrap.sh create --step="$P" |
-  python3 -c 'import json; print(end=json.loads(input())["order"])' |
+./.agents/bootstrap.sh create --step="$P" --order |    # only the text of the order
   ./.agents/bootstrap.sh order --cli=claude --may=write --minutes=20 --folder="$P"
 ./.agents/bootstrap.sh create --agree="$P" --digest="<digest>" --by="Your name"
 ```

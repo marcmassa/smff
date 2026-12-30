@@ -11,13 +11,5 @@ checks = { path = "../checks" }
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
 
-[features]
-probe = []
-
-[[example]]
-name = "pace_probe"
-path = "tests/probe/probe.rs"
-required-features = ["probe"]
-
 [lints]
 workspace = true

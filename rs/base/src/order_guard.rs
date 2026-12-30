@@ -11,7 +11,7 @@ use crate::text::{from_os, from_system, path, visible};
 
 /// Read a pointer file, relative to its containing directory. Do not follow
 /// symlinks or wait for a pipe, even in a linked worktree's administration area.
-fn pointer(file: &Path, prefix: &str) -> Found<PathBuf> {
+pub fn pointer(file: &Path, prefix: &str) -> Found<PathBuf> {
     let dir = file.parent().ok_or_else(|| Trouble::Other("missing Git directory".into()))?;
     if !file.symlink_metadata()?.is_file() {
         return wrong("invalid Git pointer");
@@ -40,6 +40,9 @@ fn children(dir: &Path) -> Found<Vec<PathBuf>> {
     found.sort_unstable();
     Ok(found)
 }
+
+/// The shared folder of a .git.
+pub type Common = fn(&Path) -> Found<PathBuf>;
 
 // Preflight Git's own pointers and local settings before even "git config".
 pub(crate) fn common(git: &Path) -> Found<PathBuf> {
@@ -70,7 +73,7 @@ pub(crate) fn same(a: &Path, b: &Path) -> bool {
 
 /// Discover copies from the filesystem alone. An order can create a new
 /// worktree after recording the original list, or replace its own .git.
-fn copies(root: &str) -> Found<HashSet<PathBuf>> {
+pub fn copies(root: &str, common: Common) -> Found<HashSet<PathBuf>> {
     let folder = path(&real(root));
     let mut found = HashSet::from([folder.clone()]);
     for parent in folder.ancestors() {
@@ -146,7 +149,7 @@ pub fn notes() -> Found<PathBuf> {
     Ok(cache.join("harness-verify/runs"))
 }
 
-fn listed(dir: &Path) -> Found<Vec<PathBuf>> {
+pub fn listed(dir: &Path) -> Found<Vec<PathBuf>> {
     let mut entries = children(dir).map_err(|why| refused(dir, why))?;
     entries.retain(|file| file.file_name().is_some_and(|name| name.as_encoded_bytes().starts_with(b"o-")));
     Ok(entries)
@@ -162,18 +165,20 @@ pub fn check(dir: &Path, root: &str, records: &[String]) -> Found<()> {
 }
 
 pub(crate) fn check_with(dir: &Path, root: &str, records: &[String], decide: impl FnMut(Trouble) -> Found<()>) -> Found<()> {
-    check_listed(dir, root, records, listed(dir)?, decide)
+    check_listed(dir, root, records, listed(dir)?, common, decide)
 }
 
-fn check_listed(
+/// The same, with what `listed` gave.
+pub fn check_listed(
     dir: &Path,
     root: &str,
     records: &[String],
     notes: Vec<PathBuf>,
+    common: Common,
     mut decide: impl FnMut(Trouble) -> Found<()>,
 ) -> Found<()> {
     let Some(first) = notes.first() else { return Ok(()) };
-    let copies = copies(root).map_err(|why| refused(first, why))?;
+    let copies = copies(root, common).map_err(|why| refused(first, why))?;
     let roots = [real(&from_os(dir.as_os_str()))];
     for file in notes {
         let read = || {

@@ -1,11 +1,8 @@
 # Adapter compatibility
 
-> Generated from `.agents/schemas/capabilities.json` by
-> `./.agents/bootstrap.sh capabilities --write`. Edit the JSON, not this file.
-
 What each CLI adapter delivers, and how strongly. The matrix separates what a
-CLI is configured to do from what an agent is only asked to do. The tests named as
-evidence are in the source of SMFF, not in an installed project.
+CLI is configured to do from what an agent is only asked to do. This page is kept by hand: whoever changes what an adapter
+writes corrects it.
 
 ## Enforcement levels
 
@@ -45,8 +42,6 @@ Generates: `opencode.json`.
 
 Not supported: Per-agent permissions other than `edit`; Stack-aware permission overrides for roles other than `implementer`.
 
-Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_opencode_writes_permissions_into_native_config`, `tests/test_cli_adapter_parity.sh`.
-
 ## `claude-code`
 
 Generates: `.claude/agents/<name>.md`, `.claude/commands/<name>.md`, `.claude/settings.json`, `.claude/workflows/implement-phases.js`.
@@ -63,8 +58,6 @@ Generates: `.claude/agents/<name>.md`, `.claude/commands/<name>.md`, `.claude/se
 | Sessions and sub-agents | native-config | With the module `insight`, the hooks `SessionStart`, `SessionEnd`, `SubagentStart` and `SubagentStop` of `.claude/settings.json` run `on-agent`, after the hooks already there: one line in the local activity log with the type of the sub-agent and a short hash of each identifier, and no text. The hooks of a turn (`UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt`) run it too, with the session alone: what was asked and answered is dropped. It answers nothing and exits 0 (verified 2026-12-21, code.claude.com/docs/en/hooks, with 2.1.353). Without the module no such hook is rendered. |
 
 Not supported: Blocking edits to `specs/**` or generated adapters; Per-sub-agent file permissions.
-
-Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_claude_code_permissions_are_instruction_only`, `tests/test_cli_adapter_parity.sh`, `tests/test_digest_flow.py::RunEndHookTests::test_claude_settings_map_stop_and_subagent_stop_to_on_run_end`, `tests/test_agent_events.py`.
 
 ## `gemini-cli`
 
@@ -83,8 +76,6 @@ Generates: `GEMINI.md`, `.gemini/commands/<name>.toml`.
 
 Not supported: Hard file permissions; Role isolation within a session.
 
-Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_gemini_declares_its_permissions_soft`, `tests/test_cli_adapter_parity.sh`.
-
 ## `cursor`
 
 Generates: `.cursor/rules/harness-sdd.mdc`, `.cursor/commands/harness-<name>.md`.
@@ -101,8 +92,6 @@ Generates: `.cursor/rules/harness-sdd.mdc`, `.cursor/commands/harness-<name>.md`
 | Sessions and sub-agents | not-rendered | Not recorded: whether this CLI tells when a session or a sub-agent starts and ends has not been checked, and no hook is rendered for it. |
 
 Not supported: File permissions; Native lifecycle hooks for SDD transitions.
-
-Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_cursor_does_not_render_the_permission_map`, `tests/test_plugin_adapters.sh`.
 
 ## `codex`
 
@@ -121,8 +110,6 @@ Generates: `.codex/hooks.json`.
 
 Not supported: Slash commands; File permissions.
 
-Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_codex_generates_only_the_hooks_that_record_agents`, `tests/test_agent_events.py`, `tests/test_plugin_adapters.sh`.
-
 ## `antigravity`
 
 Generates: `.agents/hooks.json`.
@@ -140,24 +127,17 @@ Generates: `.agents/hooks.json`.
 
 Not supported: Slash commands; File permissions; Verification against a running IDE.
 
-Evidence: `tests/test_capability_matrix.py::AdapterClaimTests::test_antigravity_renders_only_the_edit_hook`.
-
 ## Controls that do not depend on the CLI
 
 These hold for any agent, because a tool applies them rather than the model.
 
-| Control | Enforced by | Evidence |
-|---|---|---|
-| `./check.sh` gateway | Whoever runs it, and CI on every push and pull request | `tests/test_m1_quality.py` |
-| Validated status transitions (`workflow-transition`) | The command itself; a hand edit of `feature_list.json` bypasses it | `tests/test_workflow_state.py` |
-| Approved spec bound by digest | `./check.sh` while the feature is in progress, and the `done` transition | `tests/test_workflow_commands.py` |
-| Staged-file size limit | Git pre-commit hook once `core.hooksPath` is set, and CI on changed files | `tests/test_token_limit.sh` |
-| Trusted repository review | `trusted-review.yml` as a required check on the protected default branch | `tests/test_trusted_verify.py` |
+| Control | Enforced by |
+|---|---|
+| `./check.sh` gateway | Whoever runs it, and the CI of the project if it calls it |
+| Validated status transitions (`workflow-transition`) | The command itself; a hand edit of `feature_list.json` bypasses it |
+| Approved spec bound by digest | `./check.sh` and `next-phase` while the feature is in progress, and the `done` transition |
+| Staged-file size limit | The pre-commit hook of Git once `core.hooksPath` is set |
 
 ## Validation with the CLIs themselves
 
-The generated files are not validated with the vendors' own CLIs. The suites check that each adapter renders the declared files deterministically; whether a given version of a CLI loads and applies them is not exercised, and a skipped native check is recorded as skipped, never as passed.
-
-## Native plugin packaging
-
-Not shipped and not planned. An agent installs SMFF from its files with `.agents/INSTALL.md`, for any CLI; it is not in the marketplace of any of them. So nothing in OpenCode blocks edits to approved specs or generated adapters beyond its own permissions.
+The generated files are not validated with the vendors' own CLIs. The tests of SMFF look at what each adapter writes, and that a second render changes nothing. Whether a version of a CLI loads and applies it is not tried.

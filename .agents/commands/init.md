@@ -39,14 +39,12 @@ what the render wrote.
 The module choice belongs to `export`, before this command (`export <dest> --modules a,b`, or `none`). If it
 was not made, say so: with no `modules` list the project has all of them. One line each:
 
-- `team`: records with owner, evidence and handoffs, for teams that must prove who approved.
 - `factory`: full verification of each commit, merges that must pass it, and a command for defects.
 - `pace`: a plan for the project checks, off until the project turns it on: light ones first, then heavy ones. Also for a
   Cargo workspace: its checks run for only the packages a change reaches.
 - `insight`: a log of what happens, kept on this computer, which a panel can show; opt-in telemetry and digests of the progress logs.
-  To note the sessions of the agents it needs a program on each computer: "Commands in Rust" in `docs/framework-overview.md`.
-- `fleet`: updates, removal and releases of installed projects.
-- For whoever says yes to the work of agents, `changes` lists what waits outside the main line. It needs that program too.
+- `fleet`: updates and removal of installed projects.
+- For whoever says yes to the work of agents, `changes` lists what waits outside the main line.
 - `program`: nothing to choose, as what it had is in every project; the name stays for the lists that have it.
 
 Four more are opened from the copy of SMFF, for every project of the computer (`docs/panel.md` there), and enter a project only if
@@ -70,10 +68,8 @@ entry needs `name`, `mode` (`primary` for the orchestrator, else `subagent`),
 `description`, `role_file` (`.agents/subagents/<name>/SUBAGENT.md`), and
 `permission` (always with `"specs/**": "deny"` unless the role writes specs;
 when unsure use `"ask"`). Never copy the scaffold-only fields `_lifecycle`,
-`_intent`, `category`. Then run
-`./.agents/bootstrap.sh remove-examples --yes` and
-`./.agents/bootstrap.sh init --validate` until it exits 0, then finish as
+`_intent`, `category`. Then take out the keys that begin with `_template_`, run
+`./.agents/bootstrap.sh init --validate` until it exits 0, render with `./.agents/bootstrap.sh --all`, and finish as
 above: `init --pending` with nothing left and `./check.sh --quiet`.
 
-Later additions use `add-agent`, `add-steering`, `add-hook`; see
-`docs/framework-workflow.md` ("Template Installation Lifecycle").
+Later additions are entries of the same file: `docs/framework-customization.md` ("Add a role, a steering file or a hook").

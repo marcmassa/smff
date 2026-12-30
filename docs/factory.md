@@ -34,21 +34,17 @@ without touching the working tree and without a hosted service:
 queued commits not yet verified, oldest first, and skips a commit that another queued commit
 contains, so a branch of ten commits costs one run. One drain runs per repository: another
 returns at once, and a commit queued while the running one finishes is still picked up.
-Gone commits and missing programs leave the queue without a result. In Rust, a missing blob,
+Gone commits leave the queue without a result. A missing blob,
 a busy tree or a `check.sh` without execute permission leaves the affected commit queued.
 The drain reports it, tries the others and exits 2. Only a completed check can cover earlier
 commits. Fix the problem and run `verify --drain` again. To drop a commit, wait until hooks and
 verification are idle, then remove its entry from the array in `queue.json`.
 
 `verify --start` (alone or with `--queue`) launches the drain in the background, in a session
-of its own, logging to `drain.log` of the verification place. The session leader runs
-`<python> <project>/.agents/lib/verify.py --root <worktree> --drain`, or in the Rust test
-build, `<smff> verify --root <worktree> --drain`. All paths are absolute.
-The Rust leader first runs `/bin/bash -pc <script> verify <id-or-empty> <smff> <worktree>`.
-If `state.lock` stays busy for a second, the hook logs the id before handing it over.
-If it cannot write `drain.log`, the handoff still runs with output sent to `/dev/null`.
-The shell then runs `<smff> verify --root <worktree> --queue <id>` before it becomes the drain.
-An order that ends must leave both processes running.
+of its own, logging to `drain.log` of the verification place. It goes on when the terminal closes, and when an order that queued it ends.
+
+**To stop** `verify` or `integrate`, press Ctrl-C or send TERM to its process: it stops with all its checks. The main line is at the commit of
+before, or at the whole merge.
 
 `verify --install-hooks` adds `verify --queue --start` to the `post-commit` and `post-merge`
 hooks (wherever `core.hooksPath` puts them), keeping what they already hold: every commit
@@ -59,9 +55,8 @@ the hooks do nothing, so the merge commits `integrate` builds there queue nothin
 may still call `verify --drain`, and a CI service can call the same `./check.sh --full`.
 
 With `"verification": {"require_full_before_done": true}` in `.agents/agentic.json`, the
-transition to `done` asks for the full verification: without a team policy, of the code of the main line
-once it received the work, by `integrate`, `verify` or `./check.sh --full`; under a team policy, of HEAD or of a commit with the same
-tree. What `integrate` verified counts for both, and needs no second run.
+transition to `done` asks for the full verification of the code of the main line
+once it received the work, by `integrate`, `verify` or `./check.sh --full`. What `integrate` verified counts, unless it was by zones.
 
 ## From a branch to main
 
@@ -73,7 +68,7 @@ tree. What `integrate` verified counts for both, and needs no second run.
 | Then | `integrate feat/<name>`, `git switch main` | `integrate feat/<name>` |
 | It is `done` | the transition to `done`, commit the records, `git branch -d feat/<name>` | the same, after `git worktree remove ../<project>-<name>` |
 
-Without a team policy the branch is merged before the feature is `done`, because by default `done` asks for it: `/done` has the whole order.
+The branch is merged before the feature is `done`, because by default `done` asks for it: `/done` has the whole order.
 `main` here is the main line of the project: `main_line` in `"proofs"` of `.agents/agentic.json`, or else `HARNESS_MAIN_BRANCH`, or else
 the only one that exists of `main`, `master`, `trunk` and `develop`. With several and no choice, `integrate` refuses and asks for it.
 

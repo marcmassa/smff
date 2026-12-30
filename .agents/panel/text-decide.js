@@ -19,10 +19,6 @@ export const TEXT = {
   'decide.ready': ['{by} la aprobó tal como está. Se puede empezar.', '{by} approved it as it is. It can be started.'],
   'decide.started': ['En marcha: su lista dice in_progress.', 'Started: its list says in_progress.'],
   'decide.hook': ['Su hook falló al empezarla, y el proyecto no la dejará terminar hasta que alguien decida seguir. Dijo:', 'Its hook failed when it started, and the project will not let it finish until somebody decides to go on. It said:'],
-  'decide.roles': ['Pueden aprobar los roles {roles}.', 'The roles {roles} can approve.'],
-  'decide.roles.unknown': ['Su política no se puede leer aquí. Mira quién aprueba en el archivo que nombra .agents/agentic.json.', 'Its policy cannot be read here. See who approves in the file that .agents/agentic.json names.'],
-  'decide.people': ['Con una de estas cuentas: {people}.', 'With one of these accounts: {people}.'],
-  'decide.team.how': ['Quien apruebe lo hace en una terminal, después de leerla, con sus datos en lugar de las palabras en mayúsculas:', 'Whoever approves does it in a terminal, after reading it, with their own details in place of the words in capitals:'],
   'decide.reached': ['{part}, leído hasta el final', '{part}, read to the end'],
   'decide.next': ['Seguir con: {part}', 'Go on with: {part}'],
   'decide.unread': ['Para aprobar falta leer hasta el final: {part}.', 'Before approving, read to the end: {part}.'],
@@ -86,7 +82,6 @@ export const TEXT = {
   'tip.log': ['Todo lo que dijo está en:', 'All that it said is in:'],
 
   'decide.moved': ['Una orden la dejó aprobada o empezada sin ti, y eso no cuenta. Léela y decide tú.', 'An order left it approved or started without you, and that does not count. Read it and decide yourself.'],
-  'act.why.team': ['Este proyecto tiene una política de equipo, y desde aquí no se aprueba en él.', 'This project has a team policy, and nothing is approved in it from here.'],
   'act.why.old': ['El SMFF de este proyecto es anterior a esto. Actualiza primero el framework.', 'The SMFF of this project is older than this. Update the framework first.'],
   'act.why.apart': ['La spec está en otra carpeta que su lista de funcionalidades. Llévalas a la misma rama antes de aprobar.', 'The spec is in another folder than its list of features. Bring them to the same branch before you approve.'],
   'act.why.tool': ['En esa carpeta no está SMFF.', 'SMFF is not in that folder.'],

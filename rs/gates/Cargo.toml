@@ -9,6 +9,15 @@ kernel = { path = "../kernel" }
 checks = { path = "../checks" }
 flow = { path = "../flow" }
 render = { path = "../render" }
+pace = { path = "../pace" }
+proofs = { path = "../proofs" }
+factory = { path = "../factory" }
+log = { path = "../log" }
+insight = { path = "../insight" }
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
+
+[target.'cfg(unix)'.dependencies]
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
 
 [lints]
 workspace = true

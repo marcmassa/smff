@@ -1,14 +1,18 @@
-// The size of what is committed, by the real hook on Git indexes of their own.
+// The size of what is committed, by the program on Git indexes of their own.
 import { expect, test } from 'bun:test';
+import { chmodSync } from 'node:fs';
 import { join } from 'node:path';
-import { ROOT, repository, run } from './git.js';
+import { build } from './built.js';
+import { repository, run } from './git.js';
 
-const HOOKS = join(ROOT, '.githooks');
+const program = build();
 const large = 'x'.repeat(20001);
 const project = async () => {
-  const at = await repository(HOOKS);
+  const at = await repository('.git/hooks');
+  await at.write('.git/hooks/pre-commit', `#!/bin/sh\nexec '${program}' pre-commit\n`, false);
+  chmodSync(join(at.root, '.git/hooks/pre-commit'), 0o755);
   const hook = async (code = 0) => {
-    const done = await run(at.root, join(HOOKS, 'pre-commit'));
+    const done = await run(at.root, program, 'pre-commit');
     expect(done.code, done.err).toBe(code);
     return done.err;
   };
@@ -110,4 +114,15 @@ test.concurrent('and no feature goes over the limit, nor hides behind a broken l
     await at.write('feature_list.json', `{"features":${bad}`);
     expect(await at.hook(1), bad.slice(-32)).toContain('counted by feature');
   }
+});
+
+test.concurrent('the inventory of an update that leaves many files for the person is not counted, and what is written in it is', async () => {
+  await using at = await project();
+  const digest = 'a'.repeat(64), names = Array.from({ length: 200 }, (_, n) => `docs/page-${1000 + n}.md`);
+  const files = Object.fromEntries(names.map((name, n) => [name, { ...(n ? {} : { accepted: digest }), ownership: 'framework', sha256: digest }]));
+  const inventory = (more) => at.write('.harness/installed.json', `${JSON.stringify({ conflicts: names, files, unshipped: names, ...more }, null, 2)}\n`);
+  await inventory({});
+  await at.hook();
+  await inventory({ zeta: 'x'.repeat(2000) });
+  expect(await at.hook(1)).toContain('.harness/installed.json');
 });

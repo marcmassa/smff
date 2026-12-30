@@ -24,7 +24,7 @@ pub(crate) fn push_code(out: &mut String, code: u32) -> Option<()> {
     Some(())
 }
 
-pub(crate) fn literal(out: &mut String, text: &str) {
+pub fn literal(out: &mut String, text: &str) {
     for (i, part) in text.split(PREFIX).enumerate() {
         if i != 0 {
             out.extend([PREFIX, PREFIX]);
@@ -136,7 +136,7 @@ fn emoji(c: char) -> bool {
 }
 
 /// Number of bytes in a permitted sequence at the start. Only three flags can contain tag text.
-fn seen(text: &str, first: char) -> usize {
+pub fn seen(text: &str, first: char) -> usize {
     if matches!(first, '\u{a0}' | '\u{202f}') {
         return first.len_utf8();
     }

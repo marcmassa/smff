@@ -1,14 +1,12 @@
 //! Only for the tests (`--features probe`). It says all that looking gives: what a `folder` has over its `head`, each file from
-//! `before` with its difference, the merge of `commit` into `onto`, one command `inside` the folder, or a `rule` that the Python has too. `tests/test_changes_support.py` is the other side.
+//! `before` with its difference, the merge of `commit` into `onto`, or one
+//! command `inside` the folder. `tests/bun/changes.js` is the other side.
 use std::io::Read;
-use std::path::Path;
 
 use base::error::{Found, Trouble, wrong};
 use base::json::{Json, Value, parse_bytes};
-use base::text::{from_os, from_system, path};
+use base::text::{from_system, path};
 use changes::aside::Aside;
-use changes::list::{self, Project};
-use changes::state::{self, Records};
 use changes::tree;
 use kernel::safe_fs::Name;
 
@@ -32,38 +30,10 @@ fn whole(number: Option<u64>) -> Value {
     number.map_or(Value::Null, |number| Value::Int(number as i64))
 }
 
-/// One of the rules that the Python has too.
-fn rule(aside: &Aside, root: &Path, rule: &str, commit: &str, of: &str) -> Found<Value> {
-    let folder = path(of);
-    Ok(match rule {
-        "code" => text(&state::code(aside, commit)?),
-        "run" => state::run(aside.shared_folder(), of)?.unwrap_or(Value::Null),
-        "review" => match commit {
-            "" => Records::new(aside, Some(root), "")?.review(of)?,
-            _ => Records::new(aside, None, commit)?.review(of)?,
-        }
-        .unwrap_or_else(|| text("no feature")),
-        "order" => state::order(aside.shared_folder(), &folder)?.map_or(Value::Null, |name| text(&name)),
-        "places" => {
-            let found = list::places(&aside.inside(root)?, root, aside.shared_folder(), &mut Vec::new())?;
-            let branch = |branch: Option<String>| branch.map_or(Value::Null, |name| text(name.trim_start_matches("refs/heads/")));
-            let one = |place: list::Place| {
-                Value::List(vec![text(&from_os(place.folder.as_os_str())), text(&place.head), branch(place.branch)])
-            };
-            Value::List(found.into_iter().map(one).collect())
-        }
-        "main_line" => text(&Project::new(root)?.main.name),
-        _ => return wrong("no such rule"),
-    })
-}
-
 fn look(question: &Value) -> Found<Value> {
     let word = |name: &str| question.get(name).and_then(Value::text);
     let Some(root) = word("root") else { return wrong("no root") };
     let aside = Aside::new(&path(root))?;
-    if let Some(asked) = word("rule") {
-        return rule(&aside, &path(root), asked, word("commit").unwrap_or_default(), word("of").unwrap_or_default());
-    }
     let mut found = Vec::new();
     for (kind, free) in [("inside", true), ("listed", false)] {
         if let (Some(folder), Some(args)) = (word("folder"), question.get(kind).and_then(Value::list)) {

@@ -8,7 +8,7 @@ restates the rules that keep the harness consistent; `AGENTS.md` wins on any dou
 1. **Read the context, cheaply.** Run `./.agents/bootstrap.sh brief` first; it replaces reading `feature_list.json` and `progress/` in full. Then load only what the task needs (`AGENTS.md §2`).
 2. **Harness first.** SMFF is the single operating framework. Work that bypasses the traceability of `feature_list.json`, `specs/` and `progress/` is not allowed.
 3. **Do not skip the spec.** `sdd: true` features go spec → human approval → implementation → review → done, through `/spec`, `/approve`, `/implement` and `/done`.
-4. **Status changes go through the gate.** Only `./.agents/bootstrap.sh workflow-transition` changes a feature's status. One feature is `in_progress` at a time unless a team policy raises the limit.
+4. **Status changes go through the gate.** Only `./.agents/bootstrap.sh workflow-transition` changes a feature's status. One feature is `in_progress` at a time unless `rules.maxConcurrent` raises the limit.
 5. **`check.sh` is the delivery gate.** It runs once per feature, at `/done`; no feature is `done` unless it passes. While building, the tests of what changed must pass.
 6. **Skills.** Project skills live in `.agents/skills/`. If the project declares a registry (`skills.registry` in `.agents/agentic.json`), sync it with `./.agents/skills/sync-skills.sh` before technical work.
 7. **Routing.** When the optional `harness` role is declared, it classifies requests with `ROUTING.md`; otherwise `architect-qa` routes.

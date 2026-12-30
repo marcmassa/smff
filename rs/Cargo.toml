@@ -12,17 +12,16 @@ members = [
     "flow",
     "briefs",
     "factory",
-    "team",
     "render",
     "gates",
     "shell",
     "update",
-    "release",
     "changes",
     "look",
     "orders",
     "create",
     "panel",
+    "desk",
 ]
 
 [workspace.package]
@@ -41,4 +40,6 @@ allow_attributes_without_reason = "deny"
 unused_dependencies = "allow"
 
 [profile.release]
+# A sixth less of the program, for twice the time of its build.
+codegen-units = 1
 strip = true

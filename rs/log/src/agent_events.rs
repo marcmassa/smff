@@ -1,4 +1,4 @@
-//! `agent_events.py`: one line in the activity log for a session, a turn of it or a sub-agent of an agent CLI that starts or ends.
+//! One line in the activity log for a session, a turn of it or a sub-agent of an agent CLI that starts or ends.
 //!
 //! It runs inside a session of the person, so it says nothing, whatever it is given, and always ends well and in time. Of the event
 //! only its name, the type of the sub-agent and a short hash of each identifier are kept.

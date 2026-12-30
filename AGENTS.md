@@ -10,6 +10,7 @@
 `./.agents/bootstrap.sh brief` — active feature, its next task, features
 awaiting approval, `progress/current.md`, and context-budget warnings.
 `./check.sh` validates the whole project: it runs at delivery (`/done`), not here.
+If a command says `No program was run`, run the order that it prints; without the program no command works.
 If the brief reports `init: FRESH`, `init: PARTIAL` or `init: ADAPTING`, or your CLI
 has no adapter yet, set the harness up first (`docs/framework-map.md` §0 and §0.5).
 
@@ -30,14 +31,13 @@ what the task requires (§2).
 | `.agents/skills/<name>/SKILL.md` | The task matches the skill's frontmatter description |
 | `steering/` | Conventions and per-role directives for the work at hand |
 | `docs/quality-checks.md` | Registering a project check in `check.sh` |
-| `docs/workflow-contract.md` | A gate fails, or the project declares `team_policy` |
-| `docs/team-policy.md` | The project declares `team_policy` |
+| `docs/workflow-contract.md` | A gate fails |
 | `progress/history.md`, `progress/decisions.md` | A past decision is needed: search them, do not read them whole |
 | `feature_list.json` | Adding a feature: append an entry, do not rewrite the file |
 
 ## §3 — Hard rules
 
-- One feature `in_progress` at a time (unless `rules.maxConcurrent` in `feature_list.json` or a team policy raises the limit).
+- One feature `in_progress` at a time (unless `rules.maxConcurrent` in `feature_list.json` raises the limit).
   One whose review is recorded waits for the main line and does not count.
 - `sdd: true` features: spec → **human approval** → implement → review → done.
   Stop at `spec_ready` and wait. Never approve on your own initiative.
@@ -57,7 +57,7 @@ pending → /spec → spec_ready → ⏸ human → /approve → in_progress → 
 
 Each slash command has its steps in `.agents/commands/<name>.md`; read that
 body when the command is invoked, not before. `/status` shows the brief.
-If `.agents/lib/verify.py` exists, a defect needs no spec: `/fix` takes it from a
+If `docs/factory.md` exists, a defect needs no spec: `/fix` takes it from a
 failing test to a merge verified by `integrate`. Without that file, the same by hand: a branch `fix/<item>`, a test that
 fails, the smallest change, `./check.sh`, and the merge.
 
@@ -68,8 +68,7 @@ fails, the smallest change, `./check.sh`, and the merge.
    is done, blockers, next step. Keep it under 3 KB; replace, do not append.
 3. When a task or feature finishes, append a summary of at most five lines to
    `progress/history.md` and reset `progress/current.md` to its template.
-4. If the brief reports a progress log over budget, run `archive-log` on it. If
-   `team_policy` is declared, pass work on with `workflow-handoff` (`docs/workflow-contract.md`).
+4. If the brief reports a progress log over budget, run `archive-log` on it.
 5. Leave no temporary files, debug output, or TODOs without context.
 
 ## §6 — Repository stack

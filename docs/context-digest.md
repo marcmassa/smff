@@ -20,8 +20,7 @@ the whole file. It is not a substitute for the log.
 
 ## What is kept and dropped
 
-The deterministic extractor (`.agents/lib/digest_extract.py`, with `digest_md.py` and
-`digest_trace.py`; standard library only) reads the Markdown structure, not the prose, and
+The deterministic extractor (`./.agents/bootstrap.sh digest`) reads the Markdown structure, not the prose, and
 classifies each block by its section heading, a label paragraph ending in `:` ("Deviations and
 notes:") and marker words:
 
@@ -37,8 +36,7 @@ notes:") and marker words:
 | Review rounds | Verdicts and unfixed findings in full; each fixed finding collapsed to one line (its id, what was fixed, its values); "reviewed and left as is" |
 
 Dropped: narrative, repeated lines, command output and code blocks over three lines, test
-counts, and the text of superseded next-phase notes. Markers are English and Spanish by default
-(`MARKERS` in `.agents/lib/digest.py`); a project adds its own per group in
+counts, and the text of superseded next-phase notes. Markers are English and Spanish by default; a project adds its own per group in
 `context_digest.markers`. A marker inside a code span does not count.
 
 Budget: 30% of the source or 12,000 bytes, whichever is larger. Logs under 40,000 bytes get no digest unless you
@@ -95,7 +93,7 @@ line range of the matching section; the whole log only if no section matches.
 
 - With or without a digest, `phase-brief` and `review-brief` name the sections of the log the
   task needs, each with its `[L<start>-<end>]` range, computed from the log's headings when the
-  brief is built (`.agents/lib/impl_log.py`; no digest file). See [sdd.md §4.1](sdd.md).
+  brief is built, with no digest file. See [sdd.md §4.1](sdd.md).
 - `review-brief` also lists a fresh digest under "Read first"; `review-copy` copies it into the
   reviewer's copy.
 - `phase-brief` also points at a fresh digest. Writers (`phase-brief`'s append rule,
@@ -106,11 +104,10 @@ line range of the matching section; the whole log only if no section matches.
 ## One file by hand
 
 ```sh
-python3 .agents/lib/digest.py --source path/to/log.md --out path/to/digest.md \
-    [--budget-bytes 12000] [--ratio 0.3] [--use-config --root .]
+./.agents/bootstrap.sh digest --file path/to/log.md [--check]
 ```
 
-Without `--out` the digest goes to standard output; the size line goes to standard error.
+It writes the digest beside those of the other logs. `--check` only says whether it is fresh.
 
 ## Measurement (2026-12-14)
 

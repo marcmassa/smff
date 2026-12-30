@@ -1,4 +1,4 @@
-//! What Git says about the candidate in a work record, as in git_candidate.py.
+//! What Git says about the candidate in a work record.
 use std::collections::BTreeSet;
 use std::path::Path;
 

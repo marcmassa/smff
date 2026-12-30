@@ -43,7 +43,7 @@ decision in this project. These are the non-negotiable properties of the system.
   source of truth. CLI-specific files (`opencode.json`, `GEMINI.md`, `.claude/`)
   are generated artifacts — never edited by hand.
 - **Determinism**: the same manifest, templates, role files and project inputs produce
-  the same adapter output. The parity tests in `tests/` check this.
+  the same adapter output. A second render changes nothing.
 - **Traceability**: SDD features go through `spec → approve → implement → done`.
   Lightweight work (`sdd: false`) skips the spec and its approval.
 - **Steering System**: agent behavior is directed via steering files in `steering/`
@@ -52,6 +52,8 @@ decision in this project. These are the non-negotiable properties of the system.
   via `hooks/run-hooks.sh`. See `docs/sdd.md §7`.
 - **Backward compatibility**: schema changes to `agentic.json` must be optional
   with safe defaults. Existing projects must not break on framework updates.
+- **No pass without its judge**: a gate that cannot look, or that has not its program,
+  exits 2. It never takes what it did not see for good.
 
 ---
 
@@ -65,14 +67,15 @@ boxes and arrows, not code.
 
 ### Pattern
 
-Multi-adapter renderer with a CLI-agnostic canonical manifest. The manifest
+One program in Rust, and a CLI-agnostic canonical manifest. The manifest
 drives all adapters; adapters are generated, never primary.
 
-The Rust workspace stays in the SMFF checkout. The `smff` crate dispatches commands and `base`
-holds shared code. An explicit offline build copies the source and records its digest, target
-and executable digest in a private store. Every project has the launcher and the
-source digest that it asks for, both of the core; `on-agent` is the only command that uses them. The launcher
-checks the receipt and hashes the executable on each run. It never builds or downloads code. See [commands in Rust](docs/framework-overview.md#commands-in-rust).
+The program serves every command. The shell that a project has only finds it, takes it into the
+store of the computer and calls it. Its source stays in the SMFF checkout, in crates: one for each
+piece, over two that all share ([the table](docs/framework-map.md#the-parts-of-smff)). A build works
+offline and records the digest of its source, the kind of computer and the digest of the program.
+Every project names the source that it asks for. The launcher checks all that on each run, and
+never builds or downloads. See [the program](docs/framework-overview.md#the-program).
 
 ### Component Diagram
 
@@ -80,7 +83,7 @@ checks the receipt and hashes the executable on each run. It never builds or dow
 [agentic.json]  ←── canonical source of truth
       │
       ▼
-[render.py]  ─── stack detection ──► [project_detect rules]
+[smff <cli>]  ─── stack detection ──► [project_detect rules]
       │
       ├──► [opencode.json]       ← OpenCode adapter
       ├──► [GEMINI.md]           ← Gemini CLI adapter
@@ -93,7 +96,7 @@ checks the receipt and hashes the executable on each run. It never builds or dow
 [steering/]      ─── per-role behavior directives
 [hooks/]         ─── lifecycle automation (on_spec_created, on_feature_done, …)
 [specs/<ID>-<name>/] ─ requirements.md + design.md + tasks.md (SDD artifacts)
-[progress/]      ─── session state, decisions, handoffs
+[progress/]      ─── session state, decisions, proofs
 ```
 
 ---
@@ -106,16 +109,16 @@ and which technology or tool implements it.
 | Component | Responsibility | Technology |
 |-----------|----------------|------------|
 | `agentic.json` | Canonical manifest: declares agents, skills, commands, steering, hooks | JSON |
-| `render.py` | Reads manifest, generates CLI adapters deterministically | Python 3.10+ |
-| `bootstrap.sh` | CLI for render.py: render, validate, scaffold lifecycle management | Bash |
-| `check.sh` | Verification gateway: JSON validity, adapter parity, SDD integrity | Bash + Python |
+| `smff` | The program: every command, from the render to the panel | Rust |
+| `.agents/program/` | The launcher, and the digest of the source that the project asks for | Bash + text |
+| `bootstrap.sh`, `check.sh` | Find the program and call it. `check.sh` is the verification gateway | Bash |
 | `subagents/<name>/SUBAGENT.md` | Operational instructions for each agent role | Markdown |
 | `subagents/<name>/SOUL.md` | Identity, decision principles, and boundaries per agent | Markdown |
 | `steering/<name>.md` | Per-role behavior directives (project-level context) | Markdown |
-| `hooks/run-hooks.sh` | Executes lifecycle scripts at SDD transition points | Bash + Python |
-| `rs/` | Builds the `smff` command and shared `base` library for the `program` module | Rust + Cargo |
+| `hooks/run-hooks.sh` | Runs the lifecycle scripts of the project at SDD transition points | Bash |
+| `rs/` | The source of the program, in the SMFF checkout only | Rust + Cargo |
 | `specs/<ID>-<name>/` | SDD artifacts: requirements (EARS), design, tasks; ID and name from `feature_list.json` | Markdown |
-| `progress/` | Session state, decisions, progress log, handoffs and proofs | Markdown + JSON |
+| `progress/` | Session state, decisions, progress log and proofs | Markdown + JSON |
 
 ---
 
@@ -126,13 +129,13 @@ communicate, and how external integrations are handled.
 
 **SMFF example:**
 
-Bootstrap renders configuration. During a session, commands read and update workflow records.
-The optional local panel runs a Python server that reads project state and runs confirmed actions.
+A render writes configuration. During a session, commands read and update workflow records.
+The optional local panel is a server on this computer that reads projects and runs confirmed actions.
 
 **Build-time (developer runs bootstrap):**
 ```
-Edit agentic.json → bootstrap.sh <cli> → render.py reads manifest
-→ writes CLI-specific adapter files → check.sh validates consistency
+Edit agentic.json → bootstrap.sh <cli> → writes CLI-specific adapter files
+→ check.sh validates consistency
 ```
 
 **Session-time (agent reads context):**
@@ -162,12 +165,12 @@ developer must respect. Things that cannot be negotiated at the feature level.
 - **No hand-editing generated files**: `opencode.json`, `GEMINI.md`,
   `.claude/`, `.gemini/` are generated. Edit `agentic.json` and re-render.
 - **check.sh is the gateway**: by default, no feature is `done` until a whole run has passed.
-- **One feature `in_progress` at a time**, unless `rules.maxConcurrent` in `feature_list.json` or `max_concurrent`
-  in a team policy sets another limit. Without a team policy, a feature whose review is approved or waived does not count.
+- **One feature `in_progress` at a time**, unless `rules.maxConcurrent` in `feature_list.json` sets
+  another limit. A feature whose review is approved or waived does not count.
 - **Spec before code**: features with `sdd: true` require human-approved spec
   before implementation begins. No exceptions.
-- **Python 3.10+**: `bootstrap.sh` and `check.sh` refuse an older one. No external
-  dependencies beyond the standard library.
+- **What a project needs**: Bash, Git 2.38 or later and the program. No Python, Rust or bun.
+- **Rust**: safe code only. Each crate from outside has a reason and the owner's yes.
 
 ---
 

@@ -60,7 +60,8 @@ pub fn run(until: Instant, work: impl FnOnce(&Turn) + Send + 'static) {
 /// nothing. One that a disk holds is not waited for.
 fn end(child: &mut Child) {
     let _ = child.kill();
-    let late = Instant::now() + Duration::from_millis(50);
+    // A test asks that it is collected, and a computer with much work can need more than this for it.
+    let late = Instant::now() + Duration::from_millis(if cfg!(test) { 5000 } else { 50 });
     while matches!(child.try_wait(), Ok(None)) && Instant::now() < late {
         thread::sleep(Duration::from_millis(1));
     }

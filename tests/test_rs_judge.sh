@@ -1,11 +1,8 @@
 #!/usr/bin/env bash
-# FEAT-024. Who judges, what is not absence, whose environment Git has, and what clippy refuses in a unit.
+# FEAT-024, R5; FEAT-023, R8. Without its judge nothing passes, and the log has nothing of what a session says.
 set -euo pipefail
-export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-export BASE_REGISTRY="${BASE_REGISTRY:-${CARGO_HOME:-$HOME/.cargo}/registry}"
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 . "$(dirname "$0")/isolated.sh"
-cd "$(dirname "$0")/.."
-[ $# = 0 ] || exec python3 -B tests/test_rs_judge.py "$@"
-python3 -B tests/test_rs_judge.py
-python3 -B tests/test_rs_worktrees.py
-exec python3 -B tests/test_rs_unseen.py
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT_DIR/tests/bun.sh"
+bun_tests rs-gates.test.js

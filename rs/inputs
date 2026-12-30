@@ -1,0 +1,5 @@
+.agents/panel
+.agents/measures
+.agents/orders
+.agents/create
+.agents/schemas/activity.json

@@ -31,7 +31,7 @@ Callers: `INSTALL.md`, `BOOTSTRAP.md`, `/init`, `check.sh`, create, update, proj
 ## 3. Safety
 - **S1** In a new project (has `PROJECT.md`, or its inventory lists it) a render replaces nothing that SMFF did not write: it lists all in the way, and writes nothing.
 - **S2** In any project, the project's own `.codex/hooks.json`, `.agents/hooks.json` and `CLAUDE.md` stay; it says what to add.
-- **S3** Generated is: in the record; or same bytes; or our header naming the source of that file. A generated file that this computer did not write and would change is moved aside first (new project).
+- **S3** Generated is: in the record; or same bytes; or our header naming the source of that file. A generated file that this computer did not write and would change is moved aside first. So is, in an old project, any file that a render writes over and that is not as the record has it, also one that `clean` left in `kept`. An update moves nothing: it has copies. (review, 2026-12-30)
 - **S4** `clean` deletes only what is as recorded, or the cut beginning of it. Changed: stays, named, in `kept`. Never through a link.
 - **S5** A command or role that left the manifest loses its generated file, by S3.
 - **S6** `prune`, also after each render, deletes only files with the digest of the inventory. Without an inventory, nothing.
@@ -52,6 +52,7 @@ Choose CLIs, make a role for each language, add optional roles, see what is left
 | A render makes no hook example again. In projects of before that key stays and means nothing | S10 |
 | `init --apply` cut in the middle can be repeated. Today it says "not empty" | one write |
 | `--all` never asks | decided |
+| In an old project too, a render moves aside what it would write over and did not write. Today it is lost (review, 2026-12-30) | S3 |
 | S7 also for an old project and for names with `..`. Today a link is followed. **0 → 1** | the rule of `design.md` |
 | `add-*`, `remove-*`, `profile`, `--list-examples`, `--list-renderers`, `--list-steering`, `--list-hooks`, `--list-adapters` go: **→ 1**, with the line of entry. `INSTALL.md`, `init.md`, `sdd.md` (it calls `--list-hooks`) and `framework-*.md` say to edit or read the manifest | decided |
 | `project-detect.py` goes: `detect` is in the program. Nobody calls the file by its name; only a comment of `render.py` says it | decided |

@@ -34,20 +34,16 @@ human did not confirm.
 1. **Read the canonical manifest.**
    Open `.agents/agentic.json` and internalize its structure: `instructions`,
    `skills`, `default_agent`, `target_clis`, `subagents`, `steering`, `hooks`,
-   `commands`, `project_detect`. Note that `_template_subagents_examples[]`,
-   `_template_steering_examples[]`, and `_template_hooks_examples[]` are
-   **scaffolds** — patterns, not active definitions. Only arrays without the
-   leading underscore (`subagents[]`, `steering[]`, `hooks[]`) are active
-   and must be translated.
+   `commands`, `project_detect`. A key that begins with `_template_` has only
+   examples: do not translate it.
 
 2. **Read the reference examples.**
    Inspect at least one prebuilt adapter for inspiration:
    - `.agents/adapters/opencode/README.md` (field mapping reference)
    - Optionally `.agents/adapters/claude-code/` and `.agents/adapters/gemini-cli/`
 
-   > **Note**: opencode is rendered **programmatically** by `render_opencode()`
-   > in `.agents/adapters/_common/render_adapters.py` (no `.tmpl` file is processed).
-   > Inspect the Python function for the canonical output shape.
+   > **Note**: opencode has no template. To see the shape of its file, render it in a
+   > copy of the project: `./.agents/bootstrap.sh opencode`.
 
 3. **Detect your project stack.**
    Inspect the repo for: `**/*.tf`, `pyproject.toml`, `setup.py`, `requirements.txt`,
@@ -135,8 +131,8 @@ To add a reusable adapter:
 1. Create `.agents/adapters/<your-cli>/`.
 2. Add one or more `*.tmpl` files using a simple `{{ PLACEHOLDER }}` syntax.
 3. Document the field mapping in `README.md`.
-4. Write its render function in `.agents/adapters/_common/render_adapters.py` and register it in `RENDERERS` there.
+4. In the checkout of SMFF, write its render in the crate `render` and give its name to the program (`.agents/adapters/_generic/README.md`).
 5. Optionally include a `_template.<ext>.tmpl` parametrized file for sub-agents
    and commands so the renderer can produce one file per item.
 
-The render script supports `{{ SIMPLE_VAR }}` substitution plus a `{{ LOOP:array_key }} ... {{ ENDLOOP }}` block for iterating over arrays.
+The render supports `{{ SIMPLE_VAR }}` substitution plus a `{{ LOOP:array_key }} ... {{ ENDLOOP }}` block for iterating over arrays.

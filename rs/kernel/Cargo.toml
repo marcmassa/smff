@@ -9,14 +9,5 @@ base = { path = "../base" }
 [target.'cfg(unix)'.dependencies]
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
-[features]
-# Only the tests build the example that answers for each function.
-probe = []
-
-[[example]]
-name = "probe"
-path = "tests/probe/probe.rs"
-required-features = ["probe"]
-
 [lints]
 workspace = true

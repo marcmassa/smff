@@ -7,14 +7,7 @@ edition.workspace = true
 base = { path = "../base" }
 kernel = { path = "../kernel" }
 proofs = { path = "../proofs" }
-
-[features]
-probe = []
-
-[[example]]
-name = "flow_probe"
-path = "tests/probe/probe.rs"
-required-features = ["probe"]
+rustix = { version = "1", default-features = false, features = ["std", "fs"] }
 
 [lints]
 workspace = true

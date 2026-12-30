@@ -1,6 +1,6 @@
 use super::*;
 
-const TEXT: &str = "# a note\nfiles always docs/\nsuites always test_docs\nfiles orders .agents/lib/order*.py rs/orders/\nfiles panel .agents/lib/panel*.py .agents/lib/panel_orders.py\nfiles orders .agents/lib/panel_orders.py\nsuites orders test_orders\nsuites panel test_panel\n";
+const TEXT: &str = "# a note\nfiles always docs/\nsuites always test_docs\nfiles orders .agents/panel/order*.js rs/orders/\nfiles panel .agents/panel/panel*.js .agents/panel/panel_orders.js\nfiles orders .agents/panel/panel_orders.js\nsuites orders test_orders\nsuites panel test_panel\n";
 
 fn said(text: &str, names: &[&str]) -> Result<String, String> {
     let names: Vec<String> = names.iter().map(|name| (*name).to_owned()).collect();
@@ -15,8 +15,8 @@ fn said(text: &str, names: &[&str]) -> Result<String, String> {
 fn r14_a_change_needs_the_suites_of_its_zones_and_the_common_ones() {
     assert_eq!(said(TEXT, &["docs/a.md"]).unwrap(), "test_docs");
     assert_eq!(said(TEXT, &["rs/orders/src/lib.rs"]).unwrap(), "test_docs test_orders");
-    assert_eq!(said(TEXT, &[".agents/lib/orders.py", ".agents/lib/panel.py"]).unwrap(), "test_docs test_orders test_panel");
-    assert_eq!(said(TEXT, &[".agents/lib/panel_orders.py"]).unwrap(), "test_docs test_orders test_panel");
+    assert_eq!(said(TEXT, &[".agents/panel/orders.js", ".agents/panel/panel.js"]).unwrap(), "test_docs test_orders test_panel");
+    assert_eq!(said(TEXT, &[".agents/panel/panel_orders.js"]).unwrap(), "test_docs test_orders test_panel");
 }
 
 #[test]
@@ -24,7 +24,7 @@ fn r14_what_the_list_does_not_say_needs_every_suite() {
     assert!(said(TEXT, &["docs/a.md", "tests/zones.txt"]).unwrap_err().contains("tests/zones.txt"));
     // A file that was moved from a zone to a place without one.
     assert!(said(TEXT, &["rs/orders/src/a.rs", "rs/kernel/src/a.rs"]).unwrap_err().contains("rs/kernel/src/a.rs"));
-    assert!(said(TEXT, &[".agents/lib/order/deep.py"]).is_err());
+    assert!(said(TEXT, &[".agents/panel/order/deep.js"]).is_err());
 }
 
 #[test]

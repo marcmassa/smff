@@ -1,4 +1,5 @@
 use super::*;
+use std::sync::atomic::{AtomicBool, Ordering};
 #[cfg(unix)]
 #[test]
 fn closing_stdout_does_not_cancel_the_deadline() {
@@ -67,4 +68,30 @@ fn r5_one_that_is_only_stopped_has_not_ended() {
     child.kill().unwrap();
     child.wait().unwrap();
     assert_eq!((stopped, going), (false, false));
+}
+
+#[test]
+fn r12_a_process_that_starts_at_once_does_not_hold_the_pipe_of_another() {
+    let long = AtomicBool::new(true);
+    std::thread::scope(|scope| {
+        for _ in 0..3 {
+            scope.spawn(|| {
+                while long.load(Ordering::Relaxed) {
+                    let mut sleeps = start(Command::new("/bin/sleep").arg("0.4")).unwrap();
+                    std::thread::sleep(Duration::from_millis(1));
+                    scope.spawn(move || sleeps.wait());
+                }
+            });
+        }
+        let mut held = 0;
+        for _ in 0..300 {
+            let mut reads = start(Command::new("/bin/cat").stdin(Stdio::piped()).stdout(Stdio::null())).unwrap();
+            drop(reads.stdin.take());
+            let from = Instant::now();
+            reads.wait().unwrap();
+            held += usize::from(from.elapsed() > Duration::from_millis(250));
+        }
+        long.store(false, Ordering::Relaxed);
+        assert_eq!(held, 0);
+    });
 }

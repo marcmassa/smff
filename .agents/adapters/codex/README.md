@@ -31,7 +31,7 @@ answers nothing and exits 0, so it changes nothing of how the agents work.
   ```
 
 - A program that starts Codex in a copy without git, or in another clone, writes its own lines in the log of the project:
-  if `.agents/lib/reports.py` exists, `docs/telemetry.md` has the format.
+  with the module `insight`, `docs/telemetry.md` has the format.
 - Codex also reads hooks from `[hooks]` in `.codex/config.toml`; with both it loads both, and
   says so when it starts.
 - The file is generated and git-ignored: `--check` finds its drift, `clean` removes it, and

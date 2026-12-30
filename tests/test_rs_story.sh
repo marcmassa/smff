@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# FEAT-024 T47/T48. Each story gets private repositories, a private store and its own check turns.
+# FEAT-025, T9: a feature from pending to done, in a project where every entry calls the program in Rust.
 set -euo pipefail
-export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-export BASE_REGISTRY="${BASE_REGISTRY:-${CARGO_HOME:-$HOME/.cargo}/registry}"
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 . "$(dirname "$0")/isolated.sh"
-cd "$(dirname "$0")/.."
-exec python3 -B tests/test_rs_story.py "$@"
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT_DIR/tests/bun.sh"
+bun_tests rs-story.test.js

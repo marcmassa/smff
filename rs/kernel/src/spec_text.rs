@@ -1,4 +1,4 @@
-//! The check of spec_text.py that a tasks.md is finished.
+//! The check that a tasks.md is finished.
 use std::collections::BTreeSet;
 
 use base::chars::{digit, is_space, is_word};

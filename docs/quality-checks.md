@@ -1,18 +1,21 @@
 # Quality checks
 
-Run `./check.sh` from a checkout or exported project. Python 3.10 or later and Bash are
-required. Each project check reports PASS, FAIL, or SKIP and identifies whether
-it is required or optional. Applicable required failures or missing required
-tools make the final exit code nonzero. Optional missing tools report SKIP;
-optional failing checks report FAIL but do not block. Missing project suites
-in an exported consumer are reported separately from passing tests.
+Run `./check.sh` in the project. Each project check reports PASS, FAIL, or SKIP and says whether
+it is required or optional. A required one that fails, or whose tool is missing,
+makes the final exit code nonzero. An optional one reports SKIP or FAIL and does not block.
 
-Python syntax is compiled in memory without creating bytecode. Virtualenvs,
-node_modules, vendor, build artifacts, and Git metadata are excluded. A tests/
-directory does not imply pytest. Pytest runs when its configuration is present;
-a missing configured pytest module is a required failure. Framework suites use
-standard-library unittest and Bash launchers.
+| Exit | Meaning |
+|---|---|
+| 0 | All that is required passed |
+| 1 | A check failed. All of them run, and all the failures are said |
+| 2 | It could not look: wrong options, no program, an unfinished update or an unknown format. No earlier result is used |
+| 125 | It took too much memory or CPU |
 
+What cannot be looked at is a failure, never a pass.
+
+It also looks for the stack of the project by itself. Where there are Python sources, their syntax is compiled in memory with the
+`python3` of the project; virtualenvs, node_modules, vendor, build artifacts and Git metadata are left out. Pytest runs when its
+configuration is present; a tests/ directory alone does not ask for it.
 Terraform sources require terraform format/validate; tflint is optional. The gateway
 runs `helm lint` on each directory under `charts/`. A root `go.mod` requires build/vet/tests. npm build/test run
 only when their scripts are declared. Missing required executables block.
@@ -30,7 +33,6 @@ Additional checks can be declared in `.agents/agentic.json`:
 
 ### Stages, inputs and the pass cache
 
-`./check.sh` used to run every check on every call, so its cost grew with the project.
 Optional members keep the cost tied to what changed:
 
 ```json
@@ -48,6 +50,9 @@ Optional members keep the cost tied to what changed:
 
 A check without `paths` runs every time that its stage comes, and the run says so. `./check.sh --fresh` ignores what
 passed before. Results are kept in `.harness/check-cache.json`, which is not committed.
+
+**A check that ends leaves nothing running**: what it started and left is stopped, also when it passed. What has to live
+longer is a [stack](#throwaway-service-stacks).
 
 ### A plan for the checks
 
@@ -70,9 +75,9 @@ first and for everything in the second.
 
 ### Full verification on this machine
 
-If `.agents/lib/verify.py` exists, `./.agents/bootstrap.sh verify [REV]` runs `./check.sh --full` for a commit
+With the module `factory`, `./.agents/bootstrap.sh verify [REV]` runs `./check.sh --full` for a commit
 in a verification place of its own, and `./.agents/bootstrap.sh integrate BRANCH` merges a branch into `main`
-only after that run passed. If `.agents/lib/verify.py` exists, `docs/factory.md` describes both.
+only after that run passed: `docs/factory.md`.
 
 ### Throwaway service stacks
 
@@ -142,7 +147,7 @@ hook in `.claude/settings.json` and `.agents/hooks.json`. A file edited in anoth
 are built in worktrees) is checked in that worktree, with paths relative to it; files of other
 repositories are ignored. A finished phase is checked in the worktree it was built in: the one
 whose `tasks.md` was edited or, for the main tree's `tasks.md` (where the spec stays), the only
-other worktree edited in the same call, or else the one its work record names or that has the
+other worktree edited in the same call, or else the one that has the
 branch `<feature>` or `…/<feature>` checked out. `./.agents/bootstrap.sh suggest-checks` prints staged checks for the
 stack it finds, as a starting point to adapt.
 
@@ -159,15 +164,18 @@ The `--py-only`, `--ts-only`, and `--go-only` flags select built-in project stac
 checks; explicitly declared checks still run. `--spec-only` skips project checks
 but retains framework validation and infrastructure suites.
 
-CI uses the same token policy as the pre-commit hook, reading immutable candidate
-blobs and attributes. Pull requests compare the merge base to the candidate. Pushes compare before and after;
-the first push of a branch, the default branch and the candidate, or the whole candidate tree when there is no other default branch.
-Invalid revision inputs fail. Existing unchanged oversized files are grandfathered in
-normal diffs. Details: [token policy](../.githooks/README.md).
+### In CI
 
-Workflow reference: [GitHub's Python CI guidance](https://docs.github.com/en/actions/tutorials/build-and-test-code/python).
-Actual remote runs and required branch checks are distinct from the existence
-of a workflow file; no remote CI success is claimed by local test output.
+A computer of CI needs the program first: `program --take`, or a build of SMFF with Rust ([how](framework-overview.md#the-program)). Then it
+runs `./check.sh --full`. For the size of the files that changed:
+
+```sh
+.githooks/pre-commit --base <base> --candidate <commit>             # a pull request, from their common commit
+.githooks/pre-commit --direct --base <before> --candidate <commit>  # a push
+.githooks/pre-commit --initial --candidate <commit>                 # the first push: all the files
+```
+
+Details: [the limit of size](../.githooks/README.md).
 
 ## Context budget
 
@@ -206,28 +214,10 @@ to `progress/archive/<name>-<date>.md` and leaves a stub that points to it.
 Nothing is deleted. The staged-file size hook skips Markdown under
 `progress/archive/`, so the archive can be committed.
 
-## Gate modules and memory
+## Limits of the machine
 
-The standard `check.sh` lists the framework modules in execution order. It validates
-them before running any check and exits 2 on a missing or invalid module. Put new
-project checks in `quality_checks`. Keep the launcher separate from project logic.
-Projects with a customized launcher may use their own scripts under `scripts/check/`.
-
-The staged runner hashes inputs in chunks and writes command output to a temporary
-file. Only the diagnostic tail is loaded for a failure. The standard `--quiet` mode
-filters a temporary log, so allow space for the output on disk. For Cargo workspaces
-the runner defaults `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` to 2, respecting
-existing environment settings. Configure other nested runners in their project.
-
-The source of SMFF runs `tests/run-suites.sh` with four concurrent suites by default, or half
-the logical CPUs when that is fewer. Each lane takes the next suite nobody took; the
-ones in `SLOW_SUITES` go first, so keep there those that take longest. Set `HARNESS_CHECK_JOBS` to an integer from 1 to 32 to change this limit.
-`HARNESS_CHECK_SERIAL=1` takes precedence. Suites rendering into the project
-root always share one lane. Missing and unregistered suites fail the gate.
-Exported projects skip these framework suites unless they provide the runner.
-`HARNESS_CHECK_PART=2/4` runs the second of four parts, as CI does; all the parts together run every suite.
-
-### Local resource protection
+For Cargo workspaces `CARGO_BUILD_JOBS` and `RUST_TEST_THREADS` are 2 unless you set them. Configure other runners in their project.
+In the source of SMFF, `HARNESS_CHECK_JOBS` (1 to 32) says how many suites run at once: four, or half the logical CPUs when that is fewer.
 
 On POSIX the launcher starts a supervised process group at lower scheduling
 priority. File locks under the user's temporary directory admit one delivery

@@ -19,13 +19,12 @@ the code, and you do not take the implementer's word for what it does.
 - Ends with APPROVE or CHANGES REQUIRED and a defect list. `/done` records that answer, merges and closes the feature.
 
 ## Does not
-- Fix the defects it finds (that is `implementer`), or relax a requirement to make it pass.
+- Fix the defects it finds (that is the work of who built it), or relax a requirement to make it pass.
 - Review work it implemented in the same session.
 
 ## Rules
 - A check you did not run in this session is not evidence. Say what you ran and what you did not.
-- Under a team policy, record evidence and the closing review with the `workflow-*` commands; never invent a reviewer or a result.
-- Under a team policy, a full-SDD closing review is a human decision: an agent prepares it, and does not supply it.
+- Never invent a reviewer or a result.
 - Never waive a review, nor propose it: only the human does.
 
 ## Workflow
@@ -39,4 +38,4 @@ the code, and you do not take the implementer's word for what it does.
 
 ## Done when
 - [ ] Every `R<n>` has a verified test, or the gap is reported as a defect.
-- [ ] Your answer is with whoever runs `/done`, or the defects are with `implementer`.
+- [ ] Your answer is with whoever runs `/done`, or the defects are with who built it.

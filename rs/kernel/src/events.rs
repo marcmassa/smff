@@ -1,4 +1,4 @@
-//! `events.py`: tells what happens in the flow to the modules that listen. No listener changes the result of who tells it.
+//! Tells what happens in the flow to the modules that listen. No listener changes the result of who tells it.
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
@@ -10,8 +10,9 @@ use crate::{git_state, optional};
 
 pub type Fields = [(String, Value)];
 
-/// A file of the `listeners` of the catalogue. The binary gives those that it has; only those of an installed module are told.
+/// One of the `listeners` of a module of the catalogue. The binary gives those that it has; only those of an installed module are told.
 pub trait Listener {
+    /// Its module, and its name there.
     fn place(&self) -> (&'static str, &'static str);
 
     /// `properties` are for telemetry, and None sends nothing; `log` has only what the table knows, and is None for an event

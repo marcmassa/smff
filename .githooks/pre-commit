@@ -1,7 +1,7 @@
-#!/usr/bin/env python3
-"""Validate only staged authored files before commit."""
-import sys
-from token_limit import cli
-
-if __name__ == "__main__":
-    sys.exit(cli())
+#!/bin/bash
+# Before a commit: no authored file that is too large. What it asks and what it does not count: README.md.
+[[ $0 = */* ]] && here="${0%/*}/.." || here=..
+[ ! -L "$0" ] || here=. # a link in .git/hooks: Git calls it in the top folder of the worktree
+unset ROOT_DIR
+[ -f "$here/.agents/bootstrap.sh" ] || { echo "Commit blocked: $here/.agents/bootstrap.sh is missing, so the size of the files cannot be looked at. Restore it from Git" >&2; exit 2; }
+exec "$BASH" "$here/.agents/bootstrap.sh" program pre-commit "$@"

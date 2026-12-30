@@ -9,13 +9,13 @@ use kernel::workflow_store::{self as store, FEATURE_LIST};
 use kernel::{approval, look, spec_paths, spec_text};
 use proofs::{Decision, Judge, Verdict};
 
-use crate::{Services, Transition};
+use crate::Transition;
 
-pub(crate) fn unsupported<T>(policy: &Value) -> Found<T> {
-    wrong(format!("team_policy {} requires the team module, which is not supported here", kernel::python::repr(policy)))
-}
+/// What a project that had a team policy can still have.
+pub(crate) const RECORDS: &str =
+    "progress/work/ has records of `team`, which was retired: move them out of the project (Git has them)";
 
-/// An empty setting is no policy. A declared policy cannot fall back to structural gates.
+/// An empty setting is no policy. A declared one cannot fall back to structural gates.
 pub fn manifest(j: &Judge) -> Found<Value> {
     let path = j.root().join(MANIFEST);
     let Some(bytes) = look::read(&path, LIST)? else {
@@ -29,8 +29,11 @@ pub fn manifest(j: &Judge) -> Found<Value> {
     if data.dict().is_none() {
         return wrong(format!("{MANIFEST} must be an object"));
     }
-    if let Some(policy) = data.get("team_policy").filter(|p| p.is_true()) {
-        return unsupported(policy);
+    if data.get("team_policy").is_some_and(Value::is_true) {
+        return wrong(
+            "`team` was retired: stay on the version of before, or take `team_policy` out of .agents/agentic.json and move the \
+             records of progress/work/ out of the project (docs/workflow-contract.md)",
+        );
     }
     Ok(data)
 }
@@ -245,9 +248,8 @@ fn edge(a: &Transition<'_>, current: &str, sdd: bool) -> Found<()> {
     Ok(())
 }
 
-/// Use the feature from the caller's project snapshot. A supplied managed policy (never a CLI argument)
-/// requires HEAD verification when configured. Without one only proofs::judge may certify a full run.
-pub fn validate_transition(j: &Judge, a: &Transition<'_>, services: &Services<'_>) -> Found<Value> {
+/// Use the feature from the caller's project snapshot. Only proofs::judge may certify a full run.
+pub fn validate_transition(j: &Judge, a: &Transition<'_>) -> Found<Value> {
     let f = a.feature;
     let target = a.target;
     if !known(target) {
@@ -263,24 +265,14 @@ pub fn validate_transition(j: &Judge, a: &Transition<'_>, services: &Services<'_
     }
     store::refuse_incomplete(j.root())?;
     let settings = manifest(j)?;
-    let managed = a.policy != &Null;
-    if managed && target == "done" && full_required(&settings)? {
-        let (ok, why) = services.verified.passed(j, "HEAD")?;
-        if !ok {
-            return wrong(why);
-        }
-    }
     if let Some(pending) = f.get("pending_hook").filter(|v| **v != Null)
         && target != "blocked"
     {
         let event = str_of(if pending.dict().is_some() { pending.get("event").unwrap_or(&Null) } else { pending });
         return wrong(format!("failed lifecycle hook {event} requires explicit recovery (workflow-recover)"));
     }
-    if managed {
-        return services.policy.validate(j, a);
-    }
     if a.record.is_some() {
-        return wrong("work records require an active team_policy");
+        return wrong(RECORDS);
     }
     unmanaged(j, a, id, current, &settings)
 }

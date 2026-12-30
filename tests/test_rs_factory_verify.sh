@@ -1,8 +1,8 @@
 #!/usr/bin/env bash
-# FEAT-024 R2 to R8, phase 20. One commit, with who judges it. Only a temporary copy includes the program that asks.
+# FEAT-025, T9: a result is of its commit, and its queue loses nothing, with the program in Rust.
 set -euo pipefail
-export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}"
-export BASE_REGISTRY="${BASE_REGISTRY:-${CARGO_HOME:-$HOME/.cargo}/registry}"
+export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HOME/.cargo}"
 . "$(dirname "$0")/isolated.sh"
-cd "$(dirname "$0")/.."
-exec python3 -B tests/test_rs_factory_verify.py "$@"
+ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
+. "$ROOT_DIR/tests/bun.sh"
+bun_tests rs-factory-verify.test.js rs-factory-queue.test.js

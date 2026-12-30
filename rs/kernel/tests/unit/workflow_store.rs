@@ -29,7 +29,7 @@ fn r3_guarded_writes_and_journal() {
             write_state_json(&dir, &record, None, &Value::Null)?;
             assert_eq!(read_state_json(&dir, &record)?, Some(("null\n".into(), Value::Null)));
             write_state_json(&dir, &Name::new(JOURNAL)?, None, &Value::Null)?;
-            assert!(refuse_incomplete(&dir).unwrap_err().said().contains("workflow-rollback"));
+            assert!(refuse_incomplete(&dir).unwrap_err().said().contains("take the journal away"));
             Ok(())
         })
         .unwrap();

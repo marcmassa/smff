@@ -1,7 +1,7 @@
 // Approving a spec and starting its feature, beside its text in the tray of read.js. The form comes once the end of both was on the
 // screen, and sends their digest: with another one, all has to be read again.
 import { PARTS } from './act-decide.js';
-import { because, p, pill, pre, typed, warn } from './act-parts.js';
+import { because, p, pill, pre, warn } from './act-parts.js';
 import { decide } from './act.js';
 import { el, focus, icon, press, remark } from './draw.js';
 import { markdown } from './markdown.js';
@@ -67,16 +67,14 @@ export function part(one, shown) {
 /** Above the text: how the spec is, and what can be done with it. */
 export function standing() {
   if (!now) return null;
-  const { can, why, said, status, approval, roles, people, command, hidden, hook, order } = now.decision;
+  const { can, why, said, status, approval, hidden, hook, order } = now.decision;
   const by = approval && { by: approval.by };
   if (can === 'start') return el('div.asked.stand', remark('check', say('decide.ready', by)), pill('decide-start', { class: 'pill main' }, say('act.name.start'), '…'));
   if (order === 'order') return el('div.stand', remark('work', say('open.order', { who: '' })));
   if (!why && !can && order !== 'moved') return status === 'in_progress' && el('div.stand', remark('build', say('decide.started')), hook && [warn('decide.hook'), pre(hook)]);
   return el('div.asked.stand', order === 'moved' ? warn('decide.moved') : approval && warn('decide.stale', by),
     !can && !why ? null : can ? [changed && unread().length > 0 && warn('decide.changed'), remark('person', say('decide.waits')), hidden > 0 && remark('warn', count('decide.hidden', hidden))]
-      : [remark(why === 'team' ? 'team' : 'warn', because(why)), said && el('p', said)],
-    why === 'team' && [p(...(roles.length ? ['decide.roles', { roles: roles.join(', ') }] : ['decide.roles.unknown'])),
-      people.length > 0 && p('decide.people', { people: people.join(', ') }), p('decide.team.how'), typed(command)]);
+      : [remark('warn', because(why)), said && el('p', said)]);
 }
 
 function question(one) {

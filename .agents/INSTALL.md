@@ -5,7 +5,10 @@ steps 5 and 6. You do the rest. Read this whole page, then follow the steps in o
 
 - `<smff>` is the SMFF checkout containing this page. Given a URL, run `git clone <URL> <folder>` outside
   `<project>`, the installation folder.
-- You need Python 3.10 or later, Bash and Git.
+- You need Bash, Git 2.38 or later and the program of SMFF, which each computer has once. In `<smff>`,
+  `./.agents/bootstrap.sh program --version` prints `smff` and a digest when it is here. If not, run `./rs/build.sh` there: it needs Rust.
+  Without Rust, ask the person for the file and the order that another computer makes with `./rs/build.sh --pack=<target>`, and run that order in
+  `<smff>` ([both ways](../docs/framework-overview.md#the-program)). Install neither Rust nor a program from elsewhere without their yes.
 - Talk to the person in their language and in plain words. Write `PROJECT.md`, `README.md` and `DESIGN.md` in
   their language, headings too; SMFF's own files stay in English. Do not name SMFF in the project's own files (those
   three, `steering/`, `feature_list.json`).
@@ -58,12 +61,12 @@ in one plain sentence.
 | Known from | You choose | Where |
 |---|---|---|
 | Any project | the core and `factory`: each change verified in full, then merged | step 3: `--modules factory` |
-| Answer 6: someone else approves or reviews the work | `team` too: who approved what, with evidence. Its rules are off until the team agrees: say so | step 3: `--modules factory,team` |
+| Answer 6: someone else approves or reviews the work | nothing: the core records who approved and who reviewed. Names are declared; if they must be proved, a rule of the server that asks for an approved pull request | step 12: say it |
 | Four checks or more, or a Cargo workspace | `pace` too: light checks first, several at once. Off until the project declares `check_plan` (`docs/check-plan.md`) | step 3: add `,pace` |
-| To follow the work | `insight` too: a local log. Sessions need [a program](../docs/framework-overview.md#commands-in-rust) on each computer | step 3: add `,insight` |
+| To follow the work | `insight` too: a local log | step 3: add `,insight` |
 | To see all projects, or send work to agents | nothing: done from the copy of SMFF (`docs/panel.md` there), unless they ask for `panel`, `measures`, `orders` or `create` here | step 3: add them |
 | To install SMFF in others | `fleet` too: updates and removal there | step 3: add `,fleet` |
-| For whoever says yes to the work of agents | `changes` too, with that program | step 3: add `,changes` |
+| For whoever says yes to the work of agents | `changes` too | step 3: add `,changes` |
 | Any project | not `program`: the core has it | nothing |
 | Each language of "Technologies" in `PROJECT.md` | one implementer, with its folders | step 8: `--implementer` |
 | Each one with tests or a linter | one check | step 10: `suggest-checks` |
@@ -80,11 +83,11 @@ Done when it prints `Exported portable template to <project>` and `Modules: fact
 print `Kept as it was: README.md` (theirs stays, with no places to write) and `Added to .gitignore: <n> lines`;
 there, look now for [files Git does not see](#files-git-does-not-see). From here on, run every command in `<project>`.
 
-- `ERROR: nothing was written in <project>. In the way there:` and a list: see
+- `nothing was written: in the way there:` and a list: see
   [Something is in the way](#something-is-in-the-way), then run it again.
-- `needs the module 'fleet'`: `<smff>` is not a checkout of SMFF. Clone one.
-- `destination must not be inside the source repository`: the project cannot be inside `<smff>`. Clone SMFF elsewhere.
-- `destination parent <folder> does not exist`: create that folder with `mkdir -p`.
+- `this checkout does not have the module`: `<smff>` is not a checkout of SMFF. Clone one.
+- `the destination must not be inside the source repository`: the project cannot be inside `<smff>`. Clone SMFF elsewhere.
+- `the folder above <project> does not exist`: create it with `mkdir -p`.
 
 ## 4. Write the brief
 
@@ -163,8 +166,8 @@ marker line with its text, from `PROJECT.md` and, in a repository, from the code
 
 - `README.md` and `DESIGN.md`: in the person's language.
 - `steering/<name>.md`: the conventions every agent follows here. When there are none yet, delete that file: it is
-  SMFF's, still with its marker. Register each one you write, or no agent is told to read it:
-  `./.agents/bootstrap.sh add-steering <name> --applies-to '*'`.
+  SMFF's, still with its marker. Register each one you write in `"steering"` of `.agents/agentic.json`, or no agent is told to read it:
+  `{"name": "<name>", "file": "steering/<name>.md", "applies_to": ["*"]}`. Then run `./.agents/bootstrap.sh --all`.
 - `feature_list.json`: `"project"` is the project's name. Add the first features of `PROJECT.md`, in their order, such
   as `{"id": "FEAT-001", "name": "book-a-room", "title": "Book a room", "description": "<one sentence>", "type": "feat",
   "status": "pending", "sdd": true, "priority": "P0", "agent": "python-implementer", "sprint": "S1"}`, where
@@ -208,8 +211,8 @@ In their language, in a few lines:
 - each file you moved, and where it is now;
 - the first feature, and that typing `/spec` in a new session starts it: `/harness-spec` in Cursor; in Codex and
   Antigravity, that asking "Follow .agents/commands/spec.md" does;
-- when others work on it: that each one runs `./.agents/bootstrap.sh --all --yes` once after getting the project from
-  Git, which does not carry the files of the CLIs;
+- when others work on it: that each computer needs the program once, and that each person runs `./.agents/bootstrap.sh --all` after
+  getting the project from Git, which does not carry the files of the CLIs. Until then their checks stop and say what to run;
 - that they restart their CLI (close it and open it here).
 
 With more than one of `main`, `master`, `trunk` and `develop`, ask which one receives finished work, and write it:
@@ -243,7 +246,7 @@ what moved where. Then run the step again.
 
 In a repository, after step 3, run `git status --short --ignored`. Each `!! <path>` is ignored by Git.
 
-- `.harness/`, `__pycache__/` and the folders of the CLIs (`.claude/`, `.gemini/`, ...) are ignored on purpose. Of
+- `.harness/` and the folders of the CLIs (`.claude/`, `.gemini/`, ...) are ignored on purpose. Of
   `.harness/`, commit only `.harness/installed.json`, the record of what was installed. A rule of the team can hide it: `git add -f
   .harness/installed.json` works in both cases. The rest stays on this machine, `.harness/generated.json` too.
 - Any other path that SMFF wrote, such as `specs/`, is hidden by a rule of the team: `git check-ignore -v <path>`
@@ -258,7 +261,7 @@ In a repository, after step 3, run `git status --short --ignored`. Each `!! <pat
 
 ## The person says no
 
-In a repository, this gives them back their branch, if `.agents/lib/update.py` exists in `<smff>`.
+In a repository, this gives them back their branch.
 `update-remove` takes out only the files of SMFF that nobody changed, and keeps a copy in `.harness/backups/`; its first run changes nothing and prints the code of the plan.
 
 ```
@@ -288,5 +291,6 @@ says how far the install got:
 - `init: FRESH` and `PROJECT.md` still has its markers: go on with step 2, then step 4.
 - `init: FRESH` and `PROJECT.md` agreed, or no `PROJECT.md` at all (an older install): go on with step 8.
 - `init: ADAPTING`: go on with step 9. `init: PARTIAL`: follow the manual path of `.agents/commands/init.md`.
-- No `init:` line: it is installed. Do not export again: update it. If `.agents/lib/update.py` exists in `<smff>`, `docs/maintenance.md` there says how. Tell the
+- No `init:` line: it is installed. Do not export again: update it, as `docs/maintenance.md` of `<smff>` says. Tell the
   person, and stop.
+- `No program was run`: this computer has not the program of that project. Run the order that it prints.

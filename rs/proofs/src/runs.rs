@@ -370,6 +370,28 @@ fn end(root: &Path, judge: Option<&Judge>, began: &str, full: bool) -> Found<Str
     Ok(String::new())
 }
 
+/// What `check` keeps from the beginning of a whole run for its end: `began ...`, or why it can prove nothing.
+pub fn began(root: &Path, running: &str) -> Found<String> {
+    judge::of(root, running)?;
+    begin(root, repository(root)?)
+}
+
+/// Keep the pass of a whole run that passed. It gives why it does not count, or nothing.
+pub fn passed(root: &Path, running: &str, began: &str, full: bool) -> Found<String> {
+    end(root, Some(&judge::of(root, running)?), began, full)
+}
+
+/// Take away the pass of the code of a run that failed. If it cannot be known which, or written, all of them go (E5).
+pub fn failed(root: &Path, began: Option<&str>) -> Found<()> {
+    if let Some(began) = began
+        && end(root, None, began, false).is_ok()
+    {
+        return Ok(());
+    }
+    let store = Store::of(root)?;
+    if safe_fs::exists(&store.folder, &store.name)? { safe_fs::remove(&store.folder, &store.name) } else { Ok(()) }
+}
+
 /// begin prints the opaque start line consumed by end. An ineligible run explains why, a failed run invalidates its pass.
 pub(crate) fn main(args: &[String], running: Option<&str>) -> Found<u8> {
     let [action, root, rest @ ..] = args else { return wrong("proof-run needs begin or end and the project folder") };

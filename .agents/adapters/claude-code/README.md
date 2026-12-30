@@ -10,8 +10,7 @@ Claude Code's native config format:
 
 ## How it is rendered
 
-`./.agents/bootstrap.sh claude-code` (or equivalently
-`./.agents/adapters/_common/render.py --cli claude-code --root .`) reads
+`./.agents/bootstrap.sh claude-code` reads
 `.agents/agentic.json`, applies `project_detect` rules, and writes all four
 file groups. No LLM is involved.
 

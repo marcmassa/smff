@@ -6,11 +6,20 @@ edition.workspace = true
 [dependencies]
 base = { path = "../base" }
 kernel = { path = "../kernel" }
-log = { path = "../log" }
 insight = { path = "../insight" }
 flow = { path = "../flow" }
 briefs = { path = "../briefs" }
 look = { path = "../look" }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "event", "stdio", "time"] }
+signal-hook = { version = "=0.3.18", default-features = false }
+
+[features]
+probe = []
+
+[[example]]
+name = "orders_probe"
+path = "tests/probe/probe.rs"
+required-features = ["probe"]
 
 [lints]
 workspace = true

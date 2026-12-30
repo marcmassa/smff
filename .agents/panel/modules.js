@@ -10,7 +10,7 @@ import { clockwork, page, waiting } from './play.js';
 import { count, has, say } from './text.js';
 
 const SIDES = ['right', 'left', 'top', 'bottom'];
-const ICONS = { team: 'team', factory: 'shield', insight: 'chart', fleet: 'fleet', panel: 'panel', measures: 'gauge', orders: 'task', create: 'plus' }; // any other has the one of a feature
+const ICONS = { factory: 'shield', insight: 'chart', fleet: 'fleet', panel: 'panel', measures: 'gauge', orders: 'task', create: 'plus' }; // any other has the one of a feature
 // Who can take part: its icon and its place, from 0 to 100, along the work and across it.
 const WHO = { person: ['person', 9, 50], writer: ['doc', 29, 17], builder: ['build', 29, 83], core: ['origin', 50, 50], reviewer: ['eye', 50, 17], insight: ['chart', 50, 83],
   factory: ['shield', 71, 17], checks: ['task', 71, 83], main: ['branch', 88, 50] };
@@ -156,7 +156,7 @@ function moments(modules, projects) {
     el('div', el('ol.steps', steps.map(([from, to], index) => el('li', press('modules-step', { 'data-id': index, 'aria-current': index === step ? 'step' : null }, el('i', index + 1),
       el('span', el('small', nameOf(from), ' → ', nameOf(to)), rich(say(`step.${moment}.${index + 1}`))))))),
     press('modules-play', { class: 'chip' }, icon(timer ? 'pause' : 'play'), say(timer ? 'play.pause' : 'play.play')),
-    el('p', icon('chart'), say('also.insight')), ['feature', 'review'].includes(moment) && el('p', icon('team'), say('also.team')), lacking && el('p', icon('warn'), say('also.factory', { names: lacking })))));
+    el('p', icon('chart'), say('also.insight')), lacking && el('p', icon('warn'), say('also.factory', { names: lacking })))));
 }
 
 export function modules(data) {

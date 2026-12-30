@@ -53,93 +53,69 @@ Agent (implementer):
 | **Customizable agent behavior** | Steering files tune per-role directives; lifecycle hooks automate SDD transitions |
 | **Repeatable process** | Every feature with a spec, every sprint, every team member follows the same spec→approve→implement→done flow |
 
----
-
----
 
 ## Modules
 
 The core is what every project needs: the workflow from `pending` to `done` with its approval and its proofs,
 `./check.sh` and the staged checks, the adapters for each CLI, specs and the `/spec`, `/approve`,
-`/implement` and `/done` commands. Eleven modules add the rest. A project takes the core and the modules it
-lists. With no list it takes all eleven.
+`/implement` and `/done` commands. Ten modules add the rest. A project takes the core and the modules it
+lists. With no list it takes all ten.
 
 | Module | What it adds | Who needs it |
 |---|---|---|
-| `team` | Work records with an owner, evidence, handoffs and reviews a provider can authenticate | Teams that must show who approved and who reviewed |
 | `factory` | Full verification of commits in the background, merges that must pass it, and a command for defects | Any project with a slow full suite or several branches at once |
 | `pace` | A plan for the project checks, off until the project turns it on: light ones first, then heavy ones. Cargo checks for only the packages a change reaches | Projects with several checks and a slow delivery, or with a large Cargo workspace |
 | `insight` | A local log of what happens, with its agents and tests; reports for the person; opt-in telemetry and digests of the progress logs | Projects that a panel shows, that measure the flow or that have long logs |
-| `fleet` | Updates, removal, releases (with `team` too), pilots and the adapter capability matrix | Whoever maintains several installed projects |
+| `fleet` | Installing SMFF in other projects, updates, removal and what each CLI enforces | Whoever maintains several installed projects |
 | `panel` | A local page that shows every project, its features, agents and reports, and runs in them what the person confirms, as an update or an approval | No project, as it opens from the copy of SMFF, unless the person asks |
 | `measures` | One more view in the page of the panel, which it needs: how long the work takes, how often it goes back and how good its tests are | Whoever has the panel and wants to see how the work goes |
 | `orders` | The command that sends an order to Claude Code or Codex, with a permission and a limit of time, and stops or continues it. With the panel, also a view of its page | No project, as it is used from the copy of SMFF, unless the person asks |
 | `create` | The command that makes a new project from a name and a few words, and sets it up once its documents are written, with `fleet`, `panel` and `orders` | No project, as it is used from the copy of SMFF, unless the person asks |
-| `program` | Nothing: every project has [what runs the commands in Rust](#commands-in-rust). The name stays for the lists that have it | Nobody has to choose it |
-| `changes` | The command that lists what waits outside the main line, shows what each change has and how it is, keeps remarks, saves it and gives the next command to let it in, with [a program](#commands-in-rust) | Whoever says yes to the work of agents |
+| `program` | Nothing: every project has [what runs the program](#the-program). The name stays for the lists that have it | Nobody has to choose it |
+| `changes` | The command that lists what waits outside the main line, shows what each change has and how it is, keeps remarks, saves it and gives the next command to let it in | Whoever says yes to the work of agents |
 
-One panel is enough for all the projects of a computer: open it from the copy of SMFF, and do not install it in them. If `.agents/lib/panel.py`
-exists, `docs/panel.md` says how to use it. If `.agents/lib/orders.py` exists, `docs/orders.md` says how to send an order; it works without the panel.
-If `.agents/lib/create.py` exists, `docs/create.md` says how to create a project, on the page or in a terminal.
-If `docs/changes.md` exists, it says how to look at what waits, save it and let it in.
-
-Sizes of an export (sum of file sizes, with its inventory; 1 KB is 1,000 bytes; the template's own tests and specs are not exported):
-
-| Modules | Size | Files |
-|---|---|---|
-| none (core only) | 815 KB | 158 |
-| `factory` | 857 KB | 162 |
-| `factory`, `insight` | 981 KB | 176 |
-| all eleven | 2,231 KB | 305 |
-
-The panel is the largest module, and never more than 580 KB.
+One panel is enough for all the projects of a computer: open it from the copy of SMFF, and do not install it in them.
+The program has the code of all the modules. One that a project does not list is not there for it: its commands say which module is missing,
+exit 2, and its page of `docs/` is not installed.
 
 How to choose and change them: [customization](framework-customization.md#choosing-and-changing-modules).
 
-## Commands in Rust
+**The module `team` was retired**: work records with an owner, handoffs, evidence for each requirement and review by GitHub. What is left is in
+[the workflow contract](workflow-contract.md): who approved, who reviewed, and the checks. A project with an active `team_policy` cannot
+update ([what it can do](maintenance.md#from-a-version-in-python)).
 
-Two commands are written in Rust: `on-agent`, the hook that notes the sessions, turns and sub-agents of an agent CLI in the
-local log, only for projects with the module `insight`; and `changes`, for whoever says yes to the work of agents.
+## The program
 
-- **An update** from a version with that hook in Python takes the Python away, and the program does its work.
-- **Without the program** on this computer, also after an update that asks for another one, the hook writes nothing and says
-  nothing. The plan of the update, `program --version` and the panel say it. All else works, with its lines in the log.
-- **Going back**, to the version of before or to the commit before the update, returns the hook in Python. It needs no
-  program and no Rust. The programs that you have stay where they are.
+All the commands of SMFF are in one program, written in Rust. A computer has it once for each version, for all its projects.
+A project has no source nor program: only a launcher, and the digest of the source that it asks for. It needs no Python, Rust or bun.
 
-Every project has two files for this, a launcher and the fingerprint of the source it needs, and no Rust source or executable.
-
-To try it, run this in the project.
+To see if this computer has it, run this in the project. It prints `smff` and the digest.
 
 ```sh
 ./.agents/bootstrap.sh program --version
 ```
 
-**If the requested version has not been built on this machine**, the command exits with code 2 and prints `./rs/build.sh <source-digest>`.
-Run the exact line it prints in a trusted SMFF checkout with Rust and Cargo installed.
-The 64-character fingerprint selects the source from Git history. If the source had no commit,
-use the original checkout while it still has that source.
+**Without it** every command and every check exits 2 and prints the order that brings it. The hooks of an agent do not
+stop it, so editing goes on, but nothing is recorded. The hook before a commit refuses, as it cannot look.
 
-To build the current source, run this in the SMFF checkout.
+### With Rust: build it
 
-```sh
-./rs/build.sh
-```
-
-The build is offline. If crates are missing, run the printed `cargo fetch` line when online,
-then repeat the build. Use the path it gives you for an older version. For the current checkout, run
+In a checkout of SMFF that you trust, with Rust and Cargo:
 
 ```sh
-cargo fetch --locked --manifest-path=rs/Cargo.toml
+./rs/build.sh                    # the source of this checkout
+./rs/build.sh <source-digest>    # the one that a project asks for: it prints this whole line
 ```
 
-Only crates.io is supported for now. A mirror puts the downloads where the build cannot find them.
-Retry the version command in the project. It should print `smff` and the source fingerprint.
+The second takes the source from the history of Git. If that source was never in a commit, build it in the checkout that has it.
+The build is offline. If crates are missing, run the `cargo fetch` line that it prints, once, with network. Only crates.io is supported.
 
-**A computer without Rust** takes the program from one that has it. There, `./rs/build.sh --pack` makes a file for
-computers of its own kind, `--pack=<target>,<target>` one for each kind named, and prints the whole order. It offers only
-the kinds where the program was run, in `rs/targets.txt`. Send both by a way you trust,
-and run the order in the SMFF checkout or in a project that has this version. It needs neither Rust nor network.
+### Without Rust: take it from another computer
+
+On a computer with Rust, in a checkout of the same version, `./rs/build.sh --pack` makes a file for computers of its own kind,
+`--pack=<target>,<target>` one for each kind named, and prints the whole order. It offers only
+the kinds where the program was run, in `rs/targets.txt`. Send both by a way that you trust,
+and run the order in the SMFF checkout or in a project of this version. It needs neither Rust nor network.
 
 ```sh
 ./.agents/bootstrap.sh program --take=<file> --source=<source> --target=<target> --digest=<sha256>
@@ -147,12 +123,12 @@ and run the order in the SMFF checkout or in a project that has this version. It
 
 It takes the file only if the order, the computer and the program agree. If not, it says why and changes nothing.
 
-**Where it lives.** Versions share a private store outside your projects, under
-`$XDG_DATA_HOME/smff/programs` or `~/.local/share/smff/programs`. To choose another,
-set `SMFF_PROGRAMS` to the same absolute path for the build and the command.
+### Where it is, and other refusals
 
-**Other refusals** also exit with code 2. Nothing ran. If the store is shared, use a private
-directory (mode 700) under folders only you can write. If a receipt or executable changed,
-check the named file before removing it and rebuilding. If the launcher or source fingerprint
-changed, resolve the installation conflict first. Rebuilding cannot repair those two files.
+It is in a private folder out of your projects: `$XDG_DATA_HOME/smff/programs`, or `~/.local/share/smff/programs`. To choose another,
+set `SMFF_PROGRAMS` to the same absolute path for the build and for the commands. Others must not be able to write in it, nor in the
+folders above: mode 700.
 
+The launcher looks at all this each time, and with any doubt runs nothing and exits 2. If the program or its receipt changed, look at the file
+that it names, delete it and build or take it again. If a file of `.agents/program/` is not as it was installed, solve that
+first with `update-plan`: to build again does not repair them.

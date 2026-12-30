@@ -99,7 +99,12 @@ function draw() {
   const pending = data ? sum(data.projects, (one) => waits(one).length) : 0;
   document.title = pending ? `(${pending}) SMFF` : 'SMFF';
   renew(at('bar'), bar(view, secret));
-  renew(at('notice'), notice(view));
+  const notices = notice(view);
+  if (data?.actions_why) {
+    const message = LANGUAGE === 'es' ? 'Podrían faltar acciones en curso.' : 'Some running actions may be missing.';
+    notices.push(el('div.notice', { role: 'status' }, icon('warn'), el('p', message, ' (', data.actions_why, ')')));
+  }
+  renew(at('notice'), notices);
   if (seen !== view) {
     VIEWS[seen]?.stop?.();
     if (seen) scrollTo(0, 0);
@@ -135,6 +140,9 @@ async function tell(path, body) {
   try {
     const answer = await reach(path, address().secret, body);
     const said = await answer.json().catch(() => null);
+    if (!answer.ok && said?.why === 'cli' && said.excluded) {
+      return { why: say('act.why.excluded', { folder: said.excluded }) };
+    }
     return answer.ok ? { said } : { why: said?.why || { 403: 'refused', 404: 'gone' }[answer.status] || 'request' };
   } catch {
     return { why: 'silent' };

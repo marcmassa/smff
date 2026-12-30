@@ -1,4 +1,4 @@
-//! `spec_paths.py`: where the spec of a feature is. `<ID>-<name>/` is the form of today; `<name>/`, the one of before, is
+//! Where the spec of a feature is. `<ID>-<name>/` is the form of today; `<name>/`, the one of before, is
 //! found only while the other is not there. A feature is its entry of `feature_list.json`, which can lack anything.
 use std::path::{Path, PathBuf};
 

@@ -1,4 +1,4 @@
-//! `approval.py`: the digests that an approval of a spec is bound to.
+//! The digests that an approval of a spec is bound to.
 use std::path::Path;
 
 use base::digest::sha256;

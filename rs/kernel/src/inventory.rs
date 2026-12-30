@@ -1,4 +1,4 @@
-//! The framework versions and the baseline of the files it installed, as in inventory.py.
+//! The framework versions and the baseline of the files it installed.
 use std::ffi::CStr;
 use std::fs::Metadata;
 use std::os::fd::OwnedFd;
