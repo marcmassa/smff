@@ -303,16 +303,17 @@ impl Integration<'_> {
         let place = home(root)?;
         locks(&place)?;
         let mut held = holding(root, &place)?;
+        let place = held.place.clone();
         held.integrating = true;
         locks(&held.place)?;
         self.caller.again()?;
         let owner = Name::new("integrate.owner")?;
         safe_fs::replace(&held.place, &owner, format!("PID {}", std::process::id()).as_bytes())?;
-        let _owner = Owner(&held.place, owner);
+        let _owner = Owner(&place, owner);
         let default = format!("Merge branch '{branch}'");
         let message = message.filter(|s| !s.is_empty()).unwrap_or(&default);
         let mut refused = Some(topic.clone());
-        let result = self.attempt(&held, branch, &topic, message, &mut refused);
+        let result = self.attempt(&mut held, branch, &topic, message, &mut refused);
         if let Some(id) = refused {
             self.event(&id, "refused");
         }
@@ -321,7 +322,7 @@ impl Integration<'_> {
 
     fn attempt(
         &mut self,
-        held: &Held,
+        held: &mut Held,
         branch: &str,
         topic: &str,
         message: &str,
@@ -356,6 +357,7 @@ impl Integration<'_> {
                     )?;
                     return Ok(1);
                 }
+                held.zones = kernel::candidate::tree_entry(root, &new, "tests/zones.txt")?.map(|_| old.clone());
                 let code = self.judge(held, &new)?;
                 if code != 0 {
                     writeln!(

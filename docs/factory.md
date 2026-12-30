@@ -99,6 +99,8 @@ the worktree that has `main` checked out, whose files follow, or as a ref update
 does not merge cleanly, or whose merge fails, leaves `main` where it was; when `main` moved
 during the verification, the merge is built and verified again on the new tip, three times at most. So `integrate`
 only puts in `main` commits that passed, and the transition to `done` takes that run as its proof.
+A repository whose tests have a list of zones, as that of SMFF, is told the tip in `SMFF_ZONES`, and its `check.sh` may run only the suites of
+what changed. That result is `zones`, not a pass: `verify --status` gives 3. Before you publish, run `verify`.
 `integrate --queue BRANCH` and `integrate --drain` process several branches in order (the queue
 lives in the verification place, shared by every worktree), one
 failure not stopping the next; `integrate --status` lists the branches with work `main` lacks

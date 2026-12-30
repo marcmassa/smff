@@ -141,6 +141,31 @@ class IntegrateTest(RepositoryTest):
         self.assertIn('src/b.txt', files)
         self.assertIn('src/c.txt', files)
 
+    def test_a_merge_by_zones_is_told_the_tip_and_never_counts_as_a_whole_one(self):
+        """FEAT-025, R14 and R15."""
+        self.write('check.sh', '#!/bin/sh\necho "$SMFF_ZONES|$SMFF_ZONES_FROM" > "{}/told"\n'.format(self.place.name))
+        self.write('tests/zones.txt', 'x\n')
+        self.git('add', '-A')
+        self.git('commit', '-q', '-m', 'zones')
+        told, tip = Path(self.place.name) / 'told', self.git('rev-parse', 'main')
+        self.branch('one', 'b.txt', 'b\n')
+        with mock.patch.dict(os.environ, SMFF_ZONES='0' * 40):  # of who calls: it is not for this
+            out = io.StringIO()
+            self.assertEqual(integrate.integrate(self.root, 'one', out=out), 0)
+        self.assertIn('its zones verified', out.getvalue())
+        self.assertEqual(told.read_text(), '{}|{}\n'.format(tip, self.root.resolve()))
+        merge = self.git('rev-parse', 'main')
+        self.assertEqual(verify.results(self.root)[merge]['result'], 'zones')
+        self.assertFalse(verify.passed(self.root, merge)[0])
+        self.assertEqual(verify.status(self.root, merge, io.StringIO()), 3)
+        verify.queue(self.root, merge)
+        told.unlink()
+        self.assertEqual(verify.drain(self.root, io.StringIO()), 0)
+        self.assertFalse(told.exists(), 'the hooks do not verify it again')
+        with mock.patch.dict(os.environ, SMFF_ZONES=tip):
+            self.assertEqual(verify.run(self.root, merge, out=io.StringIO()), 0)
+        self.assertEqual((told.read_text(), verify.passed(self.root, merge)[0]), ('|\n', True))
+
     def test_a_verified_tree_whose_run_was_not_kept_as_a_proof_is_verified_again(self):
         tip = self.branch('feature', 'src/b.txt', 'b\n')
         self.assertEqual(verify.run(self.root, tip, out=io.StringIO()), 0)

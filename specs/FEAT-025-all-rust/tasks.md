@@ -10,13 +10,13 @@
 # Stage A — What makes the rest faster
 
 ## Phase 1 — Tests by zone, by hand
-- [ ] **T1** — The function, the command `zones`, the list, and `SMFF_ZONES` in `run-suites.sh` _(R14)_
-- [ ] **T2** — Tests: one zone, two; a file without a line, one that all use, one moved, a broken list, no program: these run everything _(R14)_
+- [x] **T1** — The function, the command `zones`, the list, and `SMFF_ZONES` in `run-suites.sh` _(R14)_
+- [x] **T2** — Tests: one zone, two; a file without a line, one that all use, one moved, a broken list, no program: these run everything _(R14)_
 
 ## Phase 2 — A merge by zones
 *After 1. `integrate.py`, `verify.py`, `result.sh`, `rs/{factory,proofs}`.*
-- [ ] **T3** — In both languages: `integrate` gives the tip; the result says `zones` or `whole` _(R14, R15)_
-- [ ] **T4** — Tests: `zones` is never taken as whole, by `verify --status`, a later merge, or an old reader; its commit is not queued again _(R15)_
+- [x] **T3** — In both languages: `integrate` gives the tip; the result says `zones` or `whole` _(R14, R15)_
+- [x] **T4** — Tests: `zones` is never taken as whole, by `verify --status`, a later merge, or an old reader; its commit is not queued again _(R15)_
 
 ## Phase 3 — bun in the suites
 *After 1. `run-suites.sh`, CI, `tests/bun/`.*

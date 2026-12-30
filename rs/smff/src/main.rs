@@ -78,7 +78,7 @@ const UNITS: &[Serve] = &[
     (&[], briefs::serve),
     (&[], team::serve),
     (&[], render::serve),
-    (&[], gates::serve),
+    (&[(Class::Other, Group::Gates, &["zones"])], gates::serve),
     (&[], shell::serve),
     (&[], update::serve),
     (&[], release::serve),

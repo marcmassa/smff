@@ -206,8 +206,9 @@ class DeadTests(AddTest):
         with mock.patch.object(panel_add.subprocess, 'Popen', lambda *args, **more: began.append(whole(*args, **more)) or began[-1]), \
                 mock.patch.object(panel.Server, 'serve_forever', interrupted), mock.patch.object(panel.signal, 'signal'), mock.patch('builtins.print'):
             panel.serve(0, str(self.project))
-            self.addCleanup(began[0].kill)
-            self.assertEqual(began[0].wait(5), -9)
+            [asked] = [one for one in began if one.args[0] == sys.executable]  # the panel also asks Git, about its projects
+            self.addCleanup(asked.kill)
+            self.assertEqual(asked.wait(5), -9)
 
 
 class ListTests(AddTest):

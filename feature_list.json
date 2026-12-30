@@ -455,7 +455,7 @@
       "title": "The gates in Rust, built and not switched",
       "description": "checks, pace, proofs, flow and factory in Rust, compared with the Python case by case. No project uses them until FEAT-025 switches them.",
       "type": "feature",
-      "status": "in_progress",
+      "status": "done",
       "sdd": true,
       "priority": "P1",
       "agent": "implementer",

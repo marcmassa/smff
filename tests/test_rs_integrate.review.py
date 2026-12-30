@@ -27,6 +27,25 @@ class Receive(Repo):
         self.assertEqual(results(self.world), {})
         self.assertEqual(head(self.world), self.head)
 
+    def test_r14_r15_zones(self):
+        put(self.root / 'tests/zones.txt', b'x')
+        tip = commit(self.world, 'tests/zones.txt')
+        topic = self.topic(check=b'#!/bin/sh\necho "$SMFF_ZONES|$SMFF_ZONES_FROM"\n')
+        self.call('topic', SMFF_ZONES='0' * 40)
+        self.merged(topic, tip)
+        merge = head(self.world)
+        row = results(self.world)[merge]
+        told = Path(row['log']).read_text()
+        self.assertTrue(told.startswith(tip + '|/'), told)
+        self.assertEqual((row['result'], row['exit']), ('zones', 0))
+        self.assertEqual([e['result'] for e in self.events() if e['event'] == 'verification finished'], ['unknown'])
+        verify = [RS[0], 'verify', '--root', '.']
+        self.assertEqual(ask(self.world, [*verify, '--status', merge])[0], 3)
+        self.assertEqual([ask(self.world, [*verify, *args])[0] for args in (['--queue', merge], ['--drain'])], [0, 0])
+        self.assertEqual(results(self.world)[merge], row, 'the hooks do not verify it again')
+        self.assertEqual(ask(self.world, [*verify, merge], SMFF_ZONES=tip)[0], 0)
+        self.assertEqual((results(self.world)[merge]['result'], Path(row['log']).read_text()), ('pass', '|\n'))
+
     def test_r4_index_lock(self):
         self.topic()
         put(self.root / '.git/index.lock', b'')

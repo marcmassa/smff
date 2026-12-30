@@ -1,0 +1,69 @@
+// FEAT-025, R14: which suites run-suites.sh runs with SMFF_ZONES, and that the list says what it must.
+import { afterAll, expect, test } from 'bun:test'
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { tmpdir } from 'node:os'
+import { join } from 'node:path'
+
+const ROOT = join(import.meta.dir, '../..')
+const runner = readFileSync(join(ROOT, 'tests/run-suites.sh'), 'utf8')
+const root = mkdtempSync(join(tmpdir(), 'zones-'))
+afterAll(() => rmSync(root, { recursive: true, force: true }))
+
+/** Three suites that do nothing, and a program that says `answer` and ends with `code`; null: there is none. */
+function ran(answer, code = 0, env = { SMFF_ZONES: 'abc' }) {
+  const at = mkdtempSync(join(root, 'one-'))
+  mkdirSync(join(at, 'tests'))
+  writeFileSync(join(at, 'tests/run-suites.sh'), runner.replace(/^SUITES=.*$/m, 'SUITES="test_a test_b test_c"').replace(/^SLOW_SUITES=.*$/m, 'SLOW_SUITES="test_b"'))
+  writeFileSync(join(at, 'tests/isolated.sh'), '')
+  for (const name of ['a', 'b', 'c']) writeFileSync(join(at, `tests/test_${name}.sh`), '. "$(dirname "$0")/isolated.sh"\n[ -z "${SMFF_ZONES:-}" ]\n')
+  if (answer !== null) {
+    mkdirSync(join(at, '.agents/program'), { recursive: true })
+    writeFileSync(join(at, '.agents/program/said'), answer)
+    writeFileSync(join(at, '.agents/program/run.sh'), `echo "$@" > "$1/asked"; cat "$1/.agents/program/said"; exit ${code}\n`)
+  }
+  const done = Bun.spawnSync(['bash', join(at, 'tests/run-suites.sh')], { env: { PATH: process.env.PATH, TMPDIR: at, ...env }, stderr: 'pipe' })
+  const out = done.stdout.toString()
+  return { at, code: done.exitCode, out, suites: [...out.matchAll(/\[PASS\] (\S+)/g)].map((one) => one[1]).join(' ') }
+}
+
+test('r14 only the suites of the zones run, and it says so', () => {
+  const said = ran('zones always x\nsuites test_a test_c\n')
+  expect(said).toMatchObject({ code: 0, suites: 'test_a test_c' })
+  expect(said.out).toContain('Only zones always x')
+  expect(readFileSync(join(said.at, 'asked'), 'utf8')).toBe(`${said.at} zones --root ${said.at} abc\n`)
+})
+
+test('r14 with any doubt every suite runs', () => {
+  const doubts = {
+    'it says all': ['all "x is of no zone"\n'], 'it fails': ['zones a\nsuites test_a\n', 2], 'no program': [null], 'nothing': [''],
+    'no suites': ['zones a\n'], 'empty suites': ['zones a\nsuites \n'], 'another order': ['suites test_a\nzones a\n'],
+    'a suite that is none': ['zones a\nsuites test_a test_gone\n'], 'nobody asks': ['zones a\nsuites test_a\n', 0, {}],
+  }
+  for (const [name, given] of Object.entries(doubts)) expect([name, ran(...given).suites]).toEqual([name, 'test_a test_b test_c'])
+})
+
+const lines = readFileSync(join(ROOT, 'tests/zones.txt'), 'utf8').split('\n').filter((line) => line && !line.startsWith('#')).map((line) => line.split(/\s+/))
+const patterns = lines.filter(([kind]) => kind === 'files').flatMap(([, , ...names]) => names)
+const holds = (pattern, name) => {
+  const [start, end] = pattern.split('*')
+  if (end === undefined) return name === pattern || (pattern.endsWith('/') && name.startsWith(pattern))
+  return name.length >= start.length + end.length && name.startsWith(start) && name.endsWith(end) && !name.slice(start.length, name.length - end.length).includes('/')
+}
+const files = Bun.spawnSync(['git', 'ls-files'], { cwd: ROOT }).stdout.toString().trim().split('\n')
+
+test('r14 what every part uses is of no zone', () => {
+  const all = files.filter((name) => /^rs\/(kernel|base|smff|gates)\/|Cargo\.(toml|lock)$|^\.agents\/(bootstrap\.sh|lib\/(bootstrap|checks\/)|schemas\/modules\.json)|^check\.sh$|^tests\/(run-suites|isolated|bun)\.sh$|^tests\/(zones\.txt|bun\/git\.js|rust_\w+\.py|\w+_support\.py)$/.test(name))
+    // The parts of a zone have these: their own Cargo file, and the helpers that only its suites use.
+    .filter((name) => !/^(rs\/(?!kernel|base|smff|gates)\w+|panel-rs)\/Cargo|^tests\/(orders|panel|create|report|markdown|test_changes)_\w*support\.py$/.test(name))
+  expect(all.length).toBeGreaterThan(50)
+  expect(all.filter((name) => patterns.some((pattern) => holds(pattern, name)))).toEqual([])
+})
+
+test('r14 each line names something that exists, and each suite is registered', () => {
+  const registered = runner.match(/^SUITES="(.*)"$/m)[1].split(' ')
+  const suites = lines.filter(([kind]) => kind === 'suites').flatMap(([, , ...names]) => names)
+  expect(suites.filter((name) => !registered.includes(name))).toEqual([])
+  expect(suites).toContain('test_zones')
+  const coming = /^tests\/(order\*\.js|bun\/order\*\.test\.js)$/ // written with the pieces of stage B
+  expect(patterns.filter((pattern) => !coming.test(pattern) && !files.some((name) => holds(pattern, name)))).toEqual([])
+})

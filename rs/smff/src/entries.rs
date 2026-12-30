@@ -17,6 +17,7 @@ pub enum Group {
     Merges,
     Log,
     Changes,
+    Gates,
     Team,
 }
 
@@ -51,6 +52,8 @@ const fn catalogue(units: usize) -> &'static [Entry] {
         // Also account for the existing changes command, private worker
         // and flow's team diagnostics. None is a new public entry.
         ("changes", Other, Changes),
+        // Which suites of SMFF a change needs. Only tests/run-suites.sh asks.
+        ("zones", Other, Gates),
         ("check-worker", Gate, Checks),
         ("workflow-init", Gate, Team),
         ("workflow-scope-change", Gate, Team),

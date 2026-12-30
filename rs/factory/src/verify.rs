@@ -30,10 +30,10 @@ use crate::tree::{self, commit_of, home, put, spelled, tree_of};
 
 pub(crate) const RESULTS: &str = "verified.json";
 const TAIL: usize = 40;
-/// Of the end of a log, to look for its last lines.
+/// Of the end of a log.
 const LAST: u64 = 1 << 20;
 const STEP: Duration = Duration::from_millis(50);
-/// How long a check has to stop what it started. A terminal gives its signal to both, so first it is only waited for.
+/// How long a check has to stop what it started. A terminal gives its signal to both: first it is only waited for.
 const GRACE: [Duration; 2] = [Duration::from_secs(3), Duration::from_secs(15)];
 
 pub(crate) fn replacements(root: &Path) -> Found<String> {
@@ -57,7 +57,7 @@ pub struct Caller {
 }
 
 impl Caller {
-    /// An error if the program that runs is not the one that `asked` needs, or if `root` is no worktree of its repository.
+    /// An error if the program that runs is not the one that `asked` needs, or `root` is no worktree of its repository.
     pub fn new(asked: &Path, running: &str, root: &Path) -> Found<Self> {
         Ok(Self { asked: asked.into(), judge: judge::of(asked, running)?.for_worktree(root)? })
     }
@@ -75,10 +75,12 @@ impl Caller {
     }
 }
 
-/// The verification tree, for one at a time: a run, or an integration around its run. Python takes the same lock.
+/// The verification tree, for one at a time: a run, or an integration around it. Python takes the same lock.
 pub(crate) struct Held {
     pub(crate) place: PathBuf,
     pub(crate) integrating: bool,
+    /// Only the suites of what changed since this commit: that is never a pass.
+    pub(crate) zones: Option<String>,
     _lock: File,
 }
 
@@ -111,7 +113,7 @@ pub(crate) fn lock(place: &Path, name: &str, wait: Option<Duration>) -> Found<Op
     Ok(Some(taken))
 }
 
-/// As Python reads a whole number: `7_200` is one.
+/// As Python does: `7_200` is a number.
 fn number(said: &str) -> Option<i64> {
     let split = said.split('_').all(|part| part.ends_with(|one: char| one.is_ascii_digit()));
     split.then(|| said.replace('_', "").parse().ok())?
@@ -129,7 +131,7 @@ pub(crate) fn holding(root: &Path) -> Found<Held> {
     let place = home(root)?;
     tree::outside(root, &place)?;
     match lock(&place, "tree.lock", Some(Duration::from_secs(wait)))? {
-        Some(lock) => Ok(Held { place, _lock: lock, integrating: false }),
+        Some(lock) => Ok(Held { place, _lock: lock, integrating: false, zones: None }),
         None => wrong(format!("the verification tree is busy: {}", from_os(place.as_os_str()))),
     }
 }
@@ -140,7 +142,7 @@ pub(crate) fn kept(place: &Path, name: &str) -> Found<Option<Value>> {
     Ok(safe_fs::read(place, &Name::new(name)?, Some(LIST))?.and_then(|said| parse_bytes(&said)))
 }
 
-/// Changes a record whole, in the turn that Python takes too, by what it has at that moment. None leaves it as it is.
+/// Changes a record whole, in the turn that Python takes too, by what it has then. None leaves it as it is.
 pub(crate) fn update(place: &Path, name: &str, change: impl FnOnce(Option<Value>) -> Found<Option<Value>>) -> Found<()> {
     let _turn = lock(place, "state.lock", None)?;
     let Some(value) = change(kept(place, name)?)? else { return Ok(()) };
@@ -190,13 +192,13 @@ pub(crate) fn kind_name(kind: Kind) -> &'static str {
     }
 }
 
-/// The full check of a revision, when the tree is free. Its exit code, or an error if nobody knows how the commit is.
+/// The full check of a revision, when the tree is free. Its exit code, or an error if nobody knows how it is.
 pub fn run(caller: &Caller, rev: &str, fresh: bool, listeners: &[&dyn Listener], out: &mut dyn Write) -> Found<i32> {
     let held = holding(caller.root())?;
     run_held(caller, &held, rev, fresh, listeners, out).map_err(Trouble::from)
 }
 
-/// The same for who already has the tree.
+/// For who already has the tree.
 pub(crate) fn run_held(
     caller: &Caller,
     held: &Held,
@@ -223,9 +225,9 @@ pub(crate) fn run_held(
     let result = candidate::of(root, &commit)
         .and_then(|candidate| run_commit(caller, held, &commit, &candidate, fresh, out).map_err(Failure::Shared));
     let said = match result {
-        Ok(0) => "pass",
+        Ok(0) if held.zones.is_none() => "pass",
+        Ok(0) | Err(_) => "unknown",
         Ok(_) => "fail",
-        Err(_) => "unknown",
     };
     let seconds = (began.elapsed().as_secs_f64() * 10.0).round() / 10.0;
     emit("verification finished", &told(vec![("result", text(said)), ("seconds", Value::Float(seconds))]));
@@ -248,6 +250,9 @@ fn run_commit(caller: &Caller, held: &Held, commit: &str, candidate: &Candidate,
     environment(&mut command);
     tree::originals(&mut command)?;
     command.env("HARNESS_CHECK_POOL", "verify").env("HARNESS_CHECK_BACKGROUND", "1").env_remove(SESSION);
+    if let Some(tip) = &held.zones {
+        command.env("SMFF_ZONES", tip).env("SMFF_ZONES_FROM", root);
+    }
     command.env("HARNESS_CHECK_LOG_DIR", &outputs).env("CARGO_TARGET_DIR", tree.join("target"));
     if std::env::var_os("HARNESS_CHECK_WAIT_SECONDS").is_none() {
         command.env("HARNESS_CHECK_WAIT_SECONDS", Pool::Verify.wait_limit().to_string());
@@ -281,7 +286,8 @@ fn run_commit(caller: &Caller, held: &Held, commit: &str, candidate: &Candidate,
     let seconds = began.elapsed().as_secs();
     // An unreadable cache cannot excuse the run or authorize publication.
     revoked.map_err(|why| Trouble::Other(format!("{RESULTS}: {why}")))?;
-    let result = if code == 0 { "pass" } else { "fail" };
+    let good = if held.zones.is_some() { "zones" } else { "pass" };
+    let result = if code == 0 { good } else { "fail" };
     let text = |said: &str| Value::Text(said.into());
     let record = [
         ("result", text(result)),
@@ -294,7 +300,7 @@ fn run_commit(caller: &Caller, held: &Held, commit: &str, candidate: &Candidate,
         ("program", text(candidate.judge.program())),
     ];
     let record = Value::Dict(record.into_iter().map(|(name, value)| (name.into(), value)).collect());
-    // Its lock is refused if this program was told to stop: then the check can say that it is well, and it was not whole.
+    // Its lock is refused if this program was told to stop: the check was not whole, whatever it says.
     update(place, RESULTS, |data| {
         caller.again()?;
         let mut items = if let Some(Value::Dict(items)) = data { items } else { Vec::new() };
@@ -302,8 +308,8 @@ fn run_commit(caller: &Caller, held: &Held, commit: &str, candidate: &Candidate,
         items.push((commit.into(), record));
         Ok(Some(Value::Dict(items)))
     })?;
-    let mark = result.to_uppercase();
-    writeln!(out, "[{mark}] full verification of {short}: exit {code} in {seconds} s, log {}", log.display())?;
+    let (mark, all) = (if code == 0 { "PASS" } else { "FAIL" }, good.replace("pass", "full"));
+    writeln!(out, "[{mark}] {all} verification of {short}: exit {code} in {seconds} s, log {}", log.display())?;
     if code != 0 {
         out.write_all(tail(&mut said)?.as_bytes())?;
         for (name, _) in safe_fs::list(place, &Name::new(&format!("logs/{commit}"))?)? {
@@ -331,8 +337,7 @@ fn now() -> Found<String> {
     Ok(moment(since.as_secs() as i64).replace('Z', "+00:00"))
 }
 
-/// The folder for the outputs of a commit, empty, and its log, new and open. A link in their place is taken away, and not what it leads
-/// to; `logs` itself may not be one.
+/// The folder for the outputs of a commit, empty, and its log, new and open. A link in their place is taken away; `logs` may not be one.
 fn logs(place: &Path, commit: &str) -> Found<(PathBuf, PathBuf, File)> {
     let folder = place.join("logs");
     create_dir_all(&folder).map_err(|error| os_error(&error, &folder))?;
@@ -354,7 +359,6 @@ fn logs(place: &Path, commit: &str) -> Found<(PathBuf, PathBuf, File)> {
     Ok((outputs, log, said))
 }
 
-/// The last lines of a log.
 fn tail(log: &mut File) -> Found<String> {
     let size = log.metadata()?.len();
     log.seek(SeekFrom::Start(size.saturating_sub(LAST)))?;
@@ -365,8 +369,8 @@ fn tail(log: &mut File) -> Found<String> {
     Ok(all[all.len().saturating_sub(TAIL)..].join("\n") + "\n")
 }
 
-/// How a check ended, as Python counts it: one that a signal killed has its number below zero. If this program is told to stop, the
-/// check is too, and it has time to stop what it started.
+/// How a check ended, as Python counts it: below zero if a signal killed it. If this program is told to stop, the check is too, and
+/// has time to stop what it started.
 fn ended(mut child: Child) -> Found<i32> {
     let mut told: Option<(Instant, usize)> = None;
     loop {

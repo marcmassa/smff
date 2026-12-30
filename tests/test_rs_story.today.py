@@ -18,7 +18,9 @@ GUIDES = ('docs/factory.md', 'docs/quality-checks.md')
 # order that took its permission from its record. And where the matrix names a suite that passed to bun.
 CORRECTED = ('.agents/lib/checks/options.sh', '.agents/lib/update.py', '.agents/bootstrap.sh', '.agents/lib/bootstrap-program.sh',
              *('.agents/lib/{}.py'.format(name) for name in ('orders', 'order_clis', 'order_files', 'order_left', 'order_processes')), 'docs/orders.md',
-             '.agents/schemas/capabilities.json', 'docs/compatibility.md')
+             '.agents/schemas/capabilities.json', 'docs/compatibility.md',
+             # FEAT-025: a merge of SMFF runs the suites of its zones. A project without tests/zones.txt sees nothing of it.
+             '.agents/lib/verify.py', '.agents/lib/integrate.py', '.agents/lib/checks/result.sh')
 SOURCE = '.agents/program/source'
 INVENTORY = '.harness/installed.json'
 

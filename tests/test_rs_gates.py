@@ -100,7 +100,7 @@ class Release(ProgramTest):
         self.command(here, './rs/build.sh', CARGO_HOME=rs_probe._workspace()[1]['CARGO_HOME'])
         version = f'smff {source_digest(here)}\n'
         self.assertEqual(self.command(here, BOOT, 'program', '--version').stdout, version)
-        names = {name for name, _, _ in table['rows'](table['TABLE'].read_text())} - {'changes', 'on-agent'}
+        names = {name for name, _, _ in table['rows'](table['TABLE'].read_text())} - {'changes', 'on-agent', 'zones'}
         self.assertEqual({name for name, *_ in every(here)}, names)
         for args in every(here):
             with self.subTest(command=args[0], args=args[3:]):
@@ -110,6 +110,7 @@ class Release(ProgramTest):
         hook = self.command(here, BOOT, 'program', 'on-agent')
         self.assertEqual((hook.stdout, hook.stderr), ('', ''))
         self.assertIn('Usage:', self.command(here, BOOT, 'program', 'changes', code=1).stderr)
+        self.assertIn('Usage:', self.command(here, BOOT, 'program', 'zones', code=2).stderr)
 
 
 class Managed(fs.One):

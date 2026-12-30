@@ -2,8 +2,8 @@
 
     verify [REV]            run `./check.sh --full` for REV (default HEAD) and record the result
     verify --queue [REV]    add REV to the queue and return at once (a git hook can call it)
-    verify --start          drain the queue in the background, in a session of its own, unless a
-                            drain of this repository is running (with --queue: after queuing)
+    verify --start          drain the queue in the background, unless a drain of this
+                            repository is running (with --queue: after queuing)
     verify --drain          verify the queued commits not yet verified, oldest first, skipping a
                             commit that another queued commit contains
     verify --status [REV]   the recorded result of REV (exit 0 pass, 1 fail, 3 not verified)
@@ -11,14 +11,11 @@
 
 One verification place per repository, shared by all its worktrees, outside them
 (`HARNESS_VERIFY_DIR`, default `~/.cache/harness-verify/<project>-<hash>`): the tree the commit
-is checked out in, whose build output (`target/`, `node_modules/`) is reused from one run to the
-next and never shared with a working tree; the queue; the results by commit; the logs. Files git
-ignores but the harness needs (`.agents/`, `check.sh`, specs, steering, progress) are copied in
-from the worktree that queued the commit. The run takes the `verify` pool, one at a time for the
-user across projects, at background priority, so it yields to interactive work and to the
-delivery checks. Git's location variables (`GIT_DIR`, `GIT_INDEX_FILE`, ...) a hook receives are
-never passed on. The hooks start the drain themselves, from the user's session, so no scheduler
-is needed; one (launchd, cron, systemd) may still call `--drain`. With
+is checked out in, whose build output (`target/`, `node_modules/`) is reused by the next
+run and never shared with a working tree; the queue; the results by commit; the logs. Files git
+ignores but the harness needs are copied in from the worktree that queued the commit. The run takes the `verify` pool, one at a time for the
+user across projects, at background priority: it yields to interactive work and delivery checks. Git's location variables that a hook receives are never passed on. The hooks start
+the drain; a scheduler may still call `--drain`. With
 `"verification": {"require_full_before_done": true}` in the manifest, a feature reaches `done`
 only when HEAD, or a commit with the same tree, passed.
 """
@@ -118,7 +115,7 @@ def _locked(place, name, wait=True):
 
 
 def _update(root, name, change, default):
-    """Replace the state file `name` of the verification place with `change(current)`, under its lock."""
+    """Replace the state file `name` with `change(current)`, under its lock."""
     place = home(root)
     with _locked(place, 'state.lock'):
         data = change(_read(place / name, default))
@@ -136,7 +133,7 @@ def queued(root):
 
 
 def harness_files(root):
-    """Files of the working tree that git ignores and the harness needs, relative to it."""
+    """Files that git ignores and the harness needs, relative to the working tree."""
     root = Path(root)
     listed = _git(root, 'ls-files', '--others', '--ignored', '--exclude-standard', '--directory', '-z').stdout
     found = []
@@ -159,7 +156,7 @@ def harness_files(root):
 
 
 def prepare(root, commit, tree):
-    """`tree` at `commit`, cleaned of everything but the kept build output, with the harness copied in."""
+    """`tree` at `commit`, clean but for the kept build output, with the harness copied in."""
     root, tree = Path(root).resolve(), Path(tree).resolve()
     if tree == root or root in tree.parents or tree in root.parents:
         raise ValueError('the verification tree must be outside the repository: {}'.format(tree))
@@ -189,7 +186,7 @@ def prepare(root, commit, tree):
 
 @contextlib.contextmanager
 def holding(root):
-    """The verification tree to one user at a time: a run, or an integration around its run."""
+    """The verification tree, to one at a time: a run, or an integration around it."""
     if fcntl is None:
         raise OSError('the verification tree requires POSIX file locking')
     place = home(root)
@@ -215,8 +212,9 @@ def run(root, rev='HEAD', fresh=False, out=sys.stdout):
         return run_held(root, rev, fresh, out)
 
 
-def run_held(root, rev='HEAD', fresh=False, out=sys.stdout):
-    """`run` for a caller that already holds the verification tree."""
+def run_held(root, rev='HEAD', fresh=False, out=sys.stdout, zones=None):
+    """`run` for a caller that holds the verification tree.
+    `zones`: only the suites of what changed since that commit; its result is `zones`, never a pass."""
     root = Path(root).resolve()
     commit = commit_of(root, rev)
     if not commit:
@@ -224,14 +222,14 @@ def run_held(root, rev='HEAD', fresh=False, out=sys.stdout):
     told, started, code = {'run': uuid.uuid4().hex[:12], 'commit': commit}, time.monotonic(), None
     events.emit(root, 'verification started', log=dict(told, pid=os.getpid(), since=process_start(os.getpid())))
     try:
-        code = _run_commit(root, commit, fresh, out)
+        code = _run_commit(root, commit, fresh, out, zones)
         return code
     finally:  # also when it raises or is interrupted: then nobody knows how the commit is
         events.emit(root, 'verification finished', log=dict(
-            told, result={None: 'unknown', 0: 'pass'}.get(code, 'fail'), seconds=round(time.monotonic() - started, 1)))
+            told, result={None: 'unknown', 0: 'unknown' if zones else 'pass'}.get(code, 'fail'), seconds=round(time.monotonic() - started, 1)))
 
 
-def _run_commit(root, commit, fresh, out):
+def _run_commit(root, commit, fresh, out, zones):
     place = home(root)
     tree, logs = place / 'tree', place / 'logs'
     copied = prepare(root, commit, tree)
@@ -241,7 +239,10 @@ def _run_commit(root, commit, fresh, out):
     env = clean_env(HARNESS_CHECK_POOL='verify', HARNESS_CHECK_BACKGROUND='1',
                     HARNESS_CHECK_LOG_DIR=str(outputs), CARGO_TARGET_DIR=str(tree / 'target'))
     env.setdefault('HARNESS_CHECK_WAIT_SECONDS', str(check_resources.WAIT_LIMITS['verify']))
-    env.pop('HARNESS_CHECK_SESSION', None)
+    for name in ('HARNESS_CHECK_SESSION', 'SMFF_ZONES', 'SMFF_ZONES_FROM'):
+        env.pop(name, None)
+    if zones:
+        env.update(SMFF_ZONES=zones, SMFF_ZONES_FROM=str(root))
     if not (tree / 'check.sh').is_file():
         raise ValueError('no check.sh to run: {} has neither it in git nor among its harness files'.format(root))
     command = ['./check.sh', '--full', '--quiet'] + (['--fresh'] if fresh else [])
@@ -251,14 +252,14 @@ def _run_commit(root, commit, fresh, out):
     with log.open('w') as handle:
         code = subprocess.run(command, cwd=str(tree), env=env, stdout=handle, stderr=subprocess.STDOUT).returncode
     finished = datetime.datetime.now(datetime.timezone.utc)
-    record = {'result': 'pass' if code == 0 else 'fail', 'exit': code, 'log': str(log),
+    record = {'result': 'fail' if code else 'zones' if zones else 'pass', 'exit': code, 'log': str(log),
               'tree': tree_of(root, commit),
               'started': started.isoformat(timespec='seconds'),
               'finished': finished.isoformat(timespec='seconds')}
     _update(root, RESULTS, lambda data: dict(data, **{commit: record}), {})
     seconds = int((finished - started).total_seconds())
-    print('[{}] full verification of {}: exit {} in {} s, log {}'.format(
-        'PASS' if code == 0 else 'FAIL', commit[:12], code, seconds, log), file=out, flush=True)
+    print('[{}] {} verification of {}: exit {} in {} s, log {}'.format(
+        'PASS' if code == 0 else 'FAIL', 'zones' if zones else 'full', commit[:12], code, seconds, log), file=out, flush=True)
     if code:
         lines = log.read_text(errors='replace').splitlines()
         print('\n'.join(lines[-TAIL:]), file=out)
@@ -339,8 +340,8 @@ def drain(root, out=sys.stdout):
 
 
 def start(root):
-    """A drain in the background, in a session of its own, so the caller (a git hook) returns at once
-    and the drain outlives it; its output goes to `drain.log` of the verification place."""
+    """A drain in the background, in a session of its own: the caller (a git hook) returns at once.
+    Its output goes to `drain.log` of the verification place."""
     root = Path(root).resolve()
     place = home(root)
     place.mkdir(parents=True, exist_ok=True)
@@ -354,7 +355,7 @@ def status(root, rev='HEAD', out=sys.stdout):
     root = Path(root).resolve()
     commit = commit_of(root, rev)
     record = results(root).get(commit) if commit else None
-    if record is None:
+    if record is None or record['result'] == 'zones':
         print('[NONE] {} has no full verification'.format(commit[:12] if commit else rev), file=out)
         return 3
     print('[{}] {} verified {}: log {}'.format('PASS' if record['result'] == 'pass' else 'FAIL', commit[:12],
@@ -363,7 +364,7 @@ def status(root, rev='HEAD', out=sys.stdout):
 
 
 def passed(root, rev='HEAD'):
-    """(True, why) when REV, or a commit with the same tree, passed the full verification."""
+    """(True, why) when REV, or a commit with its tree, passed the full verification."""
     root = Path(root).resolve()
     commit = commit_of(root, rev)
     if not commit:
@@ -377,8 +378,7 @@ def passed(root, rev='HEAD'):
 
 
 def install_hooks(root):
-    """Add the queue line to the post-commit and post-merge hooks, wherever git keeps them,
-    replacing the line of an earlier version."""
+    """Add the queue line to the hooks, wherever git keeps them, in the place of an earlier one."""
     root = Path(root).resolve()
     folder = Path(_git(root, 'rev-parse', '--git-path', 'hooks').stdout.strip())
     folder = folder if folder.is_absolute() else root / folder

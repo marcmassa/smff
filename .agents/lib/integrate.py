@@ -135,9 +135,10 @@ def _attempt(root, tree, branch, branch_commit, into, message, out, told):
         if verified and proof_runs.runs(root).get(proof_code.code(root, candidate), {}).get('full') is True:
             print('[INFO] the merge has the tree of a verified commit ({}); not verified again'.format(why),
                   file=out)
-            code = 0
+            code, how = 0, 'verified'
         else:
-            code = verify.run_held(root, candidate, fresh=verified, out=out)
+            zones = tip if _git(root, 'cat-file', '-e', candidate + ':tests/zones.txt', check=False).returncode == 0 else None
+            code, how = verify.run_held(root, candidate, fresh=verified, out=out, zones=zones), 'its zones verified' if zones else 'verified'
         if code:
             print('[FAIL] the merge of {} into {} failed the full verification; {} stays at {}'.format(
                 branch, into, into, tip[:12]), file=out)
@@ -145,9 +146,9 @@ def _attempt(root, tree, branch, branch_commit, into, message, out, told):
         if _rev(root, into) != tip:
             print('[RETRY] {} moved while the merge was verified; merging again'.format(into), file=out)
             continue
-        how = _advance(root, into, tip, candidate)
+        moved = _advance(root, into, tip, candidate)
         told['result'] = 'merged'
-        print('[PASS] {} moved to {} (merge of {}, verified; {})'.format(into, candidate[:12], branch, how),
+        print('[PASS] {} moved to {} (merge of {}, {}; {})'.format(into, candidate[:12], branch, how, moved),
               file=out)
         return 0
     print('[FAIL] {} kept moving; {} was not integrated after {} attempts'.format(into, branch, ATTEMPTS), file=out)

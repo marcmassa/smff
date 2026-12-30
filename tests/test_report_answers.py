@@ -119,6 +119,7 @@ class WaitTests(AnswerTest):
 
     def test_r18_one_that_is_interrupted_says_how_to_read_it_later(self):
         process, number = self.asks()
+        time.sleep(1)  # the report is there a moment before it waits
         process.send_signal(signal.SIGINT)
         code, _said, errors = self.ends(process)
         self.assertEqual((code, 'Traceback' in errors, '--read-answer=' + number in errors), (3, False, True))

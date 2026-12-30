@@ -100,7 +100,7 @@ def handlers():
 
 def extra():
     # FEAT-015, the private pace protocol and the team refusals (FEAT-025).
-    return [('changes', 'other', 'changes'), ('check-worker', 'gate', 'checks'),
+    return [('changes', 'other', 'changes'), ('zones', 'other', 'gates'), ('check-worker', 'gate', 'checks'),
             *((name, 'gate', 'team') for name in TEAM)]
 
 

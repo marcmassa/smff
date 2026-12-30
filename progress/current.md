@@ -1,22 +1,19 @@
 # Current Session State
 
-Updated on 2026-12-29.
+Updated on 2026-12-30.
 
 ## Active Task
-FEAT-024 (`rust-gates`): the 24 phases, the final review and the merge into main are done. It closes when its suites pass on the Linux
-computers of GitHub: the owner decided on 2026-12-29 that they run there.
-
-## Next
-- FEAT-026 (`suite-passes`), approved on 2026-12-29: a suite that passed is not run again for the same content. Two phases.
-- FEAT-025: the switch of the gates to Rust, with `team`. Its spec is not written; it needs the approval of the owner.
+FEAT-025 (`all-rust`): all of SMFF in Rust, with one switch at the end. The contracts (phases 13 to 15) are written. Next is phase 1:
+tests by zone, so that a change in one part runs the suites of that part.
 
 ## What waits
-- FEAT-010 (stable release): T26 to T32 wait for the end of the migration.
+- The owner: the list of the tests of the gates that go (1,022 of 1,118). None is deleted before that answer.
+- FEAT-010 (stable release): T26 to T32 wait for the end of the migration, and its change of text for the approval of the owner.
 - FEAT-022 (`feat/build-live`): phase 1 is built and not joined; the rest waits for `order` in Rust.
-- The panel in Rust (`panel-rs/`) is in main, switched off. Its switch is the last step of the migration.
 
 ## Rules of now
-- Main is published as one commit when it is verified. At most four agents at once, with Codex.
+- Main is published as one commit when it is verified. At most four agents at once, with Codex. No task over 45 minutes.
+- New suites and those that pass from Python run with bun.
 
 ## Next Step
-Read the run of GitHub, correct what fails, and close FEAT-024. The record is `progress/impl_rust-gates.md`.
+Phase 1 of `specs/FEAT-025-all-rust/tasks.md`.

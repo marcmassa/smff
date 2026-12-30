@@ -1,5 +1,33 @@
 {
   "format_version": 1,
   "feature_id": "FEAT-024",
-  "since": "fb652da464f2fc78660952f4ab5a8d0c7cf023e8"
+  "since": "fb652da464f2fc78660952f4ab5a8d0c7cf023e8",
+  "review": {
+    "decision": "approved",
+    "reviewer": "independent agents: the final review of 2026-12-29 and the reviews of the Linux corrections",
+    "evidence_ref": "progress/impl_rust-gates.md",
+    "reason": "",
+    "branch": "fix/github-linux",
+    "revision": "c0f84830499e897653bade5c88152816208bc19b",
+    "code": "28eec3022b792c9134f131bd5a2ab6cf0a3cee98716773332b1408354942350a",
+    "only_records": false,
+    "at": "2026-12-30T02:08:23Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "d2695f2bcd1bee2025c3732ae59973a958631292",
+      "into": "main",
+      "commits_after_it": 3
+    },
+    "checks": {
+      "commit": "d2695f2bcd1bee2025c3732ae59973a958631292",
+      "at": "2026-12-30T00:18:41Z",
+      "full": true
+    },
+    "not_in_the_main_line": "the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree passes (feat/suite-passes); the worktree codex-build (feat/build-live); the worktree codex-rust-review (spec/rust-base, not committed: specs/FEAT-021-rust-base/feat-015-amendment.md, specs/FEAT-021-rust-base/panel-rs-README.txt, specs/FEAT-023-rust-complete/map.md); origin/docs/github-sponsors; wip/changes-python",
+    "project_checks": 0,
+    "not_required": []
+  }
 }

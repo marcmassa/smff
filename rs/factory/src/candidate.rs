@@ -34,7 +34,8 @@ const DIGEST: &str = "rs/source.sh";
 /// The folders of a start: a link in the place of one would take it out of the commit.
 const FOLDERS: [&str; 4] = [".agents", ".agents/lib", ".agents/program", ".harness"];
 /// With these, whoever calls could change what the launcher and the checks read or run. Bash also takes functions, as `BASH_FUNC_*`.
-const LIES: [&str; 7] = ["ROOT_DIR", "BASH_ENV", "ENV", "SHELLOPTS", "BASHOPTS", "CDPATH", "GLOBIGNORE"];
+const LIES: [&str; 9] =
+    ["ROOT_DIR", "BASH_ENV", "ENV", "SHELLOPTS", "BASHOPTS", "CDPATH", "GLOBIGNORE", "SMFF_ZONES", "SMFF_ZONES_FROM"];
 const SECONDS: u64 = 60;
 
 /// A file of the start, with the bytes that the tree has to have.

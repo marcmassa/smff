@@ -107,3 +107,9 @@ FEAT-009 is `blocked`, for there is no state `retired`. The reason: `INSTALL.md`
 Four real orders went through it (Claude Code and Codex, one correction each), and one `git fetch` in a repository of the owner, without a pull request open there: the owner accepted it so.
 The panel shows whole what Git could run in a change. Record: progress/impl_changes.md and impl_changes-trials.md.
 Next: FEAT-024, the gates in Rust.
+
+## 2026-12-30 — FEAT-024 rust-gates done
+The gates have their twins in Rust, built and not switched. Linux is green on GitHub, eight parts of eight; about 135 sessions.
+FEAT-026 was given up, and FEAT-025 brings all of SMFF to Rust with one switch at the end. The first suites run with bun.
+Corrected in the version in use: the record of an order gave permission to write (`--resume`) and a folder to run Git in (`--stop`).
+Seen once on a slow Mac of GitHub: `test_panel_newer`, a line of the activity log written after the picture was taken.

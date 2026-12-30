@@ -108,7 +108,7 @@ fn record<'a>(data: &'a Option<Value>, judge: &Judge, commit: &str) -> Option<&'
     let row = data.as_ref()?.get(commit)?;
     if row.get("judge").is_some_and(|who| who.text() != Some(kind_name(judge.kind())))
         || !crate::integrate::program(row, judge, false)
-        || !matches!(field(row, "result"), Some("pass" | "fail"))
+        || !matches!(field(row, "result"), Some("pass" | "fail" | "zones"))
     {
         return None;
     }
@@ -138,7 +138,9 @@ fn status(caller: &Caller, rev: &str, out: &mut dyn Write) -> Found<u8> {
     if let Some(id) = &commit {
         let candidate = candidate::of(root, id)?;
         caller.again()?;
-        if let Some(row) = record(&results(&home(root)?)?, &candidate.judge, id) {
+        if let Some(row) =
+            record(&results(&home(root)?)?, &candidate.judge, id).filter(|row| field(row, "result") != Some("zones"))
+        {
             attribution(out, "", &candidate.judge, row)?;
             return report(id, row, out);
         }

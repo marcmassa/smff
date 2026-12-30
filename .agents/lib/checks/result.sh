@@ -6,6 +6,7 @@ else
 	echo "  ${C_RED}❌ Some checks failed — resolve before continuing${C_RESET}"
 fi
 if [ -n "${PROOF:-}" ]; then
+	[ -z "${SMFF_ZONES:-}" ] || FULL="" # only some suites ran
 	PROOF=$(proof end "$PROOF" "$EXIT_CODE" $FULL)
 	[ -z "$PROOF" ] || (warn "this run does not count as a proof: $PROOF") || true
 fi
