@@ -3,15 +3,17 @@
 Updated on 2026-12-31.
 
 ## Active Task
-FEAT-030 (`chain-actions`), on `feat/chain-actions`: Codex builds it, phase by phase.
+FEAT-030 (`chain-actions`) on `feat/chain-actions` and FEAT-032 (`floating-chats`) on `feat/floating-chats`: Codex builds both.
 
 ## Done
-FEAT-028 (`line-detail`) and FEAT-031 (`room`) are published (pull request 24). FEAT-029 (`live-talk`) is done.
-In main or on their way: the hook that never waits on a pipe, folders with spaces in the panel, the tabs that stay in place, suites that clean what a killed run left.
+- Published as pull request 25: FEAT-029 (`live-talk`) and the corrections up to it.
+- In main, not published: the state of main in Projects, the approved new text of FEAT-010, the cleanup of old programs (only with `SMFF_PANEL_COMPLETE=1` at build).
+- Reviewed: FEAT-030 phases 1 and 2 (three corrections asked) and FEAT-032 phases 1 and 2 (two corrections asked). FEAT-030 phase 3 is not reviewed.
 
 ## Blockers
 - None. `.agents/panel/` and the crates `room`, `kernel`, `talk` and `base` are almost at their limits: a change there recovers room first.
 
 ## Next Step
-1. Publish main; join `fix/codex-join-2` (the cost of Agents, room in `kernel`).
-2. FEAT-030 on `feat/chain-actions` (seven phases), FEAT-010 (stable release: its change of text needs the owner's yes), and after it FEAT-017.
+1. FEAT-030: its corrections, phases 4 and 7, independent review, and main. Then FEAT-032 joins main and goes on with T7.
+2. FEAT-010: version number 1.0.0, whole verification, last sitting of the pilot with the owner, and the tag only with their yes.
+3. After 1.0.0: FEAT-017.

@@ -84,14 +84,14 @@ function verification({ last, running, interrupted, unknown, queued }, now, chec
   const open = (list) => list.find((one) => !last || one.from > last.to);
   if (running.length) {
     said.push(el('span.line', icon('work', 'turning'), el('span', say('act.running'), ' ', ticking(running[0].from, now))));
-    if (last) said.push(small(say(`verification.before.${last.result === 'pass' ? 'pass' : 'fail'}`)));
+    if (last) said.push(small(say(`verification.before.${last.result === 'fail' ? 'fail' : 'pass'}`)));
   } else if (open(interrupted)) {
     said.push(line('cross', 'bad', say('verification.interrupted')), small(since(open(interrupted).from, now)));
   } else if (open(unknown)) {
     said.push(line('unknown', null, say('verification.unknown')), small(since(open(unknown).from, now)));
   } else if (last) {
-    const [good, old] = [last.result === 'pass', checked === false]; // whether the main line has newer commits without a result
-    said.push(line(good ? 'check' : 'cross', good ? (old ? null : 'good') : 'bad', say(`verification.${good ? 'pass' : 'fail'}${old ? '.old' : ''}`)),
+    const [good, part, old] = [last.result !== 'fail', last.result === 'zones', checked === false]; // whether the main line has newer commits without a result
+    said.push(line(good ? 'check' : 'cross', good ? (old && !part ? null : 'good') : 'bad', say(`verification.${part ? 'zones' : last.result + (old ? '.old' : '')}`)),
       small(since(last.to, now)));
   } else {
     said.push(el('span.line.quiet', say('source.null')));

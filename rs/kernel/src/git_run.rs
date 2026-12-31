@@ -1,4 +1,4 @@
-//! How each unit runs the Git of a project: with whose environment, and what is no answer of it.
+//! Run Git with the environment each caller needs.
 use std::io::{Read, Write};
 use std::os::unix::process::ExitStatusExt;
 use std::path::Path;
@@ -14,7 +14,6 @@ use crate::git_state::{GIT_LOCATION, MADE};
 use crate::look;
 use crate::python::{named, os_error};
 
-/// How a command ended by itself.
 #[derive(Clone, Debug, PartialEq)]
 pub struct Ended {
     pub code: i32,
@@ -27,45 +26,42 @@ impl Ended {
         self.code == 0
     }
 
-    /// The output as a text, with the bytes that are none kept as `base::text` does.
+    /// Preserve undecodable bytes.
     pub fn text(&self) -> String {
         from_system(&self.out)
     }
 }
 
-/// Whose environment Git gets. What it brings is a part of what a project means, so each unit asks as its Python does.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Env {
-    /// The states and the candidate: without any `GIT_*`, and a path is never a pattern.
+    /// Drop `GIT_*` and treat paths literally.
     All,
-    /// `verify` and `integrate`: only without `GIT_LOCATION`.
+    /// Drop only `GIT_LOCATION` variables.
     Place,
-    /// The checks: as it is.
     Keep,
 }
 
-/// How long what Git started can hold its output after Git ended.
+/// Grace period for descendants holding pipes after Git exits.
 const HELD: Duration = Duration::from_secs(5);
 const LOOK: Duration = Duration::from_millis(20);
 
-/// Git for the states.
 pub fn git(root: &Path, args: &[&str], input: Option<&[u8]>) -> Found<Ended> {
     git_as(Env::All, root, args, input, None)
 }
 
-/// How Git ended, whatever its code. An error if it cannot be run, was killed, took more than `limit` or left its output held.
+/// Return exit codes. Fail on signals, timeouts and held pipes.
 pub fn git_as(env: Env, root: &Path, args: &[&str], input: Option<&[u8]>, limit: Option<Duration>) -> Found<Ended> {
     collected(&mut command(env, root, args)?, &called(root, args), input, limit)
 }
 
-/// The same for a list of files. An error too for a folder that Git could not open: it only warns, and leaves out what is in it.
+/// Git only warns about unreadable directories. An incomplete list must fail.
 pub fn git_list(env: Env, root: &Path, args: &[&str], limit: Option<Duration>) -> Found<Ended> {
     let name = called(root, args);
     let ended = collected(&mut command(env, root, args)?, &name, None, limit)?;
     if ended.errors.is_empty() {
         return Ok(ended);
     }
-    // Again, to know its words: a filter may depend on the language, so this is not the answer.
+    // Match warnings in English but keep the original output for locale-sensitive filters.
     let mut again = command(env, root, args)?;
     let said = from_system(&collected(again.env("LC_ALL", "C"), &name, None, limit)?.errors);
     match said.lines().find(|line| line.starts_with("warning: could not open directory")) {
@@ -82,7 +78,6 @@ fn command(env: Env, root: &Path, args: &[&str]) -> Found<Command> {
     if env == Env::All {
         command.args(["--literal-pathspecs", "-C"]).arg(root);
     } else {
-        // Python names the folder when it is the one that is missing.
         if look::seen(root)?.is_none() {
             return Err(os_error(&rustix::io::Errno::NOENT.into(), root));
         }
@@ -113,9 +108,9 @@ fn collected(command: &mut Command, name: &str, input: Option<&[u8]>, limit: Opt
     let mut child = base::process::start(command.stdout(Stdio::piped()).stderr(Stdio::piped())).map_err(broken)?;
     let began = Instant::now();
     let (tell, hear) = channel();
-    // They are not joined: one can be held by what Git left behind.
+    // Descendants may keep a pipe open indefinitely.
     if let (Some(mut pipe), Some(said)) = (child.stdin.take(), input.map(<[u8]>::to_vec)) {
-        // One that ends without reading it all has said why.
+        // Git reports why it closed stdin early.
         thread::spawn(move || pipe.write_all(&said));
     }
     drain(0, child.stdout.take(), &tell);
@@ -164,7 +159,6 @@ fn drain(which: usize, pipe: Option<impl Read + Send + 'static>, tell: &Sender<P
     });
 }
 
-/// An error with the first line that Git said.
 pub(crate) fn failed<T>(what: &str, ended: &Ended) -> Found<T> {
     let why = from_system(&ended.errors);
     wrong(format!("{what}: {}", why.lines().next().unwrap_or("Git does not say why")))

@@ -247,10 +247,10 @@
       "agent": "spec-author",
       "sprint": "S8-S13",
       "spec_approval": {
-        "spec_digest": "5d5c9c3beb17e7c8c333b9f344ba9649afbd930c0a731895d498811a6996742a",
-        "task_digest": "ca46788f101554e1e5920022ab845c3ce47a5bcad306455a201a0eabf808ae77",
+        "spec_digest": "ab5f7a78b57ba443a619b8b3b9baf6a8dc62d09d3626eaa0c08ced8d63056a7b",
+        "task_digest": "3aaf9f59843c4cd6024e8b6df29e4a7a029af51875b120ac712f5a4f4fc5b7fa",
         "reviewer": "MarcMassa (project owner)",
-        "evidence_ref": "chat, 2026-12-28: «apruebo los seis cambios en FEAT-010»: one real small-team pilot and the contexts not tried published, where the CI of the four combinations may run, Rust, two CLIs with one person are not a team, FEAT-009 retired, the pilot ends on the candidate; told in Spanish with the path of the whole texts",
+        "evidence_ref": "chat, 2026-12-31: «apruebo mientras Codex termina su parte», to the 13 requirements that change, the 8 that are retired, the scope, the design note, T26 to T32 and five recommendations; told in Spanish with the path of the exact texts",
         "assurance": "declared-unmanaged-no-roles"
       },
       "proofs": 1

@@ -9,6 +9,24 @@ import { ASKS, digest, ONE, person, put, quoted, script, sourceOf, state, TARGET
 const mode = (path) => statSync(path).mode & 0o7777
 const programs = (at) => readdirSync(at.store).filter((name) => !name.includes('.'))
 
+beside('a normal build checks for old programs only after publishing its source and receipt', async () => {
+  await using at = person()
+  const here = at.checkout()
+  put(join(here, 'rs/smff/src/bin/old-programs.rs'), `use std::{env, fs, path::PathBuf};
+fn main() {
+    let mut args = env::args_os().skip(1);
+    let store = PathBuf::from(args.next().unwrap());
+    let target = args.next().unwrap().into_string().unwrap();
+    let source = fs::read_to_string(".agents/program/source").unwrap();
+    assert_eq!(source.trim(), env!("SMFF_SOURCE"));
+    let receipt = fs::read_to_string(store.join(format!("{}.{target}", source.trim()))).unwrap();
+    assert!(store.join(receipt.lines().nth(2).unwrap()).is_file());
+    fs::write(store.join(".checked"), source).unwrap();
+}`)
+  await at.build(here)
+  expect(readFileSync(join(at.store, '.checked'), 'utf8')).toBe(sourceOf(here) + '\n')
+}, 90_000)
+
 beside('the real Cargo builds the source of the checkout, and nothing that the person has set runs', async () => {
   await using at = person()
   const here = at.checkout(), source = sourceOf(here), planted = script(join(at.base, 'planted'), `touch ${quoted(at.mark)}\nexec "$@"`)

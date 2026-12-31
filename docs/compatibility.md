@@ -37,13 +37,13 @@ Generates: `opencode.json`.
 | Instructions | native-config | `instructions[]` copied to `opencode.json`; the CLI loads those files. |
 | Roles | native-config | One `agent.<name>` entry per sub-agent, with a prompt that points at its `SUBAGENT.md`. |
 | Commands | native-config | One `command.<name>` entry per command, with its workflow from `.agents/commands/` embedded. |
-| Edit permissions | native-config | `permission.edit` is copied per agent into `opencode.json`. |
+| Edit permissions | native-config | The `permission` of each agent is copied whole into `opencode.json`. The roles that `init` writes have only `edit`. |
 | Lifecycle hooks | instruction-only | Command bodies call `workflow-transition` and `workflow-run-hook`; no native hook is registered. |
 | Skills | native-config | `skills.paths` copied; the CLI discovers `SKILL.md` files there. |
 | Run-end digest | instruction-only | No verified native event for the end of a run: `next-phase` refreshes the digests, and a run's end can call `./.agents/bootstrap.sh on-run-end` (or `hooks/run-hooks.sh on_run_end`). OpenCode plugin events are not rendered. |
 | Sessions and sub-agents | not-rendered | Not recorded: whether this CLI tells when a session or a sub-agent starts and ends has not been checked, and no hook is rendered for it. |
 
-Not supported: Per-agent permissions other than `edit`; Stack-aware permission overrides for roles other than `implementer`.
+Not supported: Stack-aware permission overrides for roles other than `implementer`.
 
 ## `claude-code`
 

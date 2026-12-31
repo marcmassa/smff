@@ -108,10 +108,10 @@ fn rounds(model: &Model, since: Option<Number>) -> Measure {
 }
 
 fn verification(model: &Model) -> Measure {
-    let results = &model.raw.verifications.results;
+    let results: Vec<_> = model.raw.verifications.results.iter().filter(|one| one.result != "zones").collect();
     let (mut firsts, mut rows, mut times, mut unknown): (HashMap<&str, bool>, _, _, _) =
         (HashMap::new(), Vec::new(), Vec::new(), 0usize);
-    for one in results {
+    for one in results.iter().copied() {
         let merge = model.brought.get(&*one.commit); // a branch that was merged is still one, whatever its name
         let branch = merge.map_or(one.branch.as_deref(), |merge| merge.branch.as_deref());
         let key = merge.map(|merge| &*merge.commit).or(branch.filter(|name| Some(*name) != model.raw.main.as_deref()));

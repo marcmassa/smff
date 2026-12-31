@@ -2,13 +2,15 @@
 
 > FEAT-010 · 2026-11-09 · Proposed, pending human approval.
 > Canonical context: ../../DESIGN.md and ../../docs/sdd.md.
+> The parts on `team` and on `release` were retired by FEAT-025; where this
+> text and the requirements differ, the requirements count.
 
 ## Summary
 
 Evolve the existing local-first framework in six sequential milestones. Keep
 agentic.json canonical for framework configuration, feature_list.json for
 feature discovery, and Markdown for requirements/design/tasks. Add a small
-standard-library workflow layer shared by commands and CI so correctness no
+workflow layer in Rust, in the program, shared by commands and CI so correctness no
 longer depends only on an agent remembering instructions.
 
 This is one initiative, not simultaneous feature implementation. Its feature
@@ -28,9 +30,6 @@ referenced test semantically satisfies a requirement.
 
 - Preserve the repository's FRESH shipping manifest; do not run /init merely to
   consume scaffolds here. Fixtures exercise consumer initialization instead.
-- Existing Python minimum is documented as 3.8. New code stays syntax-compatible
-  until a separate, explicit compatibility decision; 3.10/3.13 are the tested
-  target matrix, not an implicit promise that all historical versions work.
 - Existing profile failure and swallowed detection error are M1 regressions.
 - Existing test_token_limit.py and .githooks/pre-commit are the shared policy
   baseline. Avoid duplicated ignore rules in CI.
@@ -51,23 +50,17 @@ limit instead of extending the existing large shell/Python files indefinitely.
 | Paths | Action and responsibility |
 |---|---|
 | .agents/bootstrap.sh | Fix profile; delegate new workflow/update operations |
-| .agents/adapters/_common/render.py | Integrate inventory and capability declarations |
-| .agents/lib/{quality,workflow,approval,evidence,claims,inventory,update,release}.py | Small standard-library modules with testable boundaries |
-| .agents/schemas/{team-policy,work-record,release-evidence}.json | Versioned structural contracts; validate with stdlib code |
 | .agents/agentic.json | Optional policy, concurrency, and version declarations |
 | .agents/commands/*.md | Call shared validation; preserve explicit human gates |
 | check.sh | Required/optional checks; workflow and changed-file validation |
 | .github/workflows/ci.yml | Baseline matrix and trusted review verification |
 | .githooks/pre-commit and shared token policy helper | Preserve staged behavior; reuse for CI diff ranges |
 | tests/test_*.py and small .sh launchers | Isolated unit/integration fixtures |
-| progress/work/<feature>.json | One tracked work record per active feature |
-| progress/handoffs/<feature>/<id>.md | Immutable handoff entries |
 | progress/current.md | Current session pointer, not shared global ownership |
 | .harness/installed.json | Installed version, owned paths, and baseline digests |
 | .harness/backups/<update-id>/ | Local recovery data, excluded from export/version control |
-| docs/team-policy.md, docs/maintenance.md, docs/compatibility.md | Authority, operating boundaries, supported behavior |
+| docs/maintenance.md, docs/compatibility.md | Authority, operating boundaries, supported behavior |
 | docs/pilots/<pilot-id>.md | Human-reviewed real pilot evidence |
-| releases/1.0.0/{readiness.json,validation.md} | Candidate evidence, never fabricated publication |
 | AGENTS.md, DESIGN.md, README.md, CONTRIBUTING.md | Navigation, actual architecture, supported claims |
 
 Generated adapter edits always go through canonical configuration/templates
@@ -94,7 +87,7 @@ revision, not untrusted working-tree overrides. Fail if revision inputs cannot
 be resolved rather than silently skipping. Test spaces, newlines, UTF-8,
 renames, deletions, generated attributes, and partial staging for hook mode.
 
-## M2 — Authority and risk policy
+## M2 — Authority and risk policy (retired)
 
 Policy declares human owner, risk class, review mode, and decision boundaries.
 The lightweight route is allowed for scoped documentation or low-risk fixes
@@ -135,6 +128,8 @@ of requirements.md then design.md. No newline/encoding normalization; even a
 format edit requires reapproval. tasks.md checkboxes are excluded; substantive
 task changes are reviewed against the approved scope and recorded as a change
 request when scope differs. Task exclusion is not permission to expand scope.
+
+Retired, from here to the end of M3.
 
 Example work record (field names are the proposed v1 wire contract):
 
@@ -177,7 +172,7 @@ or review reference, result, revision, reviewer for manual evidence, and check
 command where applicable. Verify referenced tests exist, required runs passed,
 and results match the candidate revision. Humans assess test suitability.
 
-## M4 — Claims, concurrency, and handoffs
+## M4 — Claims, concurrency, and handoffs (retired)
 
 The default maxConcurrent remains 1. An explicit team policy may raise it for
 independent features; the old feature_list.rules.maxConcurrent is honored during
@@ -229,7 +224,7 @@ move operational detail into linked documents and preserve mandatory gates.
 One real context is required, without assuming participant identities: small
 team (at least one human plus an agent). A team pilot (at least two humans using
 at least two supported CLIs) is accepted and not required: until one exists, the
-release says that the module `team` was not tried by several people. Two agent
+release says that no team of several people tried SMFF. Two agent
 CLIs directed by one person are not a team pilot. Reports describe distinct work.
 
 Each pilot records date range, participant consent/roles, framework version,
@@ -239,16 +234,17 @@ post-close defects, false blocks, and unresolved issues. Aggregate only needed
 metrics; do not collect source secrets or rank human/agent productivity.
 Simulated fixtures verify the report validator but do not count as real pilots.
 
-Release readiness is an offline command producing a report, not a publish action.
+Release readiness is a list that the owner goes through by hand, not a publish
+action.
 Missing pilots leaves the initiative at release-candidate with an explicit list
 of missing evidence. A release blocker is data loss, incorrect mandatory gating,
 authentication bypass claim, failed supported-matrix test, or broken documented
 installation/update/recovery. Maintainer records severity and disposition of
 other defects. No unresolved blocker is waived by renaming it.
 
-Mandatory CI is the mandatory suite on the four combinations of R6, for the
+Mandatory CI is the mandatory suite on both systems of R6, for the
 candidate revision. It may run on hosted CI or on computers of the maintainer;
-`ci.json` names where, with the system and its architecture. No hosted service
+the note of that line names where, with the system and its architecture. No hosted service
 is needed to use SMFF.
 
 Before 1.0 the maintainer reviews candidate artifacts, CI evidence, migration
@@ -272,8 +268,7 @@ agent completion guarantee. No simultaneous implementation of unrelated features
 ## Rollout, rollback, and errors
 
 Introduce optional formats and validators first; migrate fixtures before real
-projects. Opt a pilot into strict repository mode only after trusted CI setup is
-reviewed. The small-team pilot began on 0.9.0 and ends on the release candidate: its last
+projects. The small-team pilot began on 0.9.0 and ends on the release candidate: its last
 update, its recovery and one approved change are done with it.
 
 | Failure | Behavior |

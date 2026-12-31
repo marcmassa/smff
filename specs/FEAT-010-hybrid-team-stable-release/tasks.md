@@ -34,6 +34,10 @@
 **M1 exit:** lifecycle fixtures pass; required failures block; CI matrix defined
 and real execution evidence distinguished from local success.
 
+> What T9 to T11, T13, T14 and T16 to T19 built for `team`, T22 for
+> `capabilities` and T25 for `pilot-validate` and `release-readiness` was
+> retired by FEAT-025.
+
 ## M2 — Human/AI operating contract
 
 - [x] **T9** — Define roles, human authority, review modes, publication boundary,
@@ -44,7 +48,7 @@ and real execution evidence distinguished from local success.
 - [x] **T11** — Update canonical commands/instructions to use the policy and
   retain human gates; rerender adapters, then run ./check.sh. _(R7–R10, R22, R28)_
 
-**M2 exit:** human reviewer accepts the authority/scenario matrix; automatic
+**M2 exit (retired):** human reviewer accepts the authority/scenario matrix; automatic
 validation rejects absent policy fields and unreviewed exceptions.
 
 ## M3 — Verifiable SDD
@@ -65,7 +69,8 @@ validation rejects absent policy fields and unreviewed exceptions.
   _(R9, R11–R17)_
 
 **M3 exit:** stale approval and incomplete evidence prevent completion;
-self-declared identity never satisfies required repository authentication.
+self-declared identity never satisfies required repository authentication
+(retired).
 
 ## M4 — Shared work and recovery
 
@@ -81,7 +86,7 @@ self-declared identity never satisfies required repository authentication.
 - [x] **T19** — Validate an external-data instruction scenario, conflicting
   claims, stale handoff revision, abandoned work, and ./check.sh. _(R18–R22)_
 
-**M4 exit:** independent work records do not overwrite one another; conflicts
+**M4 exit (retired):** independent work records do not overwrite one another; conflicts
 and reassignment are visible and recoverable.
 
 ## M5 — Distribution and maintenance
@@ -112,14 +117,21 @@ files; documentation states actual capabilities and compatibility.
   must be labeled and cannot count as a real pilot. _(R30–R31)_
 - [ ] **T26** — Execute the small-team pilot: baseline metrics, installation,
   approved change, technical review, handoff, update, and recovery; obtain a
-  human-reviewed report. _(R30)_
+  human-reviewed report. The sitting is `releases/1.0.0/last-sitting.md`; the
+  version number is 1.0.0 before it, for the report has to say 1.0.0; the
+  handoff is a commit of `progress/current.md` and a new session that goes on
+  from it. _(R30)_
 - [ ] **T27** — Record, in totals only, what two agent CLIs directed by one person
   did in the repository of SMFF; compare it with T26, record unresolved defects
-  and dispositions, and list the contexts not tried. It is not a team pilot. _(R30)_
-- [ ] **T28** — Resolve release blockers, rerun affected checks and mandatory CI,
-  review the compatibility matrix, and generate 1.0 readiness evidence. Missing
+  and dispositions, and list the contexts not tried. It is not a team pilot.
+  What is left: compare it with T26, list the open defects, and take out two
+  sentences on a "readiness command". _(R30)_
+- [ ] **T28** — Resolve release blockers, rerun affected checks and the suites on
+  macOS and Linux for that commit, review the compatibility matrix, and write in
+  `releases/1.0.0/` who checked each line of the list, the commit, the day and
+  what they saw. Missing
   real evidence leaves this task unchecked and the release not-ready. _(R31)_
-- [ ] **T29** — Present exact candidate artifacts, evidence and remaining limits
+- [ ] **T29** — Present the exact commit, `releases/1.0.0/notes.md` and the limits
   for maintainer release review; leave public tag/package/marketplace publication
   pending explicit authorization. _(R31–R32)_
 
@@ -129,31 +141,36 @@ separate authorized operation.
 
 ## Closure
 
-- [ ] **T30** — Review all 32 R identifiers against actual test/manual evidence;
-  distinguish local checks from trusted CI and real pilot records. _(R1–R32)_
-- [ ] **T31** — Run ./check.sh, the relevant changed-file token gate, and release
-  readiness validation; record commands and results. _(R3–R6, R17, R29, R31)_
+- [ ] **T30** — Review the 24 R identifiers that stay or change against actual
+  test/manual evidence; distinguish local checks from hosted CI and real pilot
+  records. The reviewer built none of it. _(R1–R32)_
+- [ ] **T31** — Run `./.agents/bootstrap.sh verify <commit>`;
+  `verify --status <commit>` exits 0 (3 is a pass by zones, and does not serve). Run
+  `.githooks/pre-commit --base <commit of before> --candidate <commit>`.
+  Record both. _(R3–R6, R17, R29, R31)_
 - [ ] **T32** — Only after all required evidence and human reviews exist, mark
   FEAT-010 done; append the completed session summary to progress/history.md
-  and restore progress/current.md to its template. _(R17, R28, R30–R32)_
+  and restore progress/current.md to its template, as `AGENTS.md` §5 says. The
+  review is recorded with `workflow-review --revision main`, for the work is in
+  main and the branch with the name of this feature is old. _(R17, R28, R30–R32)_
 
 ## Requirement -> primary tasks
 
 | Requirement | Tasks | Requirement | Tasks |
 |---|---|---|---|
-| R1 | T3, T8 | R17 | T12, T14, T15 |
-| R2 | T4, T8 | R18 | T16, T18, T19 |
-| R3 | T5, T8 | R19 | T16, T17, T19 |
-| R4 | T2, T5, T8 | R20 | T18, T19 |
-| R5 | T6, T8 | R21 | T17, T18, T19 |
+| R1 | retired | R17 | T12, T14, T15 |
+| R2 | T4, T8 | R18 | retired |
+| R3 | T5, T8 | R19 | retired |
+| R4 | T2, T5, T8 | R20 | retired |
+| R5 | T6, T8 | R21 | retired |
 | R6 | T7, T8 | R22 | T9, T10, T11, T19 |
-| R7 | T1, T9, T10, T11 | R23 | T12, T16, T20, T24 |
-| R8 | T9, T10, T11 | R24 | T21, T24 |
+| R7 | retired | R23 | T12, T16, T20, T24 |
+| R8 | retired | R24 | T21, T24 |
 | R9 | T1, T9, T10, T11, T15 | R25 | T21, T24 |
 | R10 | T9, T10, T11 | R26 | T20, T21, T22, T24 |
 | R11 | T12, T15 | R27 | T22, T24 |
 | R12 | T12, T13, T15 | R28 | T8, T11, T23, T24 |
 | R13 | T12, T13, T15 | R29 | T7, T8, T23, T24 |
 | R14 | T12, T13, T15 | R30 | T25, T26, T27 |
-| R15 | T13, T15 | R31 | T25, T28, T29 |
+| R15 | retired | R31 | T25, T28, T29 |
 | R16 | T2, T14, T15 | R32 | T29 |

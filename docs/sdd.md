@@ -171,7 +171,7 @@ Yes: nothing validates or requires them. For complex features, use `sdd: true`.
 Stop and ask the human. Changed requirements, design or task text need a new approval of the exact text (`workflow-approve`). Only the `[x]` markers in `tasks.md` change without one. `next-phase` gives no phase of a feature whose spec changed after its approval.
 
 ### What if the reviewer is an AI agent?
-The AI reviewer verifies traceability and task completeness. Its review counts to close a feature, if it did not build it and `workflow-review` records it. The human approval of the spec is always required.
+The AI reviewer verifies traceability and task completeness. Its review counts to close a feature, if it did not build it and `workflow-review` records it. It never takes the place of a person's approval of the spec, which is required to start unless the project turned the gate `approval` off (`docs/workflow-contract.md`).
 
 ### When do I use sdd: false?
 For small, low-risk changes: typos, name changes, dependency updates, purely mechanical refactors. It has no spec to approve, and ends with the same proofs. If in doubt, use `sdd: true`.

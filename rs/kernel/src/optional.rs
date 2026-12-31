@@ -1,7 +1,4 @@
-//! The modules of SMFF, and whether one is installed. A module is installed when all its files are there.
-//!
-//! Every unit is in the program, so a caller only asks:
-//! `installed` for what it can do without, `gate` for a control that the project asked for.
+//! Use `installed` for optional modules and `gate` for required ones.
 use std::fs::{self, Metadata};
 use std::io;
 use std::path::{Component, Path, PathBuf};
@@ -15,7 +12,7 @@ use crate::python::{Broken, loads, os_error, read_text, repr, str_of};
 
 pub const CATALOGUE: &str = ".agents/schemas/modules.json";
 pub const FORMAT: i64 = 1;
-/// In the command of a check: the unit `pace` says what they become.
+/// Expanded by `pace`.
 pub const SELECTORS: [&str; 2] = ["{affected:cargo}", "{owners:cargo}"];
 pub use base::files::MANIFEST;
 
@@ -23,11 +20,11 @@ pub use base::files::MANIFEST;
 pub struct Module {
     pub name: String,
     pub purpose: String,
-    /// Files, and folders with a `/` at the end.
+    /// A trailing slash marks a directory.
     pub paths: Vec<String>,
     pub settings: Vec<String>,
     pub commands: Vec<String>,
-    /// Who is told each event, by the names of `events::Listener`.
+    /// `events::Listener` names.
     pub listeners: Vec<String>,
     pub needs: Vec<String>,
 }
@@ -35,7 +32,7 @@ pub struct Module {
 #[derive(Clone, Debug, Default, PartialEq)]
 pub struct Catalogue {
     pub modules: Vec<Module>,
-    /// None in the first two releases with modules, which did not say it: nobody can tell what is on by them.
+    /// Older catalogues omitted defaults. Never guess them.
     pub on_by_default: Option<Vec<String>>,
 }
 
@@ -49,7 +46,7 @@ impl Catalogue {
     }
 }
 
-/// All of the file is read first, so an entry of another shape is an error for every module.
+/// An invalid entry invalidates the whole catalogue.
 pub fn catalogue(framework: &Path) -> Found<Catalogue> {
     let data = match read_text(&below(framework, &[CATALOGUE]).unwrap_or_default()) {
         Err(Trouble::Missing(_)) => {
@@ -76,7 +73,7 @@ pub fn catalogue(framework: &Path) -> Found<Catalogue> {
     })
 }
 
-/// `_manifest`: that of a project, an empty dictionary when it has none. One that cannot be read is an error.
+/// Only an absent manifest defaults to an empty object.
 pub fn manifest(root: &Path) -> Found<Value> {
     let broken = |why: &str| wrong(format!("{MANIFEST} is not valid JSON: {why}"));
     let said = match read_text(&below(root, &[MANIFEST]).unwrap_or_default()) {
@@ -95,8 +92,7 @@ pub fn manifest(root: &Path) -> Found<Value> {
     }
 }
 
-/// `_valid`: the names of a list, when they are different modules of the catalogue with those that they need. `place` is how
-/// the error begins.
+/// Require known, unique modules and all their dependencies.
 pub fn valid(names: &Value, catalogue: &Catalogue, place: &str) -> Found<Vec<String>> {
     let known = |name: &&Value| name.text().is_some_and(|name| catalogue.get(name).is_some());
     let problem = if let Some(names) = names.list() {
@@ -127,15 +123,16 @@ pub fn valid(names: &Value, catalogue: &Catalogue, place: &str) -> Found<Vec<Str
     wrong(format!("{place} {problem}; valid modules: {}", listed(catalogue)))
 }
 
-/// The modules that a project lists, by the catalogue of `framework`; None when it has no list, which is every one.
+/// An omitted list selects all modules.
 pub fn selection(root: &Path, framework: &Path) -> Found<Option<Vec<String>>> {
-    let manifest = manifest(root)?;
-    let Some(names) = manifest.get("modules") else { return Ok(None) };
-    let all = catalogue(framework)?;
-    valid(&current(names, &all), &all, &format!("\"modules\" in {MANIFEST}")).map(Some)
+    manifest(root)?.get("modules").map(|names| selected(names, &catalogue(framework)?)).transpose()
 }
 
-/// A list without `team`, which was retired: one that still names it is read.
+fn selected(names: &Value, all: &Catalogue) -> Found<Vec<String>> {
+    valid(&current(names, all), all, &format!("\"modules\" in {MANIFEST}"))
+}
+
+/// Ignore retired `team` only once it leaves the catalogue.
 pub fn current(names: &Value, all: &Catalogue) -> Value {
     let mut names = names.clone();
     if let Value::List(names) = &mut names {
@@ -144,7 +141,7 @@ pub fn current(names: &Value, all: &Catalogue) -> Value {
     names
 }
 
-/// The module of a path, however it is written; None is the core.
+/// Unowned paths belong to the core.
 pub fn owner<'a>(relative: &str, catalogue: &'a Catalogue) -> Option<&'a str> {
     let mut named = normal(relative);
     if relative.ends_with('/') {
@@ -162,14 +159,15 @@ pub fn installed(root: &Path, module: &str) -> Found<bool> {
     Ok(missing(root, module)?.is_empty())
 }
 
-/// An error, with what `what` needs and how to have it, when the module is not installed.
 pub fn gate(root: &Path, module: &str, what: &str) -> Found<()> {
     require(root, known(&catalogue(root)?, module)?, what)
 }
 
-/// `_lacks`: `; missing files: ...` for a module that has only some of its files, else nothing.
+/// Only partial installations list missing files.
 pub fn lacks(root: &Path, module: &str) -> Found<String> {
-    part(root, known(&catalogue(root)?, module)?)
+    let catalogue = catalogue(root)?;
+    let module = known(&catalogue, module)?;
+    Ok(part(module, &lost(root, module)?))
 }
 
 pub fn settings_on(root: &Path, module: &str, framework: &Path) -> Found<Vec<String>> {
@@ -178,17 +176,18 @@ pub fn settings_on(root: &Path, module: &str, framework: &Path) -> Found<Vec<Str
     turned_on(&manifest, &catalogue, known(&catalogue, module)?)
 }
 
-/// The same, and each check that names one of `SELECTORS` when the module is the one that knows them.
 pub fn needs(root: &Path, module: &str, framework: &Path) -> Found<Vec<String>> {
     let manifest = manifest(root)?;
     let catalogue = catalogue(framework)?;
     asked(&manifest, &catalogue, known(&catalogue, module)?)
 }
 
-/// An error for a list of modules that is wrong, or for what a project asks of a module that is not installed.
+/// Validate the selection before checking installed files.
 pub fn require_configured(root: &Path) -> Found<()> {
-    selection(root, root)?;
-    let (catalogue, manifest) = (catalogue(root)?, manifest(root)?);
+    let (manifest, catalogue) = (manifest(root)?, catalogue(root)?);
+    if let Some(names) = manifest.get("modules") {
+        selected(names, &catalogue)?;
+    }
     for module in &catalogue.modules {
         if let Some(first) = asked(&manifest, &catalogue, module)?.first() {
             require(root, module, first)?;
@@ -235,7 +234,7 @@ fn known<'a>(catalogue: &'a Catalogue, name: &str) -> Found<&'a Module> {
     catalogue.get(name).map_or_else(none, Ok)
 }
 
-/// `posixpath.normpath`: by its words alone, for a file can be of a module and not be there.
+/// Match `posixpath.normpath` even for absent files.
 fn normal(said: &str) -> String {
     let root = match said.len() - said.trim_start_matches('/').len() {
         0 => "",
@@ -254,8 +253,7 @@ fn normal(said: &str) -> String {
     if found.is_empty() { ".".into() } else { found }
 }
 
-/// `Path(root) / part / ...`: without `.` nor repeated `/`, and from the last part that begins with `/`. None for a text with half
-/// a character, which no path has.
+/// An absolute part resets the path. Reject unpaired surrogates.
 pub(crate) fn below(root: &Path, parts: &[&str]) -> Option<PathBuf> {
     let mut all = root.to_path_buf();
     for part in parts {
@@ -266,7 +264,7 @@ pub(crate) fn below(root: &Path, parts: &[&str]) -> Option<PathBuf> {
     Some(if all.as_os_str().is_empty() { ".".into() } else { all })
 }
 
-/// Whether something is there, by a look of `look`. A name with a NUL is of nothing, as for Python.
+/// A NUL makes a path absent, as in Python.
 pub(crate) fn there(look: fn(&Path) -> Found<Option<Metadata>>, place: &Path) -> Found<Option<Metadata>> {
     if place.as_os_str().as_encoded_bytes().contains(&0) { Ok(None) } else { look(place) }
 }
@@ -279,7 +277,7 @@ fn has_entries(folder: &Path) -> Found<bool> {
     Ok(fs::read_dir(folder).map_err(failed)?.next().transpose().map_err(failed)?.is_some())
 }
 
-/// An empty folder is not there: Git does not keep it.
+/// Git omits empty folders.
 fn lost(root: &Path, module: &Module) -> Found<Vec<String>> {
     let mut found = Vec::new();
     for said in &module.paths {
@@ -295,17 +293,16 @@ fn lost(root: &Path, module: &Module) -> Found<Vec<String>> {
     Ok(found)
 }
 
-/// A folder does not say that the module is here: a project may keep files of its own in it.
-fn part(root: &Path, module: &Module) -> Found<String> {
-    let lost = lost(root, module)?;
+/// A project may keep its own files in a module directory.
+fn part(module: &Module, lost: &[String]) -> String {
     let partial = module.paths.iter().any(|path| !path.ends_with('/') && !lost.contains(path));
-    Ok(if partial && !lost.is_empty() { format!("; missing files: {}", lost.join(", ")) } else { String::new() })
+    if partial && !lost.is_empty() { format!("; missing files: {}", lost.join(", ")) } else { String::new() }
 }
 
-/// When the list of the project leaves the module out, naming it there brings its files with the next update. In any other project
-/// they are missing: a list would not restore them, and one with this name alone would take the other modules out.
+/// Suggest editing only an explicit list. Creating one could disable other modules.
 fn require(root: &Path, module: &Module, what: &str) -> Found<()> {
-    if lost(root, module)?.is_empty() {
+    let lost = lost(root, module)?;
+    if lost.is_empty() {
         return Ok(());
     }
     let manifest = manifest(root).unwrap_or(Value::Null); // not the place to refuse it
@@ -317,11 +314,10 @@ fn require(root: &Path, module: &Module, what: &str) -> Found<()> {
          conflicts, or restore them from git"
             .into()
     };
-    let (name, part) = (quoted(&module.name), part(root, module)?);
+    let (name, part) = (quoted(&module.name), part(module, &lost));
     wrong(format!("{what} needs the module {name}, which is not installed: {remedy}{part}"))
 }
 
-/// Whether a manifest turns a setting on, as the code that reads it decides.
 fn is_on(manifest: &Value, setting: &str, default: bool) -> bool {
     let (holders, name) = setting.rsplit_once('.').map_or((None, setting), |(holders, name)| (Some(holders), name));
     let mut value = manifest;
@@ -333,7 +329,7 @@ fn is_on(manifest: &Value, setting: &str, default: bool) -> bool {
     }
     match value.get(name) {
         None => default,
-        // An object counts by its members: `"telemetry": {"posthog": {}}` is on, and with null it is off.
+        // An empty nested object enables its setting. A null value disables it.
         Some(Value::Dict(members)) => members.iter().any(|(_, member)| member.is_true() || member.dict().is_some()),
         Some(value) => value.is_true(),
     }
@@ -349,7 +345,7 @@ fn turned_on(manifest: &Value, catalogue: &Catalogue, module: &Module) -> Found<
     Ok(module.settings.iter().filter(|setting| is_on(manifest, setting, defaults.contains(setting))).cloned().collect())
 }
 
-/// What a project asks of a module: its settings that are on, and the checks that name one of `SELECTORS`.
+/// Enabled settings and, for `pace`, checks using its selectors.
 pub fn asked(manifest: &Value, catalogue: &Catalogue, module: &Module) -> Found<Vec<String>> {
     let mut found = turned_on(manifest, catalogue, module)?;
     if module.name != "pace" {

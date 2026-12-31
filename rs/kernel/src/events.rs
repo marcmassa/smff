@@ -1,4 +1,4 @@
-//! Tells what happens in the flow to the modules that listen. No listener changes the result of who tells it.
+//! Listeners cannot change the outcome of a workflow.
 use std::panic::{AssertUnwindSafe, catch_unwind};
 use std::path::Path;
 
@@ -10,13 +10,12 @@ use crate::{git_state, optional};
 
 pub type Fields = [(String, Value)];
 
-/// One of the `listeners` of a module of the catalogue. The binary gives those that it has; only those of an installed module are told.
+/// Only installed modules receive events.
 pub trait Listener {
-    /// Its module, and its name there.
+    /// Module and listener names.
     fn place(&self) -> (&'static str, &'static str);
 
-    /// `properties` are for telemetry, and None sends nothing; `log` has only what the table knows, and is None for an event
-    /// that is not there.
+    /// `None` disables telemetry in `properties` and marks unknown events in `log`.
     fn receive(&self, root: &Path, event: &str, properties: Option<&Fields>, log: Option<&Fields>) -> Found<()>;
 }
 
@@ -41,7 +40,7 @@ const SESSION: Kinds = &[("session", Kind::Word)];
 const AGENT: Kinds = &[("session", Kind::Word), ("id", Kind::Word), ("type", Kind::Word)];
 const RESULT: Kind = Kind::One(&["pass", "fail"]);
 
-/// Each event and its own fields. Every one has `feature` too, a word.
+/// Every event also accepts `feature` as a word.
 pub const KNOWN: &[(&str, Kinds)] = &[
     ("spec started", &[]),
     ("spec checked", &[]),
@@ -134,7 +133,7 @@ impl Kind {
     }
 }
 
-/// `_known`: what is told that the table has, in the same order; None for an event that is not there.
+/// Keep valid fields in input order. Unknown events yield None.
 pub fn known(event: &str, log: &Fields) -> Option<Vec<(String, Value)>> {
     let (_, kinds) = KNOWN.iter().find(|(name, _)| *name == event)?;
     let valid = |(field, value): &&(String, Value)| {
@@ -147,7 +146,7 @@ pub fn known(event: &str, log: &Fields) -> Option<Vec<(String, Value)>> {
     Some(log.iter().filter(valid).cloned().collect())
 }
 
-/// Tells an event to each listener whose module is installed. An error or a panic of one is lost, and the next is told.
+/// Isolate each listener’s errors and panics.
 pub fn emit(root: &Path, event: &str, properties: Option<&Fields>, log: Option<&Fields>, listeners: &[&dyn Listener]) {
     let _ = catch_unwind(AssertUnwindSafe(|| {
         if let Ok(catalogue) = optional::catalogue(root) {
@@ -165,7 +164,7 @@ fn tell(
     catalogue: &optional::Catalogue,
     installed: impl Fn(&Path, &str) -> Found<bool>,
 ) {
-    // As in _listeners, finish resolving the catalogue before delivering anything.
+    // Resolve all listeners before the first delivery.
     let mut places = Vec::new();
     for module in &catalogue.modules {
         for file in &module.listeners {

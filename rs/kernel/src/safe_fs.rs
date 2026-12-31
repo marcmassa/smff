@@ -1,5 +1,4 @@
-//! State files below a root. Only the root is resolved by path. Each component after that is opened relative to its
-//! already-open parent without following links, including when a link is substituted after a lookup.
+//! Resolve only the root. Open children relative to pinned parents without following links, even after a swap.
 use std::borrow::Cow;
 use std::cell::RefCell;
 use std::cmp::Ordering;
@@ -25,7 +24,7 @@ use crate::python::{os_error, utf8};
 pub const LOCK: &str = "progress/work/.workflow.lock";
 pub const LOCK_WAIT: Duration = Duration::from_secs(30);
 
-/// Identity and traversal use the cleaned PurePosixPath. Diagnostics about the whole path use the caller's spelling.
+/// Normalize for traversal and equality. Preserve spelling for diagnostics.
 #[derive(Clone, Debug, Eq)]
 pub struct Name {
     clean: String,
@@ -84,8 +83,7 @@ pub enum Kind {
 const OPEN: OFlags = OFlags::NOFOLLOW.union(OFlags::CLOEXEC);
 const FOLDER: OFlags = OPEN.union(OFlags::RDONLY).union(OFlags::DIRECTORY);
 
-/// Path.resolve(strict=False), used only for the root and configured repository paths. Keep missing components, and
-/// expand a link before interpreting a following "..". A link in progress breaks a cycle without a hop limit.
+/// Resolve root and repository paths like `Path.resolve(strict=False)`. Expand links before `..` and detect cycles.
 pub(crate) fn resolved(root: &Path) -> Found<PathBuf> {
     enum Step {
         Part(PathBuf),
@@ -120,7 +118,7 @@ pub(crate) fn resolved(root: &Path) -> Found<PathBuf> {
                                 pending.push(Step::Remember(next));
                                 parts(&mut pending, &target);
                             }
-                            // One that may not be read can lead out of the repository.
+                            // An unreadable link may escape the repository.
                             Err(error) if error.kind() == io::ErrorKind::PermissionDenied => return Err(os_error(&error, &next)),
                             Err(_) => here = next,
                         }
@@ -184,7 +182,7 @@ fn directory<'a>(root: &Path, parts: impl Iterator<Item = &'a str>, create: bool
     Ok(parent)
 }
 
-/// The open parent and the last part. Renames, links and unlinks use that same descriptor.
+/// Keep this descriptor across renames and unlinks.
 pub fn folder_of(root: &Path, relative: &Name, create: bool) -> Found<(OwnedFd, OsString)> {
     let mut parts = relative.parts();
     let name = parts.next_back().expect("a Name has a final part");
@@ -213,7 +211,7 @@ fn kind(parent: &OwnedFd, name: &OsStr) -> Found<Option<(Kind, Mode)>> {
     Ok(Some((kind, Mode::from_raw_mode(status.st_mode))))
 }
 
-/// The bytes of a regular file. A missing file or parent is absent. One with more than limit bytes is an error, and never a part.
+/// Return None for absence and refuse truncated or oversized reads.
 pub fn read(root: &Path, relative: &Name, limit: Option<u64>) -> Found<Option<Vec<u8>>> {
     let bytes = read_start(root, relative, limit)?;
     match limit.filter(|limit| bytes.as_ref().is_some_and(|bytes| bytes.len() as u64 > *limit)) {
@@ -222,7 +220,7 @@ pub fn read(root: &Path, relative: &Name, limit: Option<u64>) -> Found<Option<Ve
     }
 }
 
-/// As `read`, but of a larger one its start, with one byte more than the limit: who asks has to look at it.
+/// Read up to limit + 1 so the caller can detect truncation.
 pub fn read_start(root: &Path, relative: &Name, limit: Option<u64>) -> Found<Option<Vec<u8>>> {
     let Some((parent, name)) = present(folder_of(root, relative, false))? else { return Ok(None) };
     check(&name, "open")?;
@@ -271,12 +269,12 @@ fn sync(fd: &OwnedFd) -> Found<()> {
     fs::fsync(fd).map_err(|e| unnamed(e.into()))
 }
 
-/// Install a complete file in a single rename. Until then only a private, exclusive .tmp name is visible.
+/// Publish a private temporary file with one atomic rename.
 pub fn replace(root: &Path, relative: &Name, bytes: &[u8]) -> Found<()> {
     publish(root, relative, false, |file| file.write_all(bytes).map_err(unnamed))
 }
 
-/// The same only for its owner, in a folder that is there, and also in the place of a link.
+/// Require an existing parent. Replace even a symlink with mode 0600.
 pub fn replace_own(root: &Path, relative: &Name, bytes: &[u8]) -> Found<()> {
     publish(root, relative, true, |file| file.write_all(bytes).map_err(unnamed))
 }
@@ -311,7 +309,7 @@ fn publish(root: &Path, relative: &Name, own: bool, write: impl FnOnce(&mut File
     sync(&parent)
 }
 
-/// As in Python, the caller holds the workflow lock across validation and replacement.
+/// Hold the workflow lock through validation and replacement.
 pub fn replace_if_unchanged(root: &Path, relative: &Name, expected: Option<&str>, text: &str) -> Found<()> {
     if read_text(root, relative)?.as_deref() != expected {
         return Err(Trouble::Late(format!(
@@ -322,7 +320,7 @@ pub fn replace_if_unchanged(root: &Path, relative: &Name, expected: Option<&str>
     publish(root, relative, false, |file| file.write_all(encoded(text)?.as_bytes()).map_err(unnamed))
 }
 
-// JSON can carry a lone surrogate. Never persist its internal spelling. The diagnostic counts Python characters.
+// A lone surrogate cannot be persisted. Count Python characters for diagnostics.
 fn encoded(text: &str) -> Found<Cow<'_, str>> {
     if let Some(bytes) = base::text::utf8(text) {
         return Ok(bytes);
@@ -347,19 +345,20 @@ fn encoded(text: &str) -> Found<Cow<'_, str>> {
     wrong(format!("'utf-8' codec can't encode {what}: surrogates not allowed"))
 }
 
-/// Add a line at the end of a file, which nothing else of it changes; one that was cut in the middle ends before it. A file with
-/// another name, as a hard link, is refused: what has that name would change too.
+fn open_for_lock(parent: &OwnedFd, name: &OsStr) -> rustix::io::Result<OwnedFd> {
+    let open = || fs::openat(parent, name, OPEN | OFlags::RDWR | OFlags::CREATE, Mode::from_raw_mode(0o644));
+    // Concurrent creation can briefly return ENOENT on macOS.
+    match open() {
+        Err(Errno::NOENT) => open(),
+        result => result,
+    }
+}
+
+/// Finish a partial line before appending. Reject hard links to avoid changing other paths.
 pub fn append(root: &Path, relative: &Name, line: &str) -> Found<()> {
     let (parent, name) = folder_of(root, relative, true)?;
     check(&name, "open")?;
-    let flags = OPEN | OFlags::RDWR | OFlags::CREATE;
-    let open = || fs::openat(&parent, &name, flags, Mode::from_raw_mode(0o644));
-    let mut file = match open() {
-        Err(Errno::NOENT) => open(), // as in `locked`
-        result => result,
-    }
-    .map(File::from)
-    .map_err(|e| redirected(e, &name, relative.label()))?;
+    let mut file = open_for_lock(&parent, &name).map(File::from).map_err(|e| redirected(e, &name, relative.label()))?;
     let meta = file.metadata().map_err(unnamed)?;
     if !meta.is_file() || meta.nlink() != 1 {
         return wrong(format!("{} must be a regular file, with one name", relative.label()));
@@ -371,7 +370,7 @@ pub fn append(root: &Path, relative: &Name, line: &str) -> Found<()> {
         }
         std::thread::sleep(Duration::from_millis(20));
     }
-    // It is written at the end, where this leaves it: who adds a line has the lock.
+    // The lock keeps the cursor at EOF.
     let mut last = *b"\n";
     if file.seek(SeekFrom::End(-1)).is_ok() {
         file.read_exact(&mut last).map_err(unnamed)?;
@@ -381,7 +380,7 @@ pub fn append(root: &Path, relative: &Name, line: &str) -> Found<()> {
     sync(&parent)
 }
 
-/// Unlink the entry itself, never a link target. An absent entry is Trouble::Missing.
+/// Unlink the entry itself. Missing entries raise Trouble::Missing.
 pub fn remove(root: &Path, relative: &Name) -> Found<()> {
     let (parent, name) = folder_of(root, relative, false)?;
     check(&name, "unlink")?;
@@ -389,7 +388,7 @@ pub fn remove(root: &Path, relative: &Name) -> Found<()> {
     sync(&parent)
 }
 
-/// Stop at the first nonempty parent. Never remove the root.
+/// Stop at a nonempty directory or the root.
 pub fn remove_empty_parents(root: &Path, relative: &Name) -> Found<()> {
     let mut current = relative.as_str();
     while let Some((folder, _)) = current.rsplit_once('/') {
@@ -404,7 +403,7 @@ pub fn remove_empty_parents(root: &Path, relative: &Name) -> Found<()> {
     Ok(())
 }
 
-/// Sorted entries, without following a link. A missing directory has no entries.
+/// Sort entries without following links. Missing directories count as empty.
 pub fn list(root: &Path, relative: &Name) -> Found<Vec<(String, Kind)>> {
     let Some(parent) = present(directory(root, relative.parts(), false))? else { return Ok(Vec::new()) };
     let mut entries = Vec::new();
@@ -435,12 +434,12 @@ struct Guard {
 impl Drop for Guard {
     fn drop(&mut self) {
         HELD.with_borrow_mut(|held| held.remove(&self.key));
-        // A concurrent fork can hold a duplicate until exec. Closing only our copy would delay the unlock.
+        // Unlock explicitly because a fork may retain a duplicate until exec.
         let _ = rustix::io::retry_on_intr(|| fs::flock(&self.handle, FlockOperation::Unlock));
     }
 }
 
-/// A thread may enter its own lock again. Every other caller, including another language, contends on flock.
+/// Only the owning thread can reenter. All others contend on flock.
 pub fn locked<T>(root: &Path, name: &Name, wait: Duration, work: impl FnOnce() -> Found<T>) -> Found<T> {
     let key = (resolved(root)?, name.label().into());
     if HELD.with_borrow(|held| held.contains(&key)) {
@@ -448,13 +447,7 @@ pub fn locked<T>(root: &Path, name: &Name, wait: Duration, work: impl FnOnce() -
     }
     let (parent, file) = folder_of(&key.0, name, true)?;
     check(&file, "open")?;
-    let open = || fs::openat(&parent, &file, OPEN | OFlags::RDWR | OFlags::CREATE, Mode::from_raw_mode(0o644));
-    // On macOS simultaneous creation can transiently give ENOENT.
-    let handle = match open() {
-        Err(Errno::NOENT) => open(),
-        result => result,
-    }
-    .map_err(|e| named(e, &file))?;
+    let handle = open_for_lock(&parent, &file).map_err(|e| named(e, &file))?;
     drop(parent);
     let start = Instant::now();
     loop {

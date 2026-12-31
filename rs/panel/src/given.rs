@@ -87,6 +87,7 @@ impl Maps {
         let Some(log) = raws.get(root) else { return Vec::new() };
         let (titles, named) = (titles(log), Named::new(&log.features));
         let (mut specs, mut changed): (Of<Option<Spec>>, Of<BTreeSet<String>>) = Default::default();
+        let mut graphs = HashMap::new();
         let title = |one: &Worked| match &one.kind {
             Kind::Agent { id, .. } => titles.get(&(one.cli.clone(), one.session.clone(), id.clone())).cloned(),
             _ => None,
@@ -108,7 +109,9 @@ impl Maps {
                 given.tasks = spec.tasks(phase, if said { "log" } else { "deduced" });
                 owns = given.tasks.as_ref().map(|tasks| spec.owns(&raw.root, &tasks.title)).unwrap_or_default();
             }
-            let Ok(graph) = self.graph(&raw.root) else { return given };
+            let Some(graph) = graphs.entry(raw.root.as_str()).or_insert_with(|| self.graph(&raw.root).ok()).as_deref() else {
+                return given;
+            };
             let mut ids = graph.owned(owns.iter().map(String::as_str));
             given.source = Some("declared");
             if owns.is_empty() {
@@ -116,7 +119,7 @@ impl Maps {
                 (ids, given.source) = (graph.pieces(files.iter().map(String::as_str)), Some("deduced"));
             }
             given.source = given.source.filter(|_| !ids.is_empty());
-            given.places = places(&graph, &ids);
+            given.places = places(graph, &ids);
             given
         };
         agents.iter().enumerate().map(one).collect()

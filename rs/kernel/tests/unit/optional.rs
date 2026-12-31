@@ -61,6 +61,32 @@ fn a_setting_is_on_as_the_code_that_reads_it_decides() {
 }
 
 #[test]
+fn configured_modules_report_partial_files_and_recheck_each_call() {
+    let root = std::env::temp_dir().join(format!("kernel-configured-{}", std::process::id()));
+    fs::create_dir(&root).unwrap();
+    assert_eq!(selection(&root, &root), Ok(None));
+    fs::create_dir_all(root.join(CATALOGUE).parent().unwrap()).unwrap();
+    let catalogue = r#"{"format_version":1,"on_by_default":["check"],"modules":{"a":{
+        "purpose":"test","paths":["a","b","docs/"],"commands":[],"settings":["check"]
+    }}}"#;
+    fs::write(root.join(CATALOGUE), catalogue).unwrap();
+    fs::write(root.join(MANIFEST), r#"{"modules":["team","a"]}"#).unwrap();
+    fs::create_dir(root.join("docs")).unwrap();
+    fs::write(root.join("docs/local"), "").unwrap();
+    assert_eq!(lacks(&root, "a").unwrap(), "");
+    fs::write(root.join("a"), "").unwrap();
+    assert_eq!(lacks(&root, "a").unwrap(), "; missing files: b");
+    let error = require_configured(&root).unwrap_err();
+    assert_eq!(error, gate(&root, "a", "check").unwrap_err());
+    assert!(error.said().ends_with("; missing files: b"));
+    fs::write(root.join("b"), "").unwrap();
+    require_configured(&root).unwrap();
+    fs::write(root.join(MANIFEST), r#"{"modules":["unknown"]}"#).unwrap();
+    assert_eq!(require_configured(&root).unwrap_err(), selection(&root, &root).unwrap_err());
+    fs::remove_dir_all(&root).unwrap();
+}
+
+#[test]
 fn a_catalogue_that_is_too_deep_is_an_error() {
     let root = std::env::temp_dir().join(format!("kernel-optional-{}", std::process::id()));
     let place = root.join(CATALOGUE);

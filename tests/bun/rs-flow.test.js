@@ -1,12 +1,12 @@
-// FEAT-025, T8: three rules of the approvals and the states that had no test of their own in Rust.
+// FEAT-025, T8, and FEAT-010, R9 to R11: rules of the approvals and the states that had no test of their own in Rust.
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { cpSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
+import { cpSync, existsSync, mkdirSync, mkdtempSync, readFileSync, realpathSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { dirname, join } from 'node:path'
 import { build } from './built.js'
 import { ROOT } from './git.js'
 
-const place = realpathSync(mkdtempSync(join(tmpdir(), 'rs-flow-'))), SPEC = 'specs/F-1-work', LIST = 'feature_list.json'
+const place = realpathSync(mkdtempSync(join(tmpdir(), 'rs-flow-'))), SPEC = 'specs/F-1-work', LIST = 'feature_list.json', PROOF = 'progress/proofs/work.json'
 const env = { ...Object.fromEntries(Object.entries(process.env).filter(([name]) => !/^(GIT_|HARNESS_|SMFF_)/.test(name))), GIT_CONFIG_NOSYSTEM: '1' }
 for (const who of ['AUTHOR', 'COMMITTER']) Object.assign(env, { [`GIT_${who}_NAME`]: 'A', [`GIT_${who}_EMAIL`]: 'a@example.invalid' })
 let program, copies = 0
@@ -90,6 +90,36 @@ test('spec_changed_after_approval: it neither starts nor closes until it is appr
   expect(features(late)[0].status).toBe('in_progress')
   await approve(late)
   passed(await to(late, 'done'))
+}, 60_000)
+
+test('a_start_without_any_approval: it is refused, and nothing is written', async () => {
+  const root = project(), before = readFileSync(join(root, LIST), 'utf8')
+  refused(await to(root, 'in_progress'), 'nobody has approved the spec of F-1')
+  expect([readFileSync(join(root, LIST), 'utf8'), existsSync(join(root, PROOF))]).toEqual([before, false])
+  await approve(root)
+  passed(await to(root, 'in_progress'))
+}, 60_000)
+
+test('a_change_of_state_that_skips_a_step: it is refused, and nothing is written', async () => {
+  const root = project()
+  for (const [from, target] of [['pending', 'in_progress'], ['pending', 'done'], ['spec_ready', 'done']]) {
+    put(root, LIST, { features: [{ id: 'F-1', name: 'work', status: from, sdd: true }] })
+    const before = readFileSync(join(root, LIST), 'utf8')
+    refused(await to(root, target), `illegal SDD transition: ${from} -> ${target}`)
+    expect([from, target, readFileSync(join(root, LIST), 'utf8'), existsSync(join(root, PROOF))]).toEqual([from, target, before, false])
+  }
+}, 60_000)
+
+test('a_waived_review_without_a_reason: it is refused and records nothing', async () => {
+  const root = await worked('review'), before = readFileSync(join(root, PROOF), 'utf8')
+  const waive = (...more) => flow(root, 'review', 'F-1', '--decision', 'waived', '--reviewer', 'Ada', '--evidence-ref', 'here', '--revision', 'feat/work', ...more)
+  for (const more of [[], ['--reason', ' ']]) {
+    refused(await waive(...more), '--reason, why it is waived')
+    expect(readFileSync(join(root, PROOF), 'utf8')).toBe(before)
+  }
+  refused(await to(root, 'done'), 'nobody has reviewed it')
+  passed(await waive('--reason', 'small'))
+  expect(JSON.parse(readFileSync(join(root, PROOF), 'utf8')).review).toMatchObject({ decision: 'waived', reviewer: 'Ada', evidence_ref: 'here', reason: 'small' })
 }, 60_000)
 
 test('closing_needs_each_proof: with one of them missing it is not closed', async () => {

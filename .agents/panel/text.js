@@ -75,6 +75,7 @@ export const TEXT = {
   'working': ['{n} agente[|s] trabajando', '{n} agent[|s] working'],
 
   'verification.pass': ['correcta', 'passed'],
+  'verification.zones': ['correcta en lo que cambió', 'passed, for what changed'],
   'verification.fail': ['falló', 'failed'],
   'verification.interrupted': ['interrumpida', 'interrupted'],
   'verification.unknown': ['no se sabe si sigue', 'may still be running'],

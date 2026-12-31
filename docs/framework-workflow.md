@@ -132,7 +132,7 @@ For roles that the command cannot express, write `subagents[]` by hand and take 
     ├── progress.md            #   Append-only history
     ├── backlog.md             #   Deferred items
     ├── decisions.md           #   Architecture Decision Records
-    └── handoff.md             #   Hand-off notes between sessions
+    └── handoff.md             #   Points to current.md, which is the handoff
 ```
 
 The canonical source of truth is `.agents/agentic.json`. Every CLI-specific config
