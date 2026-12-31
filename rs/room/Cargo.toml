@@ -1,0 +1,14 @@
+[package]
+name = "room"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+desk = { path = "../desk" }
+kernel = { path = "../kernel" }
+orders = { path = "../orders" }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process"] }
+
+[lints]
+workspace = true

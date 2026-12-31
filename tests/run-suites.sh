@@ -8,20 +8,28 @@
 set -uo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
-SUITES="test_rust_code test_rust_check test_docs test_rs_checks test_rs_judge test_rs_story test_rs_integrate test_rs_flow_states test_rs_flow test_rs_factory_verify test_changes test_changes_state test_token_limit test_zones test_rs_entry test_setup test_rs_update test_rs_update.undo test_rs_update.answers test_rs_going test_rs_orders test_rs_briefs test_rs_hooks test_rs_create test_rs_check test_insight test_insight_reports test_insight_digests test_rs_look test_rs_panel test_rs_program test_rs_take test_rs_on_agent test_rs_page test_no_python"
-# The longest start first, so that none is left alone at the end. A name that is no suite is left out.
-SLOW_SUITES="test_rust_code test_rust_check test_rs_checks test_rs_judge test_rs_story test_rs_integrate test_rs_flow_states test_rs_flow test_rs_factory_verify test_changes test_changes_state test_setup test_rs_update test_rs_update.undo test_rs_update.answers test_rs_going test_rs_create test_rs_check test_rs_look test_rs_on_agent test_rs_take"
+# Long suites start first. Alternate the heavy ones across two macOS and four Linux parts.
+SUITES="test_rust_code test_rs_panel test_rs_orders test_rs_going test_rs_update test_changes_state test_rs_integrate test_rs_story test_rs_create test_rs_checks test_rs_flow_states test_changes test_rs_judge test_rs_flow test_rs_check test_rs_page test_setup test_rs_briefs test_rs_update.answers test_rs_update.undo test_rust_check test_docs test_rs_factory_verify test_token_limit test_zones test_rs_entry test_rs_hooks test_insight test_insight_reports test_insight_digests test_rs_look test_rs_program test_rs_take test_rs_on_agent test_no_python"
 registered=$SUITES
 if [ -n "${SMFF_ZONES:-}" ]; then
 	from=${SMFF_ZONES_FROM:-$ROOT_DIR}
 	said=$(bash "$from/.agents/program/run.sh" "$from" zones --root "$ROOT_DIR" "$SMFF_ZONES" 2>&1) || said="all $said"
 	unset SMFF_ZONES SMFF_ZONES_FROM
 	chosen=$(sed -n '1{/^zones ./!q;};2s/^suites //p' <<<"$said")
+	wanted=""
 	for t in $chosen; do
-		case " $registered " in *" $t "*) ;; *) said="all: $t of tests/zones.txt is no suite"; chosen=""; break ;; esac
+		case " $registered " in
+			*" $t "*) wanted="$wanted $t" ;;
+			*) said="all: $t of tests/zones.txt is no suite"; wanted=""; break ;;
+		esac
 	done
-	[ -z "$chosen" ] || SUITES=$chosen
-	echo "  ${chosen:+Only }${said%%$'\n'*}"
+	if [ -n "$wanted" ]; then
+		SUITES=""
+		for t in $registered; do
+			case "$wanted " in *" $t "*) SUITES="$SUITES$t " ;; esac
+		done
+	fi
+	echo "  ${wanted:+Only }${said%%$'\n'*}"
 fi
 if [ -n "${HARNESS_CHECK_PART:-}" ]; then
 	case "$HARNESS_CHECK_PART" in
@@ -32,12 +40,8 @@ if [ -n "${HARNESS_CHECK_PART:-}" ]; then
 	# Elsewhere one part would look like a whole check that passed.
 	[ "${CI:-}" = true ] || { echo "HARNESS_CHECK_PART is only for CI, where other computers run the other parts" >&2; exit 2; }
 	unset HARNESS_CHECK_PART
-	# In turns from the longest, so that no part has all of those.
-	turn=0; seen=" "; SUITES=""
-	for t in $SLOW_SUITES $registered; do
-		case " $registered " in *" $t "*) ;; *) continue ;; esac
-		case "$seen" in *" $t "*) continue ;; esac
-		seen="$seen$t "
+	turn=0; SUITES=""
+	for t in $registered; do
 		[ $((turn++ % parts + 1)) -ne "$part" ] || SUITES="$SUITES$t "
 	done
 	echo "  Part $part of $parts of the suites: $SUITES"
@@ -65,20 +69,15 @@ exists() { [ -f "$ROOT_DIR/tests/$1.sh" ]; }
 
 # Every lane takes the next suite that nobody took: the shell makes the file only when it is not there, so one of them has it.
 run_free() {
-	for t in $1; do
-		exists "$t" && (set -C; : >"$logs/$t.taken") 2>/dev/null && run_suite "$t"
+	for t in $SUITES; do
+		[ ! -e "$logs/$t.taken" ] && exists "$t" && (set -C; : >"$logs/$t.taken") 2>/dev/null && run_suite "$t"
 	done
 }
-free=""
-for t in $SLOW_SUITES $SUITES; do
-	case " $SUITES " in *" $t "*) ;; *) continue ;; esac
-	free="$free $t"
-done
 if [ "$jobs" -eq 1 ]; then
-	run_free "$SUITES"
+	run_free
 else
 	for ((lane=0; lane < jobs; lane++)); do
-		run_free "$free" &
+		run_free &
 	done
 	wait
 fi
@@ -102,7 +101,8 @@ for t in $SUITES; do
 done
 # A suite on disk that nobody registered would silently never run.
 for path in "$ROOT_DIR"/tests/test_*.sh; do
-	name=$(basename "$path" .sh)
+	name=${path##*/}
+	name=${name%.sh}
 	case "$name" in *[!a-z0-9_]*) continue ;; esac
 	case " $registered " in *" $name "*) ;; *) echo "  [FAIL] tests/${name}.sh is not registered in tests/run-suites.sh"; status=1 ;; esac
 	grep -q '^\. .*/isolated\.sh"$' "$path" || { echo "  [FAIL] tests/${name}.sh does not source tests/isolated.sh"; status=1; }

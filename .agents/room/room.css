@@ -1,0 +1,30 @@
+.room { display: grid; gap: 16px; overflow-wrap: anywhere }
+.room :is(h2, h3), .room-files .chips, .room .review, .room > .chips { display: flex; flex-wrap: wrap; align-items: center; gap: 8px }
+.room :is(h2, h3) { font-weight: 600; font-size: 15px }
+.room h2 { margin-right: 6px }
+.room h3, .room section > .quiet { margin-bottom: 10px }
+.room .chip[aria-expanded=true] { background: var(--feature-wash) }
+.room [aria-expanded=true] > .icon { transform: rotate(90deg) }
+.room section { border-radius: 16px; background: var(--panel); padding: 18px 20px 8px; min-width: 0 }
+.room :is(.use, .copy, .review) { display: flex; flex-wrap: wrap; gap: 10px 24px; align-items: center; border-top: var(--edge); padding: 14px 0 }
+.room .copy { align-items: start }
+.room .copy:first-child { margin-top: 12px }
+.room :is(.use, .copy) > div:first-child { flex: 1 1 260px; min-width: 0 }
+.room :is(.use, .copy) p { margin-top: 3px }
+.room h4 { margin: 0 0 4px; font-size: 14px; font-weight: 500 }
+.room .size { font-variant-numeric: tabular-nums }
+.room summary { color: var(--accent); min-height: 32px }
+.room .pill, .room-files .pill { background: var(--fill); min-height: 36px }
+.room .review { justify-content: space-between }
+.room .main { background: var(--accent); color: var(--on-accent); font-weight: 600 }
+.room-path { white-space: pre-wrap; overflow-wrap: anywhere; unicode-bidi: isolate }
+.room-files .chips { margin: 6px 0 }
+.room-files form { display: flex; align-items: center; gap: 8px }
+.room-files input { width: 5em; padding: 6px; border: var(--edge); border-radius: 6px; font: inherit; background: var(--panel); color: var(--ink) }
+.room-files ul { max-height: 224px; overflow: auto; padding: 4px; border-radius: 8px; background: var(--fill) }
+.room-files .pill[aria-disabled=true] { color: var(--ink-2); cursor: default }
+.room-files + .chip { text-align: start; padding: 10px }
+@media (max-width: 700px) {
+  .room section { padding: 14px 14px 4px }
+  .room :is(.pill, .chip, summary), .room-files .pill { min-height: 44px }
+}

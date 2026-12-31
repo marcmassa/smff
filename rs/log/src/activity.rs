@@ -4,9 +4,10 @@ use std::env;
 use std::fs::{self, DirBuilder, File, OpenOptions};
 use std::io::{self, Read, Seek, SeekFrom, Write};
 use std::os::unix::ffi::OsStrExt;
-use std::os::unix::fs::{DirBuilderExt, FileExt, OpenOptionsExt};
+use std::os::unix::fs::{DirBuilderExt, FileExt, MetadataExt, OpenOptionsExt, PermissionsExt};
 use std::path::{Path, PathBuf};
 use std::process::Command;
+use std::sync::mpsc::Sender;
 use std::thread;
 use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
@@ -19,18 +20,21 @@ use kernel::{git_state, optional};
 use rustix::fs::{FlockOperation, OFlags, flock};
 use rustix::io::Errno;
 
+use crate::processes::Start;
 use crate::turn::Turn;
 
 const FORMAT: i64 = 1;
 /// Bytes of each file.
 pub const LIMIT: u64 = 2_000_000;
+/// Seconds to keep the separate files of titles and session processes.
+pub const KEPT: i64 = 14 * 86_400;
 /// The time that the cutting of a file can take on a slow disk. With less left it does not begin, for it is never left half done.
 const CUT: Duration = Duration::from_millis(250);
 
 /// The listener of the module `insight` that writes the log.
 pub struct Activity<'a> {
-    /// The CLI that a hook names. A program that the environment names goes before it.
-    pub agent: Option<&'a str>,
+    /// The CLI named by the hook and where to tell it a session was logged.
+    pub hook: Option<(&'a str, &'a Sender<Start>)>,
     pub turn: &'a Turn,
 }
 
@@ -48,10 +52,11 @@ impl Listener for Activity<'_> {
             return Ok(());
         }
         let said = |text: &str| Value::Text(text.into());
-        let agent = Value::Text(agent(self.agent));
+        let agent = Value::Text(agent(self.hook.map(|(name, _)| name)));
+        let at = Value::Text(before(0));
         let mut line = vec![
             ("v".into(), Value::Int(FORMAT)),
-            ("at".into(), Value::Text(now())),
+            ("at".into(), at.clone()),
             ("event".into(), said(event)),
             ("feature".into(), Value::Null),
             ("agent".into(), if Kind::Word.holds(&agent) { agent } else { said("unknown") }),
@@ -67,8 +72,17 @@ impl Listener for Activity<'_> {
                 None => line.push((name.clone(), value.clone())),
             }
         }
-        let file = folder(root, self.turn)?.join(if tests { "tests.jsonl" } else { "activity.jsonl" });
-        append(&file, Value::Dict(line).to_json() + "\n", self.turn, None)
+        let folder = folder(root, self.turn)?;
+        let file = folder.join(if tests { "tests.jsonl" } else { "activity.jsonl" });
+        let line = Value::Dict(line);
+        append(&file, line.to_json() + "\n", self.turn, None)?;
+        if event == "session started"
+            && let Some((agent, tell)) = self.hook
+            && let Some(session) = line.get("session")
+        {
+            let _ = tell.send(Start { folder, agent: agent.into(), at, session: session.clone() });
+        }
+        Ok(())
     }
 }
 
@@ -111,8 +125,8 @@ fn agent(given: Option<&str>) -> String {
     }
 }
 
-fn now() -> String {
-    git_state::moment(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64))
+pub fn before(seconds: i64) -> String {
+    git_state::moment(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64) - seconds)
 }
 
 /// Where the log of the repository of `root` is. `git_state::common_folder` asks the same, but its Git has no limit and would stay
@@ -201,7 +215,7 @@ pub fn append(place: &Path, mut line: String, turn: &Turn, since: Option<&str>) 
     }
     lock(&log, turn)?;
     let full = |size: u64| size + line.len() as u64 >= LIMIT;
-    let now = now(); // under the lock: no line of another program is from later
+    let now = before(0); // under the lock: no line of another program is from later
     let aged = since.map_or(Ok(false), |since| begins_old(&log, since, &now))?;
     if (aged || full(log.metadata()?.len())) && Instant::now() + CUT > turn.until {
         return wrong("there is no time to cut the log");
@@ -209,7 +223,16 @@ pub fn append(place: &Path, mut line: String, turn: &Turn, since: Option<&str>) 
     let Some(_writing) = turn.may_write() else {
         return Err(Trouble::Late("the time is over".into()));
     };
-    let mut size = log.metadata()?.len();
+    let meta = log.metadata()?;
+    if since.is_some() {
+        if meta.nlink() != 1 {
+            return wrong("the file has other names");
+        }
+        if meta.mode() & 0o777 != 0o600 {
+            log.set_permissions(fs::Permissions::from_mode(0o600))?;
+        }
+    }
+    let mut size = meta.len();
     if aged || full(size) {
         size = shorten(place, if full(size) { size.saturating_sub(LIMIT / 2) } else { 0 }, since, &now)?;
     }

@@ -47,11 +47,11 @@ test('r1 the page and the projects are given only to the page of this machine wi
     const host = `Host: ${address}\r\n`, secret = `X-Panel-Secret: ${key}\r\n`
     const page = await ask(port, 'GET /', host)
     // Every module of this checkout that adds a view is whole and is the one that was compiled: rs/inputs names its files.
-    for (const file of ['/measures/measures.js', '/orders/orders.js', '/create/create.js', '/app.js']) expect(page).toContain(`src="${file}"`)
+    for (const file of ['/measures/measures.js', '/orders/orders.js', '/create/create.js', '/room/room.js', '/app.js']) expect(page).toContain(`src="${file}"`)
     const data = JSON.parse((await ask(port, 'GET /data', host + secret)).split('\r\n\r\n')[1])
     expect(data.projects.map(({ root, name }) => ({ root, name }))).toEqual([{ root: shop, name: 'shop' }])
     for (const [first, headers, code] of [
-      ['GET /act.js', host, 200], ['GET /measures/chart.css', host, 200], ['GET /chart.css', host, 404], ['GET /reports', host, 404],
+      ['GET /act.js', host, 200], ['GET /measures/chart.css', host, 200], ['GET /room/room.css', host, 200], ['GET /chart.css', host, 404], ['GET /reports', host, 404],
       ['GET /data', host, 403], ['GET /data', `${host}X-Panel-Secret: x\r\n`, 403], ['GET /data', `Host: evil.example\r\n${secret}`, 403],
       ['GET /data', secret, 403], ['GET /data', `${host}${secret}Origin: http://evil.example\r\n`, 403],
       ['GET /data', `${host}${secret}Origin: http://${address}\r\n`, 200], ['POST /data', host + secret, 405],

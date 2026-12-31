@@ -203,6 +203,7 @@ impl Answers {
             "/action" => &["id"],
             "/place" if self.pages.has("create") => &["folder"],
             "/create" if self.pages.has("create") => &["project"],
+            "/room" if self.pages.has("room") => &["project", "digest", "from", "since"],
             "/measures" if self.pages.has("measures") => &[],
             "/orders" if self.pages.has("orders") => &[],
             "/order" if self.pages.has("orders") => &["project", "id"],
@@ -255,6 +256,10 @@ impl Answers {
             "/orders" if self.pages.has("orders") => self.orders().map(Some),
             "/order" if self.pages.has("orders") => self.order(root, value(1)),
             "/agents" => self.agents(value(0)).map(Some),
+            "/room" if self.pages.has("room") => {
+                let page = value(1).map(|key| (key, value(2).and_then(|n| n.parse().ok()).unwrap_or_default()));
+                room::answer(root, page, value(3)).map(Some)
+            }
             "/map" => self.maps.answer(root, &self.projects.roots()?).map(Some),
             "/chain" => self.chain(root, value(1)),
             "/report" => self.report(value(0)),

@@ -215,8 +215,8 @@ test('both views fit in a window of 360 and of 1920, in light and in dark: nothi
         await until(async () => { [bad, pale] = [await amiss(page), await faint(page)]; return !bad.length && !pale.length }, 4).catch(() => {}) // once its movement ends
         expect([view, width, theme, bad, pale]).toEqual([view, width, theme, [], []])
       }
-      const mark = await page.see(`['.here', '[aria-current]'].map((one) => { const { x, width } = document.querySelector('#bar nav ' + one).getBoundingClientRect(); return [Math.round(x), Math.round(width)] })`)
-      expect(mark[0]).toEqual(mark[1])
+      const mark = await page.see(`['.here', '[aria-current]'].map((one) => { const { x, width } = document.querySelector('#bar nav ' + one).getBoundingClientRect(); return [x, width] })`)
+      for (const side of [0, 1]) expect(Math.abs(mark[0][side] - mark[1][side])).toBeLessThan(1.5) // each one is rounded apart
     }
   }
   await go(page, who.made)

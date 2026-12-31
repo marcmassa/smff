@@ -127,7 +127,7 @@ main { max-width: 1560px; margin: 0 auto; padding: 26px 24px 48px }
 .table ul { gap: 10px }
 .project { display: grid; grid: auto / repeat(3, minmax(0, 1fr)); gap: 14px 12px; align-items: start; padding: 16px; background: var(--panel); border-radius: 16px }
 .who, .stages, .remark, .detail { grid-column: 1 / -1 }
-.who { min-width: 0 }
+.who, .pairs dt { min-width: 0 }
 .who h3 { font-size: 15px; font-weight: 600; letter-spacing: -.01em; line-height: 1.35 }
 .who button { padding-right: 20px }
 .who h3 .icon { font-size: 12px; position: absolute; margin: 4px 0 0 5px; color: var(--ink-2); transition: transform .5s var(--spring) }
@@ -173,7 +173,6 @@ main { max-width: 1560px; margin: 0 auto; padding: 26px 24px 48px }
   .strong { color: var(--ink) }
 }
 .pairs div, .days li { display: flex; justify-content: space-between; gap: 12px }
-.pairs dt { min-width: 0 }
 .pairs dd, .days b { color: var(--ink) }
 .days { columns: 2; column-gap: 24px }
 .days li { break-inside: avoid }

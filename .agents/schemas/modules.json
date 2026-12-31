@@ -69,6 +69,17 @@
       "settings": [],
       "commands": []
     },
+    "room": {
+      "purpose": "Resources used by sessions and working copies, with a choice of builds or copies to remove",
+      "paths": [
+        ".agents/room/room.js",
+        ".agents/room/text-room.js",
+        ".agents/room/room.css",
+        "docs/room.md"
+      ],
+      "settings": [],
+      "commands": ["room"]
+    },
     "orders": {
       "purpose": "Orders to an agent CLI of this machine, which works without a screen, with the permission and the limit that the person gives it",
       "paths": [

@@ -6,6 +6,7 @@ import { join } from 'node:path'
 
 const ROOT = join(import.meta.dir, '../..')
 const runner = readFileSync(join(ROOT, 'tests/run-suites.sh'), 'utf8')
+const registered = runner.match(/^SUITES="(.*)"$/m)[1].split(' ')
 const root = mkdtempSync(join(tmpdir(), 'zones-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
@@ -13,7 +14,7 @@ afterAll(() => rmSync(root, { recursive: true, force: true }))
 function ran(answer, code = 0, env = { SMFF_ZONES: 'abc' }) {
   const at = mkdtempSync(join(root, 'one-'))
   mkdirSync(join(at, 'tests'))
-  writeFileSync(join(at, 'tests/run-suites.sh'), runner.replace(/^SUITES=.*$/m, 'SUITES="test_a test_b test_c"').replace(/^SLOW_SUITES=.*$/m, 'SLOW_SUITES="test_b"'))
+  writeFileSync(join(at, 'tests/run-suites.sh'), runner.replace(/^SUITES=.*$/m, 'SUITES="test_a test_b test_c"'))
   writeFileSync(join(at, 'tests/isolated.sh'), '')
   for (const name of ['a', 'b', 'c']) writeFileSync(join(at, `tests/test_${name}.sh`), '. "$(dirname "$0")/isolated.sh"\n[ -z "${SMFF_ZONES:-}" ]\n')
   if (answer !== null) {
@@ -26,8 +27,39 @@ function ran(answer, code = 0, env = { SMFF_ZONES: 'abc' }) {
   return { at, code: done.exitCode, out, suites: [...out.matchAll(/\[PASS\] (\S+)/g)].map((one) => one[1]).join(' ') }
 }
 
+test('CI runs all page tests once on both platforms', () => {
+  const at = mkdtempSync(join(root, 'page-'))
+  mkdirSync(join(at, 'tests'))
+  writeFileSync(join(at, 'tests/test_rs_page.sh'), readFileSync(join(ROOT, 'tests/test_rs_page.sh')))
+  writeFileSync(join(at, 'tests/isolated.sh'), 'uname() { echo "$SYSTEM"; }\n')
+  writeFileSync(join(at, 'tests/bun.sh'), 'bun_tests() { printf "%s\\n" "$@"; }\n')
+  const pages = files.filter(name => /^tests\/bun\/rs-page(?:-.*)?\.test\.js$/.test(name)).map(name => name.split('/').pop()).sort()
+  expect(pages).toContain('rs-page-move.test.js')
+  for (const SYSTEM of ['Darwin', 'Linux']) {
+    const result = Bun.spawnSync(['bash', 'tests/test_rs_page.sh'], { cwd: at, env: { PATH: process.env.PATH, HOME: at, GITHUB_ACTIONS: 'true', SYSTEM } })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout.toString().trim().split('\n').sort()).toEqual(pages)
+  }
+})
+
+test('CI assigns every suite once per platform and starts the longest first', () => {
+  const plan = runner.split('\ncpus=')[0]
+  const longest = ['test_rust_code', 'test_rs_panel', 'test_rs_orders', 'test_rs_going'].sort()
+  expect(new Set(registered).size).toBe(registered.length)
+  for (const parts of [2, 4]) {
+    const groups = Array.from({ length: parts }, (_, index) => {
+      const env = { PATH: process.env.PATH, CI: 'true', HARNESS_CHECK_PART: `${index + 1}/${parts}` }
+      const done = Bun.spawnSync(['bash', '-c', plan], { cwd: root, env })
+      expect(done.exitCode).toBe(0)
+      return done.stdout.toString().match(/Part .*? of the suites: (.*)/)[1].trim().split(/\s+/)
+    })
+    expect(groups.flat().sort()).toEqual(registered.toSorted())
+    expect(groups.flatMap((group) => group.slice(0, 4 / parts)).sort()).toEqual(longest)
+  }
+})
+
 test('r14 only the suites of the zones run, and it says so', () => {
-  const said = ran('zones always x\nsuites test_a test_c\n')
+  const said = ran('zones always x\nsuites test_c\ttest_a\n')
   expect(said).toMatchObject({ code: 0, suites: 'test_a test_c' })
   expect(said.out).toContain('Only zones always x')
   expect(readFileSync(join(said.at, 'asked'), 'utf8')).toBe(`${said.at} zones --root ${said.at} abc\n`)
@@ -63,7 +95,6 @@ test('r14 what every part uses is of no zone', () => {
 })
 
 test('r14 each line names something that exists, and each suite is registered', () => {
-  const registered = runner.match(/^SUITES="(.*)"$/m)[1].split(' ')
   const suites = lines.filter(([kind]) => kind === 'suites').flatMap(([, , ...names]) => names)
   expect(suites.filter((name) => !registered.includes(name))).toEqual([])
   expect(suites).toContain('test_zones')

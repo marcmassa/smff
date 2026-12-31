@@ -18,7 +18,7 @@ const row = (root) => `.project[data-key=${JSON.stringify(root)}]`
 async function signing(page, root) {
   await page.press(`${row(root)} [data-do=open]`)
   await page.press(`${row(root)} [data-do=spec]`)
-  await page.press('#tray .next [data-part=design]')
+  await page.press('#tray .next .main[data-part=design]')
   await until(() => page.see('Boolean(document.querySelector("#signs"))'))
   await page.write('#signs', 'Jo')
   await page.press('#tray [data-do=decide-approve]')

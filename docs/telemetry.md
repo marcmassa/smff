@@ -20,6 +20,7 @@ In the folder `smff/` of the git folder that all the worktrees of a repository s
 | `activity.jsonl` | every event but `tests finished` |
 | `tests.jsonl` | `tests finished` only: a large suite would push the rest out |
 | `titles.jsonl` | no events: the [titles of sub-agents](#titles-of-sub-agents) |
+| `processes.jsonl` | the [process of each session](#session-processes) when the hook can identify it |
 
 ### A line
 
@@ -146,9 +147,28 @@ A title can say something private. `"activity": {"titles": false}` in `.agents/a
 delete the file to remove them. With the log off there are none either. A project from before needs `./.agents/bootstrap.sh claude-code`
 once, and a new session. SMFF keeps none of the other CLIs.
 
+### Session processes
+
+When Claude Code or Codex starts or resumes a session, the hook can record which process runs it. It adds one line to
+`processes.jsonl` beside the activity log. A sub-agent shares its session's process.
+
+```json
+{"at": "2026-12-30T17:05:12Z", "session": "0a1b2c3d4e5f", "pid": 3241, "started": "Wed Dec 30 17:00:00 2026"}
+```
+
+- `at` and `session` match the `session started` event, including its short hash of the session identifier.
+- The hook asks `ps` once and follows its parent through any shells to the CLI. If it cannot identify that process in time,
+  it writes no process line. Two sessions can run in the same folder.
+- Use the record for the latest start or resume. A process number (`pid`) can be reused. Check that its start time still
+  matches `started`, the value of `LC_ALL=C TZ=UTC ps -o lstart=` with spaces trimmed at the ends. Without a match, the process is unknown.
+- SMFF keeps these records locally for 14 days in a file readable and writable only by its owner (0600).
+  The next write removes expired records and keeps the file under 2,000,000 bytes.
+  The process details stay out of the activity log and telemetry. The file contains no command arguments or paths.
+
 ### Settings
 
-In `.agents/agentic.json`, `"activity": {"enabled": false}` turns the log off, and `{"titles": false}` only the titles. `"checks": {"test_reports":
+In `.agents/agentic.json`, `"activity": {"enabled": false}` turns off the log, titles and session process records.
+`"activity": {"titles": false}` turns off only the titles. `"checks": {"test_reports":
 ["build/junit/*.xml"]}` says where your tests leave their JUnit reports; each `check.sh`, but one with `--group`, then writes `tests finished` for
 the suites that ran in it.
 

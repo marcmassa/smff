@@ -145,6 +145,20 @@ A session has a card for each of its sub-agents. While one works, its card says:
 A sub-agent without a feature and without a title is shown as **its task is not recorded**: nothing is made up. In a past moment a
 mark has the time of the commit that made it; one without a commit is grey, "not recorded", and does not count as done.
 
+Choose a state to see just the sub-agents working, finished or without a recorded end at the selected time. The counts
+exclude the sessions themselves. With several sessions, each also shows its own counts. **All** brings the other
+cards back. Following a phase from **Line** clears the state filter.
+
+With the `room` module, go to **Now** and choose a project under **Resources**. The panel shows CPU and memory for each
+session and the processes it started. On Linux, CPU usage is the average since each process started.
+The panel marks shared processes and says when it cannot identify one. It shows a reading for up to ten seconds.
+**No recent reading** means the last sample has expired. A session shows its location. **Stop** is available here
+only for an order that this panel started and asks for confirmation.
+
+The working copies appear as they are measured. Choose **Whole copies** or **Build files only**, select the copies and
+review the proposed removals. Check all ignored files before consenting. The panel reports the space freed for each
+copy, including partial results. See [what stays and why](room.md). Close Resources by pressing the project again.
+
 ## Movement
 
 A view comes from the side where its link is, in under half a second; the small map of a project grows into the large one; what
@@ -173,6 +187,8 @@ how. Nothing is committed: look with `git diff`; what Git ignores is only in the
 | Ask for the feature | `order --new-feature` |
 | Continue the order | `order --resume` |
 | Stop the order | `order --stop` |
+| Remove a working copy | `room --free` |
+| Remove build files | `room --builds` |
 | Add to the list | `panel --add` |
 | Take off the list | `panel --remove` |
 | Create the project | `create --folder` |
@@ -209,7 +225,8 @@ A question waits in Projects until you answer it or, only in your browser, mark 
 - To show your projects, it writes nothing in them and runs no program of theirs, but for a filter of their Git settings that was there before any order.
 - What you confirm, completing a plan too, may run the project's programs, such as hooks, as you, with the variables of the panel's
   terminal, keys included.
-- Closing the page stops nothing. Closing the panel stops its orders; another command goes on, to its limit.
+- Leaving Resources stops measurement within five seconds. Closing the page leaves confirmed actions running.
+  Closing the panel stops its orders. Other commands run until they finish or reach their limit.
 - Without a log, a verification with `HARNESS_VERIFY_DIR` is not seen: do not update meanwhile.
 - The panel writes its list, `turns/` beside it and, for a day, SMFF's files in `~/.cache/smff/releases/`.
 - A link in a report opens only when you click it. Images are not loaded.

@@ -8,6 +8,7 @@ use kernel::events::{Fields, Listener};
 
 mod activity;
 mod agent_events;
+mod processes;
 mod titles;
 mod turn;
 
@@ -27,7 +28,7 @@ impl Listener for Activity {
         let until = Instant::now() + Duration::from_secs(2);
         let (send, result) = mpsc::channel();
         turn::run(until, move |turn| {
-            let writer = activity::Activity { agent: None, turn };
+            let writer = activity::Activity { hook: None, turn };
             let _ = send.send(writer.receive(&root, &event, None, Some(&fields)));
         });
         result

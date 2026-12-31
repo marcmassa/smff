@@ -4,6 +4,7 @@ import { afterAll, beforeAll, expect, test as always } from 'bun:test'
 import { writeFileSync } from 'node:fs'
 import { begin as launch, chrome, end as leave, visit } from './rs-page.js'
 import { begin, end, open, person, until } from './rs-panel.js'
+import { focused, key, liveResources, reviewCopies, reviewQueue } from './rs-page-room.js'
 
 const test = always.skipIf(!chrome)
 beforeAll(async () => { if (chrome) { begin(); await launch() } }, 280_000)
@@ -79,7 +80,7 @@ test('who comes and who goes move from where they were, and when nobody works no
   expect(await page.see(`first.isConnected && first === document.querySelector(${JSON.stringify(card('b'))})`)).toBe(true)
   await tell([session(who.shop, { turns: [[NOW - 600, NOW - 200, 'log']], working: false }), agent(who.shop, 'b', { to: NOW - 200, ended: 'log' })])
   await page.shows('nobody works', '.say')
-  expect(await page.see('[document.querySelectorAll(".duty:not(.past)").length, document.querySelector(".host").innerText.includes("1 finished")]')).toEqual([0, true])
+  expect(await page.see('[document.querySelectorAll(".duty:not(.past)").length, document.querySelector("[data-state=finished]").innerText]')).toEqual([0, '1 finished'])
   await until(async () => (await page.see(RUNNING)).length === 0)
   expect(page.faults).toEqual([])
 }, 60_000)
@@ -116,7 +117,9 @@ test('one that finishes becomes a row of its session and stays; the rest of them
   const { who, page, tell } = await team('over', (root) => all(root, agent(root, 'a', built)))
   const rows = () => page.see('[...document.querySelectorAll(".duty.past .aim")].map((one) => one.innerText)')
   expect(await rows()).toEqual(['Errand 5', 'Errand 4', 'Errand 3', 'Errand 2'])
-  await page.shows('1 works · 6 finished', '.host')
+  await page.shows('1 works', '[data-state=working]')
+  await page.shows('6 finished', '[data-state=finished]')
+  expect(await page.text('.host')).not.toContain('6 finished')
   await page.see(`window.first = document.querySelector(${JSON.stringify(card('a'))}); window.seen = []; first.addEventListener('transitionrun', ({ propertyName }) => seen.push(propertyName))`)
   const on = () => page.see('[document.activeElement.dataset.id?.split("\\n")[2], document.activeElement.matches(".aim")]')
   await page.see(`document.querySelector(${JSON.stringify(`${card('a')} .aim`)}).focus()`)
@@ -148,6 +151,17 @@ test('one that finishes becomes a row of its session and stays; the rest of them
   expect(page.faults).toEqual([])
 }, 60_000)
 
+test('an agent that was asked to go on is one row or one card, and a session whose turn ended waits for those at work', async () => {
+  const stretch = (root, id, from, to) => agent(root, id, { given: `Review ${id}`, work: 'review', from: NOW - from, to: to === null ? null : NOW - to, ended: to === null ? null : 'log', working: to === null })
+  const over = { turns: [[NOW - 600, NOW - 100, 'log']], working: false }
+  const { page } = await team('again', (root) => [session(root, over), stretch(root, 'x', 500, 440), stretch(root, 'x', 300, 180), stretch(root, 'y', 400, 340), stretch(root, 'y', 90, null)])
+  expect(await page.see('[...document.querySelectorAll(".duty.past")].map((one) => one.innerText.replace(/\\s+/g, " ").trim())')).toEqual(['Review x reviewed · in 2 stretches · 3 min · finished'])
+  expect(await page.see('document.querySelectorAll(".duty").length')).toBe(2)
+  expect(await page.text(card('y'))).toContain('in 2 stretches')
+  expect(await page.text('.host')).toContain('waits for its agents')
+  expect(page.faults).toEqual([])
+}, 60_000)
+
 test('a session says once the feature of its agents, with a segment for each phase but the closure, and only now', async () => {
   const { who, page, tell } = await team('goal', (root) => [session(root)], `# T\n\n## Phase 1 — One\n- [x] T1 — a\n\n## Phase 2 — Delivery of mail\n- [ ] T2 — b\n\n## Phase 3 — Three\n- [ ] T3 — c\n\n## Closure\n- [x] T4 — d\n`)
   await page.see('window.first = document.querySelector(".host .aim"); first.focus()')
@@ -163,3 +177,36 @@ test('a session says once the feature of its agents, with a segment for each pha
   await until(() => page.see('!document.querySelector(".goal")'))
   expect(page.faults).toEqual([])
 }, 60_000)
+
+test('R1 only sub-agents count, and a state filters the cards and the table', async () => {
+  const { page } = await team('states', (root) => [session(root), session(root, { session: 'other' }), agent(root, 'a', built),
+    agent(root, 'b', { to: NOW - 200, ended: 'log' }), agent(root, 'c', { to: NOW - 100, ended: 'session' }), agent(root, 'd', { to: NOW - 50, ended: 'limit' })])
+  await page.shows('1 works', '[data-state=working]')
+  await page.shows('2 finished', '[data-state=finished]')
+  await page.shows('1 with no recorded end', '[data-state=limit]')
+  await page.shows('1 works · 2 finished · 1 with no recorded end', '.host')
+  await page.press('[data-do=agents-table]')
+  for (const [state, expected] of [['working', ['a']], ['finished', ['c', 'b']], ['limit', ['d']]]) {
+    await focused(page, `[data-state=${state}]`)
+    await key(page)
+    await until(() => page.see(`document.activeElement.matches('[data-state=${state}][aria-pressed=true]')`))
+    expect(await page.see(`[...document.querySelectorAll('.cell:not([inert]) .duty[data-key]')].map(one => one.dataset.key.split('\\n')[2])`)).toEqual(expected)
+    expect(await page.see(`[document.querySelectorAll('.cell:not([inert])').length, document.querySelectorAll('#day tbody tr').length]`)).toEqual([1, expected.length])
+  }
+  await focused(page, '.cell:not([inert]) .host .aim')
+  await key(page)
+  await page.shows('Session with you', '.aside')
+  expect(page.faults).toEqual([])
+})
+
+test('R2 R3 R6 R8 live resources follow visibility, only a panel order can stop, and both themes fit 360 px', async () => {
+  const order = (id, title) => ({ session: id, orders: [[NOW - 700, { order: id, title }, null]] })
+  const live = await team('resources', (root) => [session(root), agent(root, 'a', built), session(root, order('o-1', 'Run the tests')), session(root, order('o-2', 'Write documentation'))])
+  await liveResources(live)
+})
+
+test('R3 R4 R5 review ignored files by page, confirm the entire list, see partial and full results and keep a copy', reviewCopies, 120_000)
+
+test('R4 identify copies while queued and after a refusal or a missing result', async () => {
+  await reviewQueue(await team('queue', root => [session(root)]))
+})

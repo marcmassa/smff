@@ -4,6 +4,16 @@ fn server() -> Arc<Answers> {
 }
 
 #[test]
+fn r8_without_room_there_are_no_assets_data_or_actions() {
+    let answers = server();
+    assert!(answers.pages.get("/room/room.js").is_none());
+    assert!(answers.names("/room").is_none());
+    for action in ["room-free", "room-builds"] {
+        assert_eq!(answers.act(dict!("action" => action, "project" => "/fixture")), refused("action"));
+    }
+}
+
+#[test]
 fn no_new_preview_after_closing() {
     let answers = server();
     answers.stop();

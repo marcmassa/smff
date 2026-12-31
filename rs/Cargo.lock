@@ -227,6 +227,7 @@ dependencies = [
  "map",
  "orders",
  "past",
+ "room",
  "rustix",
  "signal-hook",
  "update",
@@ -257,6 +258,17 @@ dependencies = [
  "base",
  "checks",
  "kernel",
+ "rustix",
+]
+
+[[package]]
+name = "room"
+version = "0.1.0"
+dependencies = [
+ "base",
+ "desk",
+ "kernel",
+ "orders",
  "rustix",
 ]
 
@@ -324,6 +336,7 @@ dependencies = [
  "panel",
  "proofs",
  "render",
+ "room",
  "shell",
  "update",
 ]

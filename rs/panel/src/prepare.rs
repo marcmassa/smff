@@ -35,7 +35,9 @@ const fn decision(name: &'static str, fields: &'static [&'static str], minutes: 
     Action { name, fields, of_list: false, minutes, logged: true }
 }
 
-const ACTIONS: [Action; 22] = [
+const ACTIONS: [Action; 24] = [
+    decision("room-free", &["project", "copy", "digest", "ignored"], 15),
+    decision("room-builds", &["project", "copy", "digest", "ignored"], 15),
     decision("approve", &["project", "feature", "digest", "tasks", "read", "reviewer", "answers"], 2),
     decision("start", &["project", "feature"], 15),
     decision("verify", &["project", "commit"], 2),
@@ -152,7 +154,12 @@ impl Answers {
         let excluded = || self.projects.excluded(listed.iter().chain([&root.to_string()]));
         let gate = self.gate(action.name, request, &|| excluded().paths(&[]))?;
         let of_panel = |words| Made { folder: build.clone(), words, ..Made::default() };
+        let room = action.name.starts_with("room-");
         let now = match action.name {
+            name if room => {
+                let get = |key| text(request, key).unwrap_or_default();
+                of_panel(room::command(name, root, get("copy"), get("digest"), get("ignored")).map_err(no)?)
+            }
             "add" => of_panel(vec!["panel".into(), format!("--root={}", real(&self.projects.started)), format!("--add={root}")]),
             "remove" => of_panel(vec!["panel".into(), format!("--remove={root}")]),
             name if is_order(name) => self.ordered(name, request, &excluded())?,
@@ -176,7 +183,7 @@ impl Answers {
         let order = now.order.as_ref();
         let minutes = order.and_then(|order| order.minutes).map_or(Value::Int(action.minutes), Value::Float);
         let preview = dict!("action" => action.name, "project" => root, "command" => line, "text" => readable(order.and_then(|order| order.whole.as_deref()).unwrap_or(written)), "hidden" => unseen(written),
-            "minutes" => minutes.clone(), "runs" => order.is_none() && !action.of_list && !matches!(action.name, "undo" | "take" | "keep" | "answer" | "create-agree" | "create-own"), "open" => parse(&now.open.to_json()),
+            "minutes" => minutes.clone(), "runs" => order.is_none() && !action.of_list && !room && !matches!(action.name, "undo" | "take" | "keep" | "answer" | "create-agree" | "create-own"), "open" => parse(&now.open.to_json()),
             "tasks" => now.tasks.as_deref());
         let place =
             place.map_or(Value::Null, |(disk, number)| Value::List(vec![Value::Int(disk as i64), Value::Int(number as i64)]));
@@ -212,7 +219,7 @@ impl Answers {
         };
         Ok(
             dict!("preview" => preview, "ticket" => dict!("code" => code, "made" => Value::Float(made), "what" => what, "where" => place,
-            "seal" => seal, "command" => command, "folder" => now.folder, "text" => written, "minutes" => minutes, "pins" => order.map(|order| order.pins.clone()), "path" => now.path.as_deref(), "logged" => action.logged,
+            "seal" => seal, "command" => command, "folder" => if room { "/" } else { &now.folder }, "text" => written, "minutes" => minutes, "pins" => order.map(|order| order.pins.clone()), "path" => now.path.as_deref(), "logged" => action.logged,
             "whys" => whys, "feature" => now.feature, "given" => now.given, "log" => now.log)),
         )
     }
@@ -239,6 +246,9 @@ impl Answers {
                 return Err(no("gone"));
             }
             shared = common;
+        }
+        if name.starts_with("room-") {
+            return Ok(());
         }
         if is_change(name) {
             return Self::change_inputs(seal, name, request, build, &now.files);

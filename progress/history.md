@@ -132,8 +132,20 @@ Seen once on a slow Mac of GitHub: `test_panel_newer`, a line of the activity lo
 - Cargo metadata now resolves nested workspaces with the command's manifest and lock and network options. This keeps later Clippy runs scoped to edited packages.
 - Rust and Bun regressions cover package selection, reuse of a pass and exclusion of installed projects. A deliberate Clippy finding reached the edit hook with a valid JSON reply.
 
+## 2026-12-31 — CI suite scheduling
+- Actions run 107 put the panel and orders near the end. Use one ordered list for dispatch and for the two macOS and four Ubuntu parts.
+- A Bun test checks all 35 suites are assigned exactly once per platform and the heavy suites start first. Local dispatch of 35 empty suites on four lanes took a median 352 ms after the change, down from 452 ms across five paired runs.
+
 ## 2026-12-31 — FEAT-028 `line-detail` is done
 - A feature opens in Line as its chain: spec, approval, phases (side by side when they were at once), reviews, verification and main, with its waits and what comes next.
 - Work, wait and what no record explains add up to the whole time. Features from before the records are mostly "not recorded".
 - Two reviewers apart, three rounds each. The last fault they found kept Line on "Reading" for each feature without any time.
 - The tests of the turns of `rs/panel` failed now and then because they shared their open files in one process; now they go one at a time.
+
+## 2026-12-31 — Movement tests on macOS
+- Reproduced an empty animation list with reduced motion. The tests now select both motion settings explicitly and wait for Chrome's ready and finished promises.
+- The CI launcher test checks every page file runs once on both platforms. The movement test waits for three automatic requests and the data before releasing the animation.
+
+## 2026-12-31 — FEAT-031 `room` done
+- Agents shows each sub-agent with its state, what each session takes, and the copies of the work with what can be freed. Codex built it; a sub-agent of Claude Code reviewed it in four rounds.
+- Nothing is deleted that was not shown and accepted. Left for a fix: what can be freed goes first, and fewer files of Cargo to accept by hand.

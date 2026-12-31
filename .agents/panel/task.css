@@ -14,7 +14,7 @@
 .host .disc { width: 62px; height: 62px; background: var(--line); color: var(--ink-2); font-size: 27px; transition: background .4s, color .4s }
 .host.is-working .disc, .host.is-quiet.busy .disc { background: var(--ink); color: var(--page) }
 .host .disc::after { border-radius: 50%; background: var(--ink); opacity: 0; z-index: -1 }
-.host > div { min-width: 0 }
+.host > div, .what, .about, .tasks { min-width: 0 }
 .host:has(.aim:focus-visible) .disc, .host:has([aria-pressed=true]) .disc { outline: var(--ring); outline-offset: 3px }
 .led > .host { inset: 0 auto auto 18px; width: 136px; translate: 0 var(--lead); grid: auto / minmax(0, 1fr); justify-items: center; gap: 8px; text-align: center }
 .led > .host .aim { margin: 0 auto }
@@ -48,7 +48,6 @@
 .ring circle { fill: none; stroke: var(--line); stroke-width: 3; stroke-dasharray: 1 2; stroke-dashoffset: calc(1.005 - 1.005 * var(--part)); transition: stroke-dashoffset .7s var(--glide) }
 .ring .lost { stroke: var(--ink-2); opacity: .45 }
 .ring .done { stroke: var(--c) }
-.what { min-width: 0 }
 .duty .aim { width: 100%; font-size: 15.5px }
 .past.past .aim { -webkit-line-clamp: 1; word-break: break-all; font-size: 14px; font-weight: 500 }
 .duty.few .aim { -webkit-line-clamp: 1; word-break: break-all }
@@ -57,7 +56,6 @@
 .how b::first-letter { text-transform: uppercase }
 .under { display: flex; gap: 14px; height: 24px; align-items: center }
 .spot { flex: none; max-width: 70% }
-.about { min-width: 0 }
 .under button { position: relative; z-index: 1; min-height: 24px }
 .about button { max-width: 100%; vertical-align: bottom }
 .to-piece { max-width: 100%; color: var(--accent); font-weight: 500 }
@@ -66,7 +64,6 @@
 .to-piece:hover { text-decoration: underline }
 
 /* Its tasks */
-.tasks { min-width: 0 }
 .tasks {
   li { display: grid; grid: auto / 17px minmax(0, 1fr) auto; gap: 0 9px; min-height: 24px; padding: 3px 0; font-size: 13px; line-height: 18px; color: var(--ink-2) }
   .going { color: var(--ink) }

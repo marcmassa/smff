@@ -62,6 +62,7 @@ export async function visit(address) {
   })
   for (const one of ['Page', 'Network', 'Runtime', 'Log']) await ask(`${one}.enable`)
   await ask('Emulation.setFocusEmulationEnabled', { enabled: true })
+  await ask('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-reduced-motion', value: 'no-preference' }] }) // the Macs of GitHub ask for less
   await ask('Page.navigate', { url: address })
   /** What some code gives in the page. */
   const see = async (code) => {
