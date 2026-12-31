@@ -7,16 +7,18 @@
 .whole-text pre { max-height: none }
 .whole-text pre code { overflow-wrap: inherit }
 .end { height: 1px }
-.left ul { padding-left: 18px; list-style: disc; overflow-wrap: anywhere }
+.left ul { padding-left: 18px; list-style: disc }
 .next { display: grid; gap: 10px; margin-top: 28px; padding-top: 18px; border-top: var(--edge); color: var(--ink-2) }
-.form { display: grid; grid: auto / minmax(0, 1fr); gap: 12px }
-.form h2 { font-size: 17px }
-.form ol { display: grid; gap: 18px; margin: 4px 0 8px }
-.form li { display: grid; grid: auto / minmax(0, 1fr); gap: 8px; justify-items: start; overflow-wrap: anywhere }
-.form .strong { font-weight: 500 }
-.form label { font-size: 13px; font-weight: 500 }
-.form :is(input, textarea, select) { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--track); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 16px; resize: vertical }
-.form :is(input) { max-width: 340px }
+.form { gap: 12px }
+.form {
+  h2 { font-size: 17px }
+  ol { display: grid; gap: 18px; margin: 4px 0 8px }
+  li { gap: 8px; justify-items: start }
+  .strong { font-weight: 500 }
+  label { font-size: 13px; font-weight: 500 }
+  :is(input, textarea, select) { width: 100%; min-height: 44px; padding: 10px 12px; border: 1px solid var(--track); border-radius: 10px; background: var(--panel); color: var(--ink); font: inherit; font-size: 16px; resize: vertical }
+  :is(input) { max-width: 340px }
+}
 #tray .main[aria-disabled=true] { background: var(--panel); color: var(--ink-2) }
 .form [aria-pressed=true] { background: var(--panel) }
 .answers { display: grid; gap: 6px }

@@ -8,7 +8,10 @@ use kernel::events::{Fields, Listener};
 
 mod activity;
 mod agent_events;
+mod titles;
 mod turn;
+
+pub use titles::read as titles;
 
 /// Gates can emit several events. Each needs its own single-write turn, independent of the hook's deadline.
 pub struct Activity;

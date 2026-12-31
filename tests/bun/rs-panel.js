@@ -5,6 +5,10 @@ import { join } from 'node:path'
 import { build } from './built.js'
 import { served } from './switch.js'
 
+// The panel shows a day: at midnight what a test did a moment ago would be of yesterday. Here it is always noon.
+const ahead = 12 - new Date().getUTCHours()
+process.env.TZ = `Etc/GMT${ahead > 0 ? '-' : '+'}${Math.abs(ahead)}`
+
 const place = realpathSync(mkdtempSync(join(tmpdir(), 'panel-'))), STORE = join(place, 'programs')
 /** A checkout whose entries have the program: the panel starts them. */
 export const SMFF = join(place, 'smff')

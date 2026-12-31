@@ -78,7 +78,7 @@ export const TEXT = {
 
   'act.whole': ['El comando entero', 'The whole command'],
 
-  'act.later': ['Se deciden uno a uno después de actualizar. Aquí ves la diferencia.', 'You decide them one by one after the update. Here is the difference.'],
+  'act.later': ['Para actualizar, decide antes los que traen botones; el resto, después.', 'To update, first decide those with buttons; the rest, after.'],
   'act.decide': ['Decide cada uno cuando quieras. Sin decidir, se queda como está y volverá a salir.', 'Decide each one when you want. Until then, it stays as it is and will be here again.'],
   'act.signs': ['− es lo que tiene el proyecto; + es lo que trae SMFF.', '− is what the project has; + is what SMFF brings.'],
   'act.absent': ['El proyecto no tiene este archivo.', 'The project does not have this file.'],

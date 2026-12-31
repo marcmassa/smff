@@ -190,6 +190,53 @@ test('a project is updated with the files and the command that were read, after 
   await until(() => page.see('Boolean(document.querySelector("#act [data-do=act-project]"))'))
 }, 120_000)
 
+test('a check.sh and a pre-commit that the project kept are given to SMFF one by one on the page, stay beside, and come back', async () => {
+  const who = person('own'), checkout = join(who.home, 'checkout'), project = join(who.home, 'code/older'), INVENTORY = '.harness/installed.json'
+  const run = (...words) => { const ran = Bun.spawnSync(words, { env: who.env, cwd: who.home }); if (ran.exitCode) throw new Error(`${ran.stdout}${ran.stderr}`) }
+  run('git', 'clone', '-q', '--no-hardlinks', SMFF, checkout)
+  cpSync(join(SMFF, '.agents/program/source'), join(checkout, '.agents/program/source'))
+  git(who, checkout, 'checkout', '-qB', 'main')
+  run('bash', join(checkout, '.agents/bootstrap.sh'), 'export', project)
+  const OWN = ['.githooks/pre-commit', 'check.sh'], read = (name) => readFileSync(join(project, name), 'utf8'), theirs = OWN.map(read)
+  const said = JSON.parse(read(INVENTORY))
+  for (const name of OWN) { writeFileSync(join(project, name), `mine: ${name}\n`); said.files[name] = { ownership: 'seed', sha256: null } }
+  put(join(project, INVENTORY), JSON.stringify(said))
+  appendFileSync(join(checkout, 'docs/sdd.md'), '\nsecond\n')
+  git(who, checkout, 'commit', '-qam', 'second')
+  const old = [...OWN, 'docs/sdd.md'].map(read)
+  keep(who, checkout, project)
+  const panel = await open({ ...who, shop: checkout }, 1), page = await visit(at(panel)), shown = (where) => until(() => page.see(`Boolean(document.querySelector(${JSON.stringify(where)}))`))
+  const ended = async () => { await page.yes(2); await shown('#act [data-do=act-project]'); const now = await page.text('#act'); await page.press('#act [data-do=act-project]'); return now }
+  await page.press(`${row(project)} [data-do=act-project]`)
+  for (const name of OWN) {
+    await page.shows('To update, first decide those with buttons', '#act')
+    const line = `#act li[data-key="${name}"]`
+    await page.shows('the project has another file with this name', line)
+    await page.press(`${line} [data-do=act-file]`)
+    await page.shows(`-mine: ${name}`, line)
+    if (process.env.PICTURE) writeFileSync(process.env.PICTURE, Buffer.from((await page.ask('Page.captureScreenshot')).data, 'base64'))
+    expect(await page.see(`[...document.querySelectorAll('${line} .pill')].map((one) => one.dataset.do)`)).toEqual(['act-take'])
+    await page.press(`${line} [data-do=act-take]`)
+    await page.shows('The project’s text is replaced with SMFF’s. A copy stays', '#act')
+    expect(await page.text('#act .typed')).toMatch(new RegExp(`update-accept ${project} .*-- ${name}`))
+    expect(await ended()).not.toContain('The copy of what was there is in')
+    expect(read(name)).toBe(`mine: ${name}\n`)
+  }
+  await page.press('#act [data-do=act-update]')
+  await shown('#act [data-do=act-send]')
+  expect(await page.text('#act')).toContain('check.sh.yours')
+  await ended()
+  expect([...OWN, ...OWN.map((name) => `${name}.yours`)].map(read)).toEqual([...theirs, ...OWN.map((name) => `mine: ${name}\n`)])
+  // The update, and before it what was accepted.
+  const now = () => [...OWN, 'docs/sdd.md'].map(read), noted = () => JSON.parse(read(INVENTORY)).files[OWN[0]]
+  for (let left = 3; left > 0 && noted().ownership !== 'seed'; left--) {
+    await page.press('#act [data-do=act-undo]')
+    await ended()
+  }
+  expect([...now(), JSON.parse(read(INVENTORY)).files]).toEqual([...old, said.files])
+  expect([OWN.map((name) => existsSync(join(project, `${name}.yours`))), page.faults]).toEqual([[false, false], []])
+}, 120_000)
+
 test('with another key the page shows nothing, and when the panel stops it says that what it shows is old', async () => {
   const who = person('stopped'), panel = await open(who), page = await visit(`${panel.address}/#${'x'.repeat(43)}`)
   await page.shows('This key no longer works')

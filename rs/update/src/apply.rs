@@ -5,6 +5,7 @@ use std::fs;
 use std::io::{self, Write};
 
 use base::text::visible;
+use render::door::Coming;
 
 use crate::build::made;
 use crate::journal::{Journal, Stage};
@@ -35,7 +36,10 @@ pub fn look<'a>(root: &'a Path, release: &'a Release, smff: &'a Path, wish: &Wis
     let case = Case::read(root, release, smff)?;
     let mut plan = plan::plan(&case, wish.modules.as_deref())?;
     if wish.render {
-        plan.render = Some(Chosen::look(root)?);
+        let of = |act| plan.of(act).map(|one| one.path.clone()).collect::<BTreeSet<_>>();
+        let (added, removed) = (of(Act::Add), of(Act::Remove));
+        let catalogue = added.contains(CATALOGUE).then(|| release.catalogue.clone());
+        plan.render = Some(Chosen::look(root, &Coming { catalogue, added, removed })?);
     }
     let (refusals, notes) = (begin::refusals(&case, &plan)?, notes::notes(&case, &plan)?);
     Ok(Looked { plan, case, refusals, notes })

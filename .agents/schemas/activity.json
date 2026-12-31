@@ -39,8 +39,8 @@
       "fields": {"from": "word", "to": "word"}
     },
     "phase checked": {
-      "when": "`next-phase` hands out the phase (`build`), its checks fail (`checks_failed`), or no phase is left (`done`). `phase` counts from 1",
-      "fields": {"phase": "count", "phases": "count", "result": ["build", "checks_failed", "done"], "failed_checks": "names"}
+      "when": "`next-phase` hands out the phase (`build`), its checks fail (`checks_failed`) or pass (`pass`), or no phase is left (`done`). `pass` is written once, before the step that follows it, and never with `--no-checks` nor where the project declares no check for a phase. `phase` counts from 1",
+      "fields": {"phase": "count", "phases": "count", "result": ["build", "checks_failed", "done", "pass"], "failed_checks": "names"}
     },
     "work stopped": {
       "when": "a program that builds without a person stops, and why. The framework does not write it",
@@ -81,7 +81,7 @@
       "fields": {"run": "word", "commit": "commit", "result": ["pass", "fail", "unknown"], "seconds": "seconds"}
     },
     "merge finished": {
-      "when": "`integrate` moves the main line (`merged`) or leaves it where it was (`refused`). `commit` is the merge, or the last commit of the branch when they do not merge cleanly",
+      "when": "`integrate` moves the main line (`merged`) or leaves it where it was (`refused`). `commit` is the merge, or the last commit of the branch when they do not merge cleanly. `feature` is that whose name is the last part of the name of the branch; a `fix/` branch has none",
       "fields": {"commit": "commit", "result": ["merged", "refused"]}
     },
     "action finished": {

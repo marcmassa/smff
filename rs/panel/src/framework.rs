@@ -262,14 +262,18 @@ impl Origin {
         let mut check = Vec::new();
         for (relative, action) in plan(root, &release, &self.checkout)? {
             let entry = files.iter().rev().find(|(name, _)| *name == relative).map(|(_, entry)| entry);
+            let is_theirs = entry.and_then(|entry| entry.get("sha256")) == Some(&Value::Null);
             let list = match action {
                 Action::Leave => continue,
                 Action::Add => &mut names.behind,
                 Action::Replace | Action::Remove => {
-                    check.push(relative.clone());
+                    // One that was accepted is of the project.
+                    if !is_theirs {
+                        check.push(relative.clone());
+                    }
                     &mut names.behind
                 }
-                Action::Conflict if entry.and_then(|entry| entry.get("sha256")) == Some(&Value::Null) => &mut names.unknown,
+                Action::Conflict if is_theirs => &mut names.unknown,
                 Action::Conflict => &mut names.changed,
             };
             list.push(clean(&relative));

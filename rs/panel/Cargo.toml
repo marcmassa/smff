@@ -10,7 +10,10 @@ kernel = { path = "../kernel" }
 flow = { path = "../flow" }
 briefs = { path = "../briefs" }
 look = { path = "../look" }
+chain = { path = "../chain" }
+map = { path = "../map" }
 orders = { path = "../orders" }
+past = { path = "../past" }
 create = { path = "../create" }
 update = { path = "../update" }
 activity = { package = "log", path = "../log" }

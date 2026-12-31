@@ -29,6 +29,14 @@ dependencies = [
 ]
 
 [[package]]
+name = "chain"
+version = "0.1.0"
+dependencies = [
+ "base",
+ "briefs",
+]
+
+[[package]]
 name = "changes"
 version = "0.1.0"
 dependencies = [
@@ -173,6 +181,13 @@ dependencies = [
 ]
 
 [[package]]
+name = "map"
+version = "0.1.0"
+dependencies = [
+ "base",
+]
+
+[[package]]
 name = "orders"
 version = "0.1.0"
 dependencies = [
@@ -202,16 +217,28 @@ version = "0.1.0"
 dependencies = [
  "base",
  "briefs",
+ "chain",
  "create",
  "desk",
  "flow",
  "kernel",
  "log",
  "look",
+ "map",
  "orders",
+ "past",
  "rustix",
  "signal-hook",
  "update",
+]
+
+[[package]]
+name = "past"
+version = "0.1.0"
+dependencies = [
+ "base",
+ "desk",
+ "kernel",
 ]
 
 [[package]]

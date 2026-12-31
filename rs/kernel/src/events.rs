@@ -53,7 +53,7 @@ pub const KNOWN: &[(&str, Kinds)] = &[
         &[
             ("phase", Kind::Count),
             ("phases", Kind::Count),
-            ("result", Kind::One(&["build", "checks_failed", "done"])),
+            ("result", Kind::One(&["build", "checks_failed", "done", "pass"])),
             ("failed_checks", Kind::Names),
         ],
     ),

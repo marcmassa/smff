@@ -6,14 +6,14 @@ use std::time::Duration;
 use base::error::{Found, Trouble, wrong};
 use base::json::{Value, pretty};
 use base::text::{path, utf8};
-use checks::phase::{Report, phase};
+use checks::phase::{Report, of_stage, phase};
 use checks::{limits, turns};
 use kernel::judge::{self, Judge};
 use kernel::{events, impl_log};
 
 use crate::phase::{self as texts, Place, light, name};
 use crate::project::Project;
-use crate::{records, tasks};
+use crate::{passed, records, tasks};
 
 /// What Git may take, for all that is asked before the checks.
 const GIT: Duration = Duration::from_secs(60);
@@ -53,6 +53,8 @@ pub struct Step {
     advice: Vec<String>,
     state: State,
     brief: Option<String>,
+    /// The phases whose checks passed, to be recorded.
+    passed: Vec<usize>,
 }
 
 fn judged(root: &Path, running: Option<&str>) -> Result<Judge, Stop> {
@@ -84,27 +86,34 @@ pub fn next(asked: &Asked, running: Option<&str>) -> Result<Step, Stop> {
     let built = |at: &usize| complete(at) && found[*at].tasks.iter().any(|task| !found[*at].delivers(task));
     let pending = (0..found.len()).find(|at| !complete(at));
     let of = |key| feature.get(key).cloned().unwrap_or(Value::Null);
-    let step = |state, brief| Step {
+    let step = |state, brief, passed| Step {
         feature: ["id", "name", "agent"].map(of),
         phases: found.len(),
         workdir: place.work().into(),
         advice,
         state,
         brief,
+        passed,
     };
     let all: Vec<usize> = (0..found.len()).filter(built).collect();
+    let mut good = Vec::new();
     if let (Some(judge), Some(last)) = (&judge, all.last()) {
         turns::within(std::env::var_os(limits::SESSION).as_deref())?;
         let mut report = Report::default();
-        let passed = phase(&there(judge, place.work())?, pace::planner, Some(&name(&feature)), false, &mut report)?;
+        let checked = there(judge, place.work())?;
+        let passed = phase(&checked, pace::planner, Some(&name(&feature)), false, &mut report)?;
         turns::proceed()?;
         // An update may have begun while they ran.
         judged(project.root(), running)?;
+        let at = *all.iter().rfind(|at| pending.is_none_or(|open| **at < open)).unwrap_or(last);
         if !passed || !report.failed.is_empty() {
-            let at = *all.iter().rfind(|at| pending.is_none_or(|open| **at < open)).unwrap_or(last);
             let brief = asked.brief.then(|| texts::fix(&place, &feature, &found, at, &report.said)).transpose()?;
             let title = found[at].title.clone();
-            return Ok(step(State::Fix { at, title, findings: report.said, failed: report.failed }, brief));
+            return Ok(step(State::Fix { at, title, findings: report.said, failed: report.failed }, brief, Vec::new()));
+        }
+        // With no check of the project for a phase, nothing passed. A log that cannot be read gets no line: it could be the second.
+        if !of_stage(checked.home(), "phase")?.is_empty() {
+            good = passed::unrecorded(project.root(), &of("id"), at, &all).unwrap_or_default();
         }
     }
     let Some(at) = pending else {
@@ -118,12 +127,12 @@ pub fn next(asked: &Asked, running: Option<&str>) -> Result<Step, Stop> {
             ))));
         }
         let left = found.iter().flat_map(|phase| phase.tasks.iter().filter(|task| !task.done && phase.delivers(task)));
-        return Ok(step(State::Done { closure: left.map(|task| task.id.clone()).collect() }, None));
+        return Ok(step(State::Done { closure: left.map(|task| task.id.clone()).collect() }, None, good));
     };
     let phase = &found[at];
     let open = phase.tasks.iter().filter(|task| !task.done && !phase.delivers(task)).map(|task| task.id.clone()).collect();
     let brief = asked.brief.then(|| texts::brief(&place, &feature, &folder, &found, at)).transpose()?;
-    Ok(step(State::Build { at, title: phase.title.clone(), light: light(phase), open }, brief))
+    Ok(step(State::Build { at, title: phase.title.clone(), light: light(phase), open }, brief, good))
 }
 
 fn list(all: &[String]) -> Value {
@@ -220,8 +229,18 @@ impl Step {
             fields.push(("failed_checks".into(), list(failed)));
         }
         let mut log = fields.clone();
-        log.extend([("feature".into(), id), ("result".into(), Value::Text(verdict.into()))]);
+        log.extend([("feature".into(), id.clone()), ("result".into(), Value::Text(verdict.into()))]);
         if let Ok(project) = Project::at(root) {
+            // Only for the log, and before the step: what is said last of a feature is what it does now.
+            for at in &self.passed {
+                let passed = [
+                    ("feature".into(), id.clone()),
+                    ("phase".into(), int(at + 1)),
+                    ("phases".into(), int(self.phases)),
+                    ("result".into(), Value::Text("pass".into())),
+                ];
+                events::emit(project.root(), "phase checked", None, Some(&passed), insight::LISTENERS);
+            }
             events::emit(project.root(), "phase checked", Some(&fields), Some(&log), insight::LISTENERS);
         }
     }

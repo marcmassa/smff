@@ -3,10 +3,10 @@
 import { asks, begin, changing, chooser, does, given, home, keep, kinds, learn, meant, needing, recall, turn } from './act-modules.js';
 import { about, attend, certain, check, decides, how, ofFeature, onward, over as tally, pressed, settled, tipped, tipping, verdict, well } from './act-decide.js';
 import { doing, ends, going, join, known, lasting, listed, named, others, page, sent, theirs, twin, way } from './act-known.js';
-import { applies, because, by, CHANGES, choosing, gist, good, heading, kindOf, left, listed as below, live, nameless, noted, opened, outcome, p, pill, plans, pre, rest, truth, typed } from './act-parts.js';
+import { CHANGES, applies, because, by, choosing, gist, good, heading, kindOf, left, listed as below, live, nameless, noted, opened, outcome, p, pill, plans, pre, rest, truth, typed } from './act-parts.js';
 import { counts, hold, listen, waits } from './act-press.js';
-import { adrift, el, fold, icon, press, remark } from './draw.js';
-import { clock, count, say } from './text.js';
+import { adrift, byId, el, fold, icon, press, remark, seek, ticking } from './draw.js';
+import { count, say } from './text.js';
 
 const [PAUSE, AWAY] = [600, 5000]; // milliseconds between two questions about what runs; and when nobody answered
 
@@ -23,7 +23,7 @@ const looks = new Map(); // folder -> its plan, its last update and its differen
 const turns = new Map(); // folder -> its newest look
 const ran = new Set(); // the projects that were drawn while something ran there
 
-export const sheet = () => document.getElementById('act');
+export const sheet = () => byId('act');
 const touched = (seen) => CHANGES.flatMap((kind) => seen?.files?.[kind] || []).length > 0 && does(seen);
 /** Once all are read, the projects that can be updated, with their whole plan or without it. */
 const able = (whole) => (roots.some((root) => !looks.has(root)) ? [] : roots).filter((root) => !doing(root) && !looks.get(root)?.why && touched(looks.get(root)) && (looks.get(root).plan !== null) === whole);
@@ -219,7 +219,7 @@ function ending(one, moment) {
   return el('section.part', { 'data-key': id }, el('h3', named(project)),
     el('p.strong', icon(mute ? 'unknown' : !over ? 'work' : well(one) ? 'check' : 'warn', mute ? null : state === 'running' ? 'turning' : well(one) ? 'good' : null), el('span', nameless(action), ': ',
       mute ? say(one.pid ? 'act.off.running' : 'act.off.waiting') : how(one),
-      !mute && state === 'running' && began && [' ', el('time', { 'data-since': began }, clock(Date.now() / 1000 - began))])),
+      !mute && state === 'running' && began && [' ', ticking(began, Date.now() / 1000)])),
     over && why && el('p', because(why, action)), why === 'large' && typed(command.replace(/ --json$/, '')), state === 'refused' && opened(seen?.open),
     ours ? over && settled(one, moment) : state === 'pass' && !plans(one) && outcome(one), now && p(`act.now.${now}`),
     now && action === 'undo' && output?.includes('--overwrite-edits') && [p('act.overwrite'), typed(`${command} --overwrite-edits`)],
@@ -337,6 +337,6 @@ export function connect(what) {
     [step, news, file, sending, visit] = [null, null, null, false, {}];
     still();
     page.draw();
-    if (adrift()) ((there && document.querySelector(there)) || document.querySelector('#view .title') || document.querySelector('[data-do^=act-]'))?.focus();
+    if (adrift()) ((there && seek(there)) || seek('#view .title') || seek('[data-do^=act-]'))?.focus();
   });
 }

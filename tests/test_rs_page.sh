@@ -6,3 +6,7 @@ export RUSTUP_HOME="${RUSTUP_HOME:-$HOME/.rustup}" CARGO_HOME="${CARGO_HOME:-$HO
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 . "$ROOT_DIR/tests/bun.sh"
 bun_tests rs-page.test.js rs-page-server.test.js
+bun_tests rs-page-move.test.js # rs-page.js opens one Chrome in each process
+bun_tests rs-page-map.test.js
+bun_tests rs-page-agents.test.js
+bun_tests rs-page-chain.test.js

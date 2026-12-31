@@ -142,7 +142,8 @@ git worktree add --detach ../smff-old gates-python-last
 With `--render`, in the plan and in the apply, the update also renders each agent CLI that the project had. The plan names the
 generated files that somebody edited, which the render replaces; the ones of before are in `generated/`, in the folder of the update, and
 `update-restore` returns them. A render that fails is an update that fails. It is refused if it would write outside the project, or through a
-link. An edit saved while a CLI renders can be lost.
+link. An edit saved while a CLI renders can be lost. The plan is made with the templates of today and the update renders with the new ones, so
+more generated files can change than the plan names: all are copied first, and one that no render is known to have made stops it.
 
 Without it those files stay as they were. If the update changes what they are made of, **`check.sh` fails** until you render them, and a note
 gives the command: `cd <project> && ./.agents/bootstrap.sh <cli>`, once for each CLI.

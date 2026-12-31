@@ -3,7 +3,7 @@
 import { PARTS } from './act-decide.js';
 import { because, p, pill, pre, warn } from './act-parts.js';
 import { decide } from './act.js';
-import { el, focus, icon, press, remark } from './draw.js';
+import { el, focus, icon, press, remark, seek } from './draw.js';
 import { markdown } from './markdown.js';
 import { questions as asked } from './questions.js';
 import { count, say } from './text.js';
@@ -111,7 +111,7 @@ export const acts = {
   },
   'decide-all'() {
     for (const one of now.decision.questions) if (one.proposed && !answered(one)) answers.set(of(one), true);
-    queueMicrotask(() => focus(document.querySelector('.form [data-do=decide-take]'))); // once it is drawn, without this button
+    queueMicrotask(() => focus(seek('.form [data-do=decide-take]'))); // once it is drawn, without this button
   },
   'decide-approve'() {
     if (!open() || unread().length || lacking().length) return;

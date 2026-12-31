@@ -12,7 +12,7 @@ use crate::named::Named;
 /// Seconds that something without an end can last.
 pub const LIMIT: i64 = 12 * 3600;
 /// Seconds that a hand-out waits for its agent.
-const HANDED: i64 = 5 * 60;
+pub(crate) const HANDED: i64 = 5 * 60;
 
 /// From when to when something was, and what says its end: `log`, `session` or `limit`.
 #[derive(Clone, Debug, PartialEq)]

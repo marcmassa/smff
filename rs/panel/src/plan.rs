@@ -1,9 +1,7 @@
 //! GET /plan: what `update-plan` of this same program says, and which names of it the page can use later. It changes nothing, and runs
 //! nothing of the project.
-use std::collections::HashSet;
-
 use super::last_update::{File, shown};
-use super::{Answers, Conflict, Issued, Origin, Update, conflict_names, fleet};
+use super::{Answers, Conflict, Issued, Origin, Update, conflict_names, different, fleet};
 use crate::files::MANIFEST;
 use crate::json::{Json, Object, Value, parse_bytes};
 use crate::record::record;
@@ -77,11 +75,6 @@ fn read(root: &str, release: &str, names: Option<&str>) -> Found<Result<Value, S
 
 impl Plan<'_> {
     fn actions(&mut self, body: &Value) -> Found<()> {
-        let record =
-            kernel::inventory::load(&path(self.header.project), &path(crate::checkout::folder()))?.ok_or_else(invalid)?;
-        let files = record.get("files").and_then(Value::dict).unwrap_or_default().iter().map(|(name, _)| name.as_str());
-        let conflicts = record.get("conflicts").and_then(Value::list).unwrap_or_default().iter().filter_map(Value::text);
-        let known: HashSet<_> = files.chain(conflicts).collect();
         let mut also = 0usize;
         for item in body.get("actions").and_then(Value::list).ok_or_else(invalid)? {
             let path = field(item, "path")?;
@@ -90,18 +83,13 @@ impl Plan<'_> {
                 "replace" => self.files.change.push(file(path)),
                 "add" => self.files.new.push(file(path)),
                 "remove" => self.files.gone.push(file(path)),
-                "conflict" => {
-                    let blocked = matches!(reason, "symlink in path" | "parent is not a directory" | "not a regular file");
-                    self.files.different.push(Conflict {
-                        path: path.into(),
-                        shown: visible(path, false),
-                        reason: reason.into(),
-                        take: !blocked && item.get("new").and_then(Value::text).is_some(),
-                        keep: known.contains(path),
-                    });
+                // Only shown.
+                "conflict" if self.modules.is_some() => {
+                    let (path, shown, reason) = (path.into(), visible(path, false), reason.into());
+                    self.files.different.push(Conflict { path, shown, reason, take: false, keep: false, first: false });
                     continue;
                 }
-                "current" | "keep" | "forget" => continue,
+                "conflict" | "current" | "keep" | "forget" => continue,
                 _ => return Err(invalid()),
             }
             if path != MANIFEST && !reason.starts_with("module ") {
@@ -146,6 +134,9 @@ impl Plan<'_> {
             }
         };
         self.actions(&body)?;
+        if self.modules.is_none() {
+            self.files.different = different(root, &release, &source.checkout)?;
+        }
         let render = body.get("render").ok_or_else(invalid)?;
         self.clis = render.get("clis").cloned().ok_or_else(invalid)?;
         self.from = Some(visible(field(&body, "from")?, false));
@@ -201,11 +192,7 @@ impl Plan<'_> {
 }
 
 impl Answers {
-    pub(in crate::answers) fn plan(&self, project: Option<&str>, put: Option<&str>, take: Option<&str>) -> Found<Option<String>> {
-        let Some(root) = project else { return Ok(None) };
-        if !self.projects.roots()?.iter().any(|r| r == root) {
-            return Ok(None);
-        }
+    pub(in crate::answers) fn plan(&self, root: &str, put: Option<&str>, take: Option<&str>) -> Found<Option<String>> {
         let kind = if put.is_some() || take.is_some() { "modules plan" } else { "plan" };
         let slot = locked(&self.updates.0).entry(root.into()).or_default().plans.clone();
         let _turn = locked(&slot);

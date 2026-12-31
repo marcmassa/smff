@@ -199,17 +199,13 @@ impl Answers {
         row.names.get(kind).cloned().unwrap_or_default()
     }
 
-    pub(super) fn update(&self, root: Option<&str>) -> Found<Option<String>> {
-        let Some(project) = root else { return Ok(None) };
-        if !self.projects.roots()?.iter().any(|listed| listed == project) {
-            return Ok(None);
-        }
+    pub(super) fn update(&self, project: &str) -> Found<String> {
         let fleet = fleet(self.home.as_deref());
         let mut row = Update::new(project, fleet);
         if let Err(error) = row.read(self, fleet) {
             row.failed("plan", error);
             locked(&self.updates.0).remove(project);
         }
-        Ok(Some(row.to_json()))
+        Ok(row.to_json())
     }
 }

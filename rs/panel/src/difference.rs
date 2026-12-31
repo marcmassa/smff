@@ -174,13 +174,10 @@ impl Issued {
 }
 
 impl Answers {
-    pub(in crate::answers) fn difference(&self, project: Option<&str>, file: Option<&str>) -> Found<Option<String>> {
-        let Some((root, name)) = project.zip(file) else { return Ok(None) };
+    pub(in crate::answers) fn difference(&self, root: &str, file: Option<&str>) -> Found<Option<String>> {
+        let Some(name) = file.filter(|name| plain_path(name)) else { return Ok(None) };
         let listed = locked(&self.updates.0).get(root).and_then(|r| r.conflict(name)).map(|(r, t)| (r.to_owned(), t));
         let Some((release, take)) = listed else { return Ok(None) };
-        if !plain_path(name) || !self.projects.roots()?.iter().any(|p| p == root) {
-            return Ok(None);
-        }
         let Some(origin) = self.projects.origin() else { return wrong("moved") };
         let (commit, folder, _) = locked(origin).release()?;
         if folder != release {

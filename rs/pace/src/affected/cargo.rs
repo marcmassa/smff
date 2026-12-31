@@ -43,15 +43,39 @@ fn execute(cargo: Command) -> Found<(bool, Vec<u8>, Vec<u8>)> {
     result
 }
 
-pub(super) fn metadata(root: &Path) -> Found<Value> {
-    let manifest = root.join("Cargo.toml");
-    // Don't let a pipe at the workspace root stall Cargo. No manifest contents
-    // are interpreted here. Cargo can also find a workspace above this folder.
+pub(super) fn metadata(root: &Path, args: &[String]) -> Found<Value> {
+    let mut options = args.iter().map(String::as_str).take_while(|word| *word != "--");
+    let mut explicit = None;
+    let (mut locked, mut local) = (false, false);
+    while let Some(word) = options.next() {
+        match word {
+            "--manifest-path" => explicit = Some(options.next().ok_or_else(|| Trouble::Other("missing manifest path".into()))?),
+            "--locked" => locked = true,
+            "--offline" => local = true,
+            "--frozen" => {
+                locked = true;
+                local = true;
+            }
+            _ if word.starts_with("--manifest-path=") => explicit = word.strip_prefix("--manifest-path="),
+            _ => (),
+        }
+    }
+    let manifest = root.join(explicit.unwrap_or("Cargo.toml"));
+    // Refuse a pipe before Cargo can block on it.
     let before = look::read(&manifest, LIST)?;
     let mut why = String::new();
     for offline in [true, false] {
+        if local && !offline {
+            break;
+        }
         let mut cargo = Command::new("cargo");
         cargo.current_dir(root).args(["metadata", "--format-version", "1"]);
+        if locked {
+            cargo.arg("--locked");
+        }
+        if explicit.is_some() {
+            cargo.arg("--manifest-path").arg(&manifest);
+        }
         if offline {
             cargo.arg("--offline");
         }

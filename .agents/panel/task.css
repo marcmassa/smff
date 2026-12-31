@@ -1,0 +1,119 @@
+/* The sessions and the cards of their sub-agents. What each card has says how tall it is (task.js), and so where the next one goes:
+   --y and --h beside the session, and --y2 and --h2 below it, where there is less room */
+.cells { display: grid; grid: auto / repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px }
+.cell { --c: var(--ink-2); min-width: 0; height: 104px; border-radius: 22px; background: var(--panel); overflow: hidden; transition: height .6s var(--glide) }
+.cell.led { grid-column: 1 / -1; height: var(--tall) }
+.cell .aim { -webkit-line-clamp: 2; font-weight: 600; line-height: 20px }
+.cell .aim:disabled { color: inherit; cursor: default }
+.cell .aim:focus-visible { outline: none }
+.cell small { font-size: 12.5px; color: var(--ink-2) }
+
+/* A session */
+.host { position: absolute; inset: 0 16px 0 20px; display: grid; grid: auto / auto minmax(0, 1fr); gap: 0 14px; align-items: center; transition: translate .6s var(--glide) }
+.host small { display: block }
+.host .disc { width: 62px; height: 62px; background: var(--line); color: var(--ink-2); font-size: 27px; transition: background .4s, color .4s }
+.host.is-working .disc, .host.is-quiet.busy .disc { background: var(--ink); color: var(--page) }
+.host .disc::after { border-radius: 50%; background: var(--ink); opacity: 0; z-index: -1 }
+.host > div { min-width: 0 }
+.host:has(.aim:focus-visible) .disc, .host:has([aria-pressed=true]) .disc { outline: var(--ring); outline-offset: 3px }
+.led > .host { inset: 0 auto auto 18px; width: 136px; translate: 0 var(--lead); grid: auto / minmax(0, 1fr); justify-items: center; gap: 8px; text-align: center }
+.led > .host .aim { margin: 0 auto }
+.ties { position: absolute; left: 0; top: 0; width: 216px; height: 100%; overflow: visible }
+.ties.down { display: none }
+.ties path { fill: none; stroke: var(--c); stroke-width: 2; opacity: .55; stroke-dasharray: 1 1; transition: d .6s var(--glide), stroke .4s, stroke-dashoffset .6s var(--glide) }
+.ties .is-finished { stroke: var(--track); stroke-width: 1 }
+
+/* The feature it works on: a phase is full, half full or empty */
+.goal { position: absolute; left: 20px; right: 20px; top: 14px; display: grid; grid: auto / minmax(0, 1fr) auto; gap: 8px 12px; align-items: baseline }
+.goal b { line-height: 22px }
+.goal > :last-child { grid-column: 1 / -1; display: flex; gap: 4px; margin: 0 }
+.legs i { flex: 1; height: 8px; border: 1.5px solid var(--other); border-radius: 4px }
+.legs :is(.done, .going) { border-color: var(--feature); background: linear-gradient(var(--feature) 0 0) no-repeat 0 / 50% 100% }
+.legs .done { background-size: 100% }
+
+/* A card */
+.duty {
+  position: absolute; left: 216px; right: 16px; top: 0; height: var(--h); translate: 0 var(--y); display: grid; grid: auto / 52px minmax(0, 1.05fr) minmax(0, 1.25fr); gap: 0 16px;
+  align-items: center; padding: 10px 18px 10px 14px; border-radius: 18px; background: var(--fill); overflow: hidden;
+  transition: translate .6s var(--glide), height .6s var(--glide), opacity .4s, scale .4s var(--glide), background .3s;
+}
+.duty.past { grid: auto / 20px minmax(0, auto) minmax(0, 1fr); gap: 0 12px; padding: 0 18px 0 14px; border-radius: 12px; background: none }
+.past > .icon, .past > .more { color: var(--ink-2) }
+.past > .more { grid-column: 2 / -1; justify-self: start }
+.duty:hover, .duty:has([aria-pressed=true]) { background: var(--feature-wash) }
+.duty:has(.aim:focus-visible) { outline: var(--ring); outline-offset: -3px }
+.duty:not(:has(.tasks)) .what { grid-column: 2 / -1 }
+.duty .disc { width: 52px; height: 52px; font-size: 22px; color: var(--c) }
+.ring { position: absolute; inset: 0; width: 100%; height: 100%; rotate: -90deg; overflow: visible }
+.ring circle { fill: none; stroke: var(--line); stroke-width: 3; stroke-dasharray: 1 2; stroke-dashoffset: calc(1.005 - 1.005 * var(--part)); transition: stroke-dashoffset .7s var(--glide) }
+.ring .lost { stroke: var(--ink-2); opacity: .45 }
+.ring .done { stroke: var(--c) }
+.what { min-width: 0 }
+.duty .aim { width: 100%; font-size: 15.5px }
+.past.past .aim { -webkit-line-clamp: 1; word-break: break-all; font-size: 14px; font-weight: 500 }
+.duty.few .aim { -webkit-line-clamp: 1; word-break: break-all }
+.how, .spot, .about { display: block; line-height: 20px }
+.how b { display: inline-block; font-weight: 600; color: var(--ink) }
+.how b::first-letter { text-transform: uppercase }
+.under { display: flex; gap: 14px; height: 24px; align-items: center }
+.spot { flex: none; max-width: 70% }
+.about { min-width: 0 }
+.under button { position: relative; z-index: 1; min-height: 24px }
+.about button { max-width: 100%; vertical-align: bottom }
+.to-piece { max-width: 100%; color: var(--accent); font-weight: 500 }
+.to-piece + .to-piece { margin-left: 8px }
+.to-piece::after { content: " ›" }
+.to-piece:hover { text-decoration: underline }
+
+/* Its tasks */
+.tasks { min-width: 0 }
+.tasks {
+  li { display: grid; grid: auto / 17px minmax(0, 1fr) auto; gap: 0 9px; min-height: 24px; padding: 3px 0; font-size: 13px; line-height: 18px; color: var(--ink-2) }
+  .going { color: var(--ink) }
+  .going > span { -webkit-line-clamp: 2; white-space: normal }
+  small { font-size: 12px; color: var(--ink-2) }
+  .rest > span { grid-column: 2 }
+  .bead { width: 17px; height: 17px; border-radius: 50%; border: 1.6px solid var(--track); font-size: 11px; color: var(--panel) }
+  .bead .icon { stroke-width: 3.2 }
+  .done .bead { background: var(--good); border-color: var(--good) }
+  .lost .bead { border-style: dashed; border-color: var(--ink-2) }
+  .going .bead { border: 2px solid var(--c, var(--accent)); border-right-color: transparent }
+}
+.every { margin-top: 8px }
+.every li { padding: 5px 0 }
+.every li > span { white-space: normal }
+.every .going > span { -webkit-line-clamp: none }
+.every small { grid-column: 2 }
+.aside .to-piece + .to-piece { margin-left: 10px }
+
+/* Only while somebody works, and the time goes on */
+.moves .tasks .going .bead { animation: turn 1.4s linear infinite }
+.moves .host.busy .disc::after { animation: ping 2.8s var(--glide) infinite }
+@keyframes ping { 0% { scale: 1; opacity: .3 } 70%, 100% { scale: 1.45; opacity: 0 } }
+@starting-style {
+  .duty { opacity: 0; scale: .94; translate: -60px var(--y) }
+  .ties path { stroke-dashoffset: 1 }
+}
+.nobody { gap: 6px; padding: 60px 20px; border-radius: 22px; background: var(--panel); text-align: center }
+.nobody .icon { font-size: 34px }
+
+@container (max-width: 700px) {
+  .cell.led { height: var(--tall2) }
+  .led > .host { left: 10px; right: 12px; width: auto; translate: 0 var(--lead2); grid: auto / auto minmax(0, 1fr); justify-items: start; gap: 12px; text-align: start }
+  .led > .host .disc, .duty .disc { width: 44px; height: 44px; font-size: 19px }
+  .led > .host .aim { margin: 0; -webkit-line-clamp: 1 }
+  .led > .host small { white-space: nowrap }
+  .ties.across { display: none }
+  .ties.down { display: block }
+  .duty { left: 32px; right: 10px; height: var(--h2); translate: 0 var(--y2); grid: auto / 44px minmax(0, 1fr); gap: 8px 12px; align-content: center; padding: 10px 14px 10px 12px }
+  .duty .disc { align-self: start; margin-top: 2px }
+  .duty.past { grid: auto / 20px minmax(0, 1fr) }
+  .past small { grid-column: 2 }
+  .how { white-space: normal; display: -webkit-box; -webkit-box-orient: vertical; -webkit-line-clamp: 2 }
+  .duty.few .aim { -webkit-line-clamp: 2; word-break: normal }
+  .under { display: block; height: auto }
+  .spot { max-width: none; line-height: 24px }
+  .duty .tasks { grid-column: 1 / -1 }
+  .duty .tasks .going small { grid-column: 2 }
+  @starting-style { .duty { translate: -30px var(--y2) } }
+}

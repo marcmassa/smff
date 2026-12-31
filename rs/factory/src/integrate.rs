@@ -17,6 +17,7 @@ use kernel::judge::{Judge, Kind};
 use kernel::look;
 use kernel::python::os_error;
 use kernel::safe_fs::{self, Name};
+use kernel::workflow_store::{FEATURE_LIST, parse_json};
 use proofs::{code, runs};
 use rustix::process::{Pid, Signal, kill_process_group};
 
@@ -242,18 +243,42 @@ fn full(candidate: &candidate::Candidate, id: &str) -> Found<bool> {
     Ok(kept.get(&digest).is_some_and(|run| run.full == Some(true)) && program(row, judge, true) && before == read()?)
 }
 
+/// The id of the feature of a branch, by the rule of the gates: its last part is the name of one feature of the list. A fix has
+/// none, and a spec is not its work.
+fn feature_of(root: &Path, branch: &str) -> Value {
+    let found = || -> Option<Value> {
+        if branch.split('/').any(|part| matches!(part, "fix" | "hotfix" | "spec")) {
+            return None;
+        }
+        let name = branch.rsplit('/').next()?;
+        let said = look::read(&root.join(FEATURE_LIST), base::files::LIST).ok()??;
+        let list = parse_json(std::str::from_utf8(&said).ok()?, FEATURE_LIST).ok()?;
+        let mut named = list.get("features")?.list()?.iter().filter(|one| one.get("name").and_then(Value::text) == Some(name));
+        let id = named.next()?.get("id")?.clone();
+        named.next().is_none().then_some(id)
+    };
+    found().unwrap_or(Value::Null)
+}
+
 struct Integration<'a> {
     caller: &'a Caller,
     into: &'a str,
     selected: Option<String>,
+    /// The branch that is being integrated.
+    branch: String,
     listeners: &'a [&'a dyn Listener],
     out: &'a mut dyn Write,
 }
 
 impl Integration<'_> {
     fn event(&self, commit: &str, result: &str) {
-        let fields = [("commit".into(), Value::Text(commit.into())), ("result".into(), Value::Text(result.into()))];
-        events::emit(self.caller.root(), "merge finished", None, Some(&fields), self.listeners);
+        let root = self.caller.root();
+        let fields = [
+            ("feature".into(), feature_of(root, &self.branch)),
+            ("commit".into(), Value::Text(commit.into())),
+            ("result".into(), Value::Text(result.into())),
+        ];
+        events::emit(root, "merge finished", None, Some(&fields), self.listeners);
     }
 
     fn judge(&mut self, held: &Held, id: &str) -> Result<u8, Failure> {
@@ -297,6 +322,7 @@ impl Integration<'_> {
     fn integrate(&mut self, branch: &str, message: Option<&str>) -> Result<u8, Failure> {
         let root = self.caller.root();
         self.selected = None;
+        self.branch = branch.into();
         let topic = revision(root, branch)?;
         self.selected = Some(topic.clone());
         revision(root, self.into)?;

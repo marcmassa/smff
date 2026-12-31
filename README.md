@@ -38,6 +38,17 @@ takes this repository's own specs and progress log.
 **Update.** [Maintenance](docs/maintenance.md#updating-an-installed-project) has the update, how to go back, and
 [what you notice](docs/maintenance.md#from-a-version-in-python) when you come from a version in Python.
 
+## The panel
+
+One page on your computer to see all your projects, what the agents do and what waits for you, and to act from there. It is optional:
+nothing starts it but you, only your computer can open it, and SMFF works the same without it.
+
+- **macOS:** double-click `panel.command` in your copy of SMFF.
+- **Any system:** run `./panel.command` there.
+
+The first time it builds SMFF, which needs [Rust](https://rustup.rs), and it opens your browser. To stop it, press Ctrl-C or close its window. Then add your
+projects in Projects. [More](docs/panel.md).
+
 ## Documentation
 
 - [Problem, benefits, modules and the program](docs/framework-overview.md)

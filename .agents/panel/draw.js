@@ -1,5 +1,6 @@
 // What every view draws with. Elements are made with createElement and texts with textContent, so what comes from a
 // project is only ever text.
+import { clock } from './text.js';
 
 const ring = (x, y, r) => `M${x - r} ${y}a${r} ${r} 0 1 0 ${2 * r} 0a${r} ${r} 0 1 0-${2 * r} 0`;
 // Each icon is one line of 24 by 24.
@@ -66,16 +67,27 @@ const maker = (create) => (name, ...children) => {
   return filled(create(tag), classes.length ? { class: classes.join(' '), ...given } : given, children);
 };
 export const el = maker((tag) => document.createElement(tag));
-export const svg = maker((tag) => document.createElementNS('http://www.w3.org/2000/svg', tag));
+const shape = maker((tag) => document.createElementNS('http://www.w3.org/2000/svg', tag));
+/** A drawing says nothing by itself, unless it is given a name. */
+export const svg = (name, given, ...children) => shape(name, name.startsWith('svg') ? { 'aria-hidden': given.role ? null : 'true', ...given } : given, ...children);
 
 /** What is folded until the person opens it. */
 export const fold = (key, title, ...inside) => el('details', { 'data-key': key }, el('summary', icon('open'), title), inside);
 
+export const its = (root, feature) => ({ 'data-root': root, 'data-feature': feature });
 export const press = (act, given, ...children) => el('button', { type: 'button', 'data-do': act, ...given }, children);
 /** One of several that are chosen: it has a mark while it is `on`. */
 export const chip = (act, on, given, ...children) => press(act, { class: 'chip', 'aria-pressed': on, ...given }, on && icon('check'), children);
 /** A sentence with an icon before it. */
 export const remark = (mark, ...said) => el('p.remark', icon(mark), el('span', said));
+
+/** A clock that runs from a moment. */
+export const ticking = (from, now) => el('time', { 'data-since': from }, clock(now - from));
+/** What is known of something, by its names. What has no value is not there. */
+export const facts = (rows, kind = '') => el(`dl.facts${kind}`, rows.map(([name, said]) => said && el('div', { 'data-key': name }, el('dt', name), el('dd', said))));
+/** One of a list of what happened. */
+export const happened = (key, mark, what, ...more) => el('li', { 'data-key': key }, mark, el('div', el('b', what), el('small', more)));
+export const part = (name, ...said) => el('section', { 'data-key': name }, el('h3', name), said);
 
 /** A table: the words of its heads, and its rows of cells. */
 export const table = (heads, rows) => el('table', el('thead', el('tr', heads.map((one) => el('th', { scope: 'col' }, one)))),
@@ -85,7 +97,7 @@ export const sum = (all, work) => all.reduce((before, one) => before + work(one)
 
 /** An icon goes with a word that says the same, so it is hidden from who listens to the page. */
 export const icon = (name, kind) =>
-  svg('svg', { class: kind ? `icon ${kind}` : 'icon', viewBox: '0 0 24 24', 'aria-hidden': 'true' }, svg('path', { d: ICONS[name] }));
+  svg('svg', { class: kind ? `icon ${kind}` : 'icon', viewBox: '0 0 24 24' }, svg('path', { d: ICONS[name] }));
 
 /** What there is of these, in one line. */
 export const dotted = (...all) => all.filter(Boolean).join(' · ');
@@ -145,7 +157,7 @@ export function renew(there, children) {
       if (have === at) at = at.nextSibling;
       else {
         const held = have.contains(document.activeElement) && document.activeElement;
-        there.insertBefore(have, at); // which takes its focus away
+        (there.isConnected && there.moveBefore || there.insertBefore).call(there, have, at); // the second one takes its focus and its movement away
         if (held) focus(held);
       }
       renewed(have, want);
@@ -164,16 +176,40 @@ export function renew(there, children) {
 export const focus = (node) => node?.focus({ preventScroll: true });
 /** Whether nothing has the focus. */
 export const adrift = () => document.activeElement === document.body;
+export const byId = (id) => document.getElementById(id);
+export const seek = (what) => document.querySelector(what);
+export const heed = (kind, work, how) => document.addEventListener(kind, work, how);
 export const still = () => matchMedia('(prefers-reduced-motion: reduce)').matches;
+/** Once it is drawn, what was asked for comes to sight and, when nothing has the focus or with `take`, gets it. */
+export const sight = (what, take) => queueMicrotask(() => {
+  const node = seek(what);
+  if (innerWidth < 1392) node?.scrollIntoView({ block: 'center', behavior: take || still() ? 'auto' : 'smooth' });
+  if (take || adrift()) focus(node);
+});
+export const enter = (view) => { location.hash = `${location.hash.split('/')[0]}/${view}`; };
+
+/** One that left goes out where it was. The next drawing takes it away, wherever it is. */
+function leave({ node, home, ground, x, y, wide, high }) {
+  if (!home.isConnected || !ground.isConnected) return;
+  for (const one of [node, ...node.querySelectorAll('[data-fly], [data-id], [id]')]) ['data-fly', 'data-id', 'id'].forEach((name) => one.removeAttribute(name));
+  node.dataset.key = `gone ${node.dataset.key}`;
+  node.inert = true;
+  Object.assign(node.style, { position: 'absolute', left: 0, top: 0, margin: 0, width: `${wide}px`, height: `${high}px`, translate: '0 0', transition: 'none' });
+  home.append(node);
+  const [mine, there] = [node.getBoundingClientRect(), ground.getBoundingClientRect()];
+  node.style.translate = `${there.left + x - mine.left}px ${there.top + y - mine.top}px`;
+  node.animate([{ opacity: 1, scale: 1 }, { opacity: 0, scale: 0.9 }], { duration: 220, easing: 'ease-in', fill: 'forwards' }).finished.then(() => node.remove(), () => node.remove());
+}
 
 /** Draws with `work`; what has `data-fly` goes with a short spring from where it was, inside its `data-ground`, and the focus with it. */
 export function flying(work) {
   const all = () => [...document.querySelectorAll('[data-ground] [data-fly]')].map((node) => {
-    const [mine, ground] = [node.getBoundingClientRect(), node.closest('[data-ground]').getBoundingClientRect()];
-    return { node, id: node.dataset.fly, x: mine.left - ground.left, y: mine.top - ground.top };
+    const ground = node.closest('[data-ground]');
+    const [mine, its] = [node.getBoundingClientRect(), ground.getBoundingClientRect()];
+    return { node, id: node.dataset.fly, x: mine.left - its.left, y: mine.top - its.top, wide: mine.width, high: mine.height, ground, home: node.parentNode };
   });
   const before = new Map(all().map((one) => [one.id, one]));
-  const held = document.activeElement?.closest('[data-fly]')?.dataset.fly;
+  const [held, key] = ['fly', 'key'].map((name) => document.activeElement?.closest(`[data-${name}]`)?.dataset[name]);
   const wide = innerWidth;
   work();
   if (!before.size || flying.wide !== wide) {
@@ -181,9 +217,15 @@ export function flying(work) {
     return;
   }
   for (const { node } of before.values()) node.getAnimations().forEach((one) => one instanceof CSSTransition || one.cancel());
-  for (const { node, id, x, y } of all()) {
+  const after = all();
+  const there = new Set(after.map((one) => one.id));
+  if (!still()) for (const was of before.values()) if (!there.has(was.id) && !was.node.isConnected) leave(was);
+  for (const { node, id, x, y } of after) {
     const was = before.get(id);
-    if (held === id && adrift()) focus(node.matches('button') ? node : node.querySelector('button'));
+    if (held === id && adrift()) {
+      const its = [...node.querySelectorAll('button')];
+      focus(its.find((one) => one.dataset.id === key) || node.querySelector('.aim') || its[0] || node);
+    }
     if (still()) continue;
     if (!was) node.animate([{ opacity: 0, scale: 0.8 }, { opacity: 1, scale: 1 }], { duration: 260, easing: 'ease-out' });
     else if (Math.hypot(was.x - x, was.y - y) > 1) {

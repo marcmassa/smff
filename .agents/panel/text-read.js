@@ -7,7 +7,6 @@ export const TEXT = {
   'waiting.ask': ['Un agente te pregunta', 'An agent asks you'],
   'read.fresh': ['Sin leer', 'Not read'],
   'read.asks': ['Espera tu respuesta', 'Waits for your answer'],
-  'reply.text': ['Tu respuesta', 'Your answer'],
   'reply.waits': ['Tu respuesta: el agente la está esperando ahora', 'Your answer: the agent is waiting for it now'],
   'reply.only': ['Es solo un texto para el agente: no aprueba ninguna spec. Si ya no la espera, puede leerla más tarde.', 'It is only a text for the agent: it approves no spec. If it no longer waits, it can read it later.'],
   'reply.long': ['Es demasiado largo: caben 60 KB. Acórtalo.', 'It is too long: 60 KB fit. Make it shorter.'],

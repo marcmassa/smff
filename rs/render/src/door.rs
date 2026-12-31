@@ -10,6 +10,7 @@ use base::text::{from_os, utf8};
 
 pub use crate::disk::Lock;
 use crate::owned::in_the_way;
+pub use crate::project::Coming;
 use crate::project::{Project, json, list, put, text};
 use crate::record::Record;
 use crate::{NOTHING, Quiet, WARNINGS, adapters, context, disk, render, scaffold};
@@ -22,10 +23,10 @@ pub fn lock(root: &Path) -> Found<Lock> {
 }
 
 /// Each file that the render of a CLI writes, with its content, or that it takes away: None. Some may be so already. What such a render
-/// would refuse is an error here.
-pub fn would(root: &Path, cli: &str) -> Found<BTreeMap<String, Option<Vec<u8>>>> {
+/// would refuse is an error here. `coming`: what an update that is only planned brings.
+pub fn would(root: &Path, cli: &str, coming: Option<&Coming>) -> Found<BTreeMap<String, Option<Vec<u8>>>> {
     let _quiet = Quiet::new(NOTHING);
-    let project = Project::open(&from_os(root.as_os_str()))?;
+    let project = Project::before(&from_os(root.as_os_str()), coming)?;
     let (context, record) = (context::build(&project)?, Record::load(&project));
     let before = record.of(cli);
     let plan = adapters::plan(&project, &context, cli, &before)?;

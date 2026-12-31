@@ -9,6 +9,7 @@ use crate::agents::Worked;
 use crate::documents::Report;
 use crate::events::Event;
 use crate::files::{base_name, join};
+use crate::given::Given;
 use crate::json::{Json, Object, Value};
 use crate::moments::Waiting;
 use crate::raw::Raw;
@@ -82,8 +83,8 @@ pub(super) fn worked(orders: &Orders, raw: &Raw) -> Raw {
     copy
 }
 
-pub(super) fn agents<'a>(orders: &'a Orders, agents: &'a [Worked]) -> Vec<Agent<'a>> {
-    agents.iter().map(|one| Agent(one, orders)).collect()
+pub(super) fn agents<'a>(orders: &'a Orders, agents: &'a [Worked], given: &'a [Given]) -> Vec<Agent<'a>> {
+    agents.iter().enumerate().map(|(place, one)| Agent(one, orders, given.get(place))).collect()
 }
 
 pub(super) fn link(orders: &Orders, reports: &mut [Report]) {
@@ -161,14 +162,17 @@ impl Seen {
     }
 }
 
-pub(super) struct Agent<'a>(&'a Worked, &'a Orders);
+pub(super) struct Agent<'a>(&'a Worked, &'a Orders, Option<&'a Given>);
 
 impl Json for Agent<'_> {
     fn write(&self, out: &mut String) {
-        let Self(one, orders) = self;
+        let Self(one, orders, given) = self;
         let rows = &orders.rows;
         let mut object = Object::new(out);
         one.put(&mut object);
+        if one.is_agent() {
+            given.unwrap_or(&Given::default()).put(&mut object);
+        }
         if !rows.is_empty() {
             let of = rows.iter().rev().filter(|row| text(row, "session") == Some(&one.session));
             let orders: Vec<_> = of

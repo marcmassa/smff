@@ -1,0 +1,11 @@
+[package]
+name = "chain"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+briefs = { path = "../briefs" }
+
+[lints]
+workspace = true

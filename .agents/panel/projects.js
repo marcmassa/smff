@@ -1,9 +1,10 @@
 // The first view: every project in a row, and in one list what waits for a person.
 import { offer, several, tip } from './act.js';
 import { adding, empty, leaving } from './add.js';
-import { bars, el, fold, icon, press, remark, rich, sum as add } from './draw.js';
+import { bars, el, fold, icon, part, press, remark, rich, sum as add, ticking } from './draw.js';
+import { small as mapped } from './map.js';
 import { opens, waits } from './read.js';
-import { clock, count, dayOf, length, say, since, timeOf } from './text.js';
+import { count, dayOf, length, say, since, timeOf } from './text.js';
 
 // The stages, in the order that a feature goes through them. `ready` is a spec that is approved and has not begun.
 export const STAGES = [['pending', 'idea'], ['spec', 'doc'], ['approval', 'person'], ['ready', 'flag'], ['building', 'build'],
@@ -30,7 +31,7 @@ function sorted(projects) {
 }
 
 /** How many features are in each stage, with those of `approval` that have one apart. */
-function placed(project) {
+export function placed(project) {
   const { stages, blocked } = project.overview;
   const ready = project.features.filter((one) => one.approval && !one.approval.stale &&
     (one.status === 'blocked' ? one.blocked_from : one.status) === 'spec_ready').length;
@@ -55,6 +56,9 @@ function sentence(projects) {
     pending ? count('say.waiting', pending) : say('say.waiting.none')].join('')));
 }
 
+/** What goes from where it was when another one comes or leaves. */
+const named = (key) => ({ 'data-key': key, 'data-fly': key });
+
 function waiting(projects, now) {
   const all = projects.flatMap((project) => waits(project).map((one) => ({ ...one, project })))
     .sort((one, other) => LAST.includes(one.kind) - LAST.includes(other.kind) || (one.since ?? Infinity) - (other.since ?? Infinity) || 0);
@@ -63,8 +67,7 @@ function waiting(projects, now) {
   return el('section.waiting', { 'aria-labelledby': 'waiting' },
     el('h2', { id: 'waiting' }, all.length ? say('waiting.title') : say('waiting.none')),
     el('p', all.length ? say('waiting.why') : say('waiting.none.why')),
-    all.length > 0 && el('ol', all.map((one) => el('li',
-      { 'data-key': [one.project.root, one.kind, one.id || one.feature, one.branch, one.commit].join('\n') },
+    all.length > 0 && el('ol', { 'data-ground': 'waiting' }, all.map((one) => el('li', named([one.project.root, one.kind, one.id || one.feature, one.branch, one.commit].join('\n')),
       icon(WAITING[one.kind], one.kind),
       el('div', el('b', opens(one.project, one, one.title || one.feature || one.branch || short(one.commit))),
         el('span', say(`waiting.${one.kind}`), ' · ', one.project.name, ' · ', when(one)))))));
@@ -79,8 +82,7 @@ function verification({ last, running, interrupted, unknown, queued }, now, chec
   const said = [];
   const open = (list) => list.find((one) => !last || one.from > last.to);
   if (running.length) {
-    said.push(el('span.line', icon('work', 'turning'), el('span', say('act.running'), ' ',
-      el('time', { 'data-since': running[0].from }, clock(now - running[0].from)))));
+    said.push(el('span.line', icon('work', 'turning'), el('span', say('act.running'), ' ', ticking(running[0].from, now))));
     if (last) said.push(small(say(`verification.before.${last.result === 'pass' ? 'pass' : 'fail'}`)));
   } else if (open(interrupted)) {
     said.push(line('cross', 'bad', say('verification.interrupted')), small(since(open(interrupted).from, now)));
@@ -132,17 +134,19 @@ function meta({ git, overview }, now) {
     el('span', edited === null ? say('uncommitted.unknown') : edited ? count('uncommitted', edited) : say('uncommitted.none'))];
 }
 
-function remarks(project) {
-  const [first, ...rest] = project.problems;
-  const unknown = project.overview?.stages.unknown;
-  const lost = unknown > 0 && project.features.filter((one) => !project.moments[one.key]?.at(-1)?.stage)
+/** That the stage of some features is not known. */
+export function unplaced({ overview, features, moments }) {
+  const unknown = overview?.stages.unknown;
+  const lost = unknown > 0 && features.filter((one) => !moments[one.key]?.at(-1)?.stage)
     .map((one) => `"${(one.status === 'blocked' && one.blocked_from) || one.status}"`);
-  const late = lagging(project);
-  return [late && remark('work', late), first && remark('warn', say(`problem.${first.code}`), rest.length > 0 && [' ', count('problem.more', rest.length)], '.'),
-  unknown > 0 && remark('unknown', count('stage.unknown', unknown, { status: [...new Set(lost)].join(', ') }))];
+  return unknown > 0 && remark('unknown', count('stage.unknown', unknown, { status: [...new Set(lost)].join(', ') }));
 }
 
-const part = (name, ...said) => el('section', el('h3', name), said);
+function remarks(project) {
+  const [first, ...rest] = project.problems;
+  const late = lagging(project);
+  return [late && remark('work', late), first && remark('warn', say(`problem.${first.code}`), rest.length > 0 && [' ', count('problem.more', rest.length)], '.'), unplaced(project)];
+}
 
 function files(key, state) {
   const paths = state.files?.[key] || [];
@@ -185,7 +189,7 @@ function detail(project, id, now) {
     read && [project.features.length > 0 && features(project),
       overview.commit && part(say('detail.commit'), el('p.strong', overview.commit.text),
         el('p', placedAt(overview.commit.id, overview.commit.on, since(overview.commit.at, now)))),
-      part(say('detail.verification'), verified(overview.verification, now), tip(project)),
+      part(say('event.verification'), verified(overview.verification, now), tip(project)),
       project.git && part(say('detail.uncommitted'), !trees.length ? el('p', say('uncommitted.none')) : el('dl.pairs', trees.map((tree) => el('div', null,
         el('dt', tree.branch || tree.name),
         el('dd', !tree.there ? say('detail.gone') : tree.uncommitted === null ? say('detail.unread') : tree.uncommitted))))),
@@ -209,10 +213,10 @@ function row(project, index, most, now) {
   const id = `detail-${index}`;
   const places = read && placed(project);
   return el('li', { class: read ? 'project' : 'project unread', 'data-key': project.root },
-    el('div', { class: 'who' },
+    el('div', { class: read ? 'who mapped' : 'who' },
       el('h3', press('open', { 'data-root': project.root, 'aria-expanded': open,
         'aria-controls': open ? id : null }, project.name, icon('open'))),
-      read && [el('p.meta', meta(project, now)), overview.working > 0 && el('p.working', press('team', { 'data-root': project.root }, icon('work', 'turning'), count('working', overview.working)))]),
+      read && [el('p.meta', meta(project, now)), overview.working > 0 && el('p.working', press('team', { 'data-root': project.root }, icon('work', 'turning'), count('working', overview.working))), mapped(project)]),
     read && (project.features.length ? el('dl.stages', STAGES.map(([stage, mark]) =>
       el('div', { class: places[stage] ? `stage ${stage}` : 'stage zero' },
         el('dt', icon(mark), say(`stage.${stage}`)), el('dd', places[stage]))))

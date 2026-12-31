@@ -17,6 +17,9 @@ impl Place {
     }
 
     fn run(&self, script: &str, more: Value) -> Value {
+        // The panel has a process for each action. Here a command that starts meanwhile would get the turn of this one, and read it.
+        static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
+        let _one = ONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let command = ["/bin/bash", "-c", script].map(String::from);
         let mut order = dict!("running" => dict!("id" => "a", "what" => "digest", "action" => "start"), "command" => &command[..],
             "folder" => self.0.to_str(), "text" => "", "seconds" => 20_i64, "grace" => 20_i64, "whys" => dict!("3" => "changed"));

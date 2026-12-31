@@ -1,4 +1,5 @@
 //! A project, as a render reads it: its manifest, its inventory, and its files, never one outside it.
+use std::collections::BTreeSet;
 use std::path::PathBuf;
 
 use base::error::{Found, Trouble, wrong};
@@ -10,12 +11,23 @@ use kernel::optional::{self, Catalogue};
 use kernel::pending;
 use kernel::python::{str_of, utf8};
 
+/// What an update that has not come yet brings.
+#[derive(Clone, Default)]
+pub struct Coming {
+    /// That of the release, when the project gets it with this.
+    pub catalogue: Option<Catalogue>,
+    pub added: BTreeSet<String>,
+    pub removed: BTreeSet<String>,
+}
+
 pub struct Project {
     /// Its folder without links, as text and as a path.
     pub place: String,
     pub root: PathBuf,
     pub manifest: Value,
     pub catalogue: Catalogue,
+    /// The files that an update will add and take away, before it.
+    coming: Option<Coming>,
     pub inventory: Option<Value>,
     /// Installed with a brief: a render replaces nothing there that SMFF did not write.
     pub new: bool,
@@ -24,6 +36,11 @@ pub struct Project {
 impl Project {
     /// An unknown format, or an inventory that nobody can read, stops here, before anything is written.
     pub fn open(place: &str) -> Found<Self> {
+        Self::before(place, None)
+    }
+
+    /// The same before an update: a project from before there were modules is read by the catalogue that comes.
+    pub fn before(place: &str, coming: Option<&Coming>) -> Found<Self> {
         let place = folder(place)?;
         let root = path(&place);
         for name in [MANIFEST, INVENTORY] {
@@ -34,12 +51,35 @@ impl Project {
             return wrong(format!("{place} has no {MANIFEST}"));
         }
         let manifest = optional::manifest(&root)?;
-        let (catalogue, new) = (optional::catalogue(&root)?, pending::is_new(&root, &root)?);
-        Ok(Self { place, root, manifest, catalogue, inventory, new })
+        let brought = coming.and_then(|coming| coming.catalogue.clone());
+        let catalogue = brought.map_or_else(|| optional::catalogue(&root), Ok)?;
+        let (coming, new) = (coming.cloned(), pending::is_new(&root, &root)?);
+        Ok(Self { place, root, manifest, catalogue, coming, inventory, new })
+    }
+
+    /// Whether a file is there, or a folder with something in it that does not go.
+    fn has(&self, name: &str, removed: &BTreeSet<String>) -> Found<bool> {
+        if name.ends_with('/') {
+            let stays = |one: &String| !removed.contains(&format!("{name}{one}"));
+            return Ok(self.names(name.trim_end_matches('/'))?.iter().any(stays));
+        }
+        files::is_file(&join(&self.place, name))
     }
 
     pub fn has_module(&self, name: &str) -> Found<bool> {
-        optional::installed(&self.root, name)
+        let Some(coming) = &self.coming else { return optional::installed(&self.root, name) };
+        let Some(module) = self.catalogue.get(name) else { return Ok(false) };
+        for file in &module.paths {
+            let is_added = if file.ends_with('/') {
+                coming.added.iter().any(|one| one.starts_with(file))
+            } else {
+                coming.added.contains(file)
+            };
+            if !is_added && (coming.removed.contains(file) || !self.has(file, &coming.removed)?) {
+                return Ok(false);
+            }
+        }
+        Ok(true)
     }
 
     /// The bytes of a file; None when there is none. A link can lead to another place of the project, and not out of it.

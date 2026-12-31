@@ -118,3 +118,22 @@ Seen once on a slow Mac of GitHub: `test_panel_newer`, a line of the activity lo
 - Every entry calls one program in Rust; the Python and its tests are deleted, with the owner's yes. `team` and the readiness of a release wait until after 1.0.0.
 - The suites run with bun: 35, in 319 s on the owner's computer, and on Ubuntu and macOS in GitHub Actions.
 - The last version with gates in Python is the tag `gates-python-last`. What is left for after: `progress/impl_all-rust-trace.md`.
+
+## 2026-12-30 — FEAT-027 `panel-map` is done
+- The panel draws what each project is made of, where each agent works and what it was given; Line has its bar of the time under the filters.
+- Reviewed apart in Rust and in the page, three rounds each. A real sub-agent proved the titles.
+- `rs/panel` has about 1,800 bytes left and `.agents/panel/` 8: the history leaves `panel` before FEAT-028.
+
+## 2026-12-30 — Dense project maps (FEAT-027 R9)
+- With 120 packages and 14,280 connections, the 5,000-file regression took 27.18 s in a debug build before the fix and 0.18 s after it.
+- The median of three local release runs went from 1,664 ms to 29 ms with the same map digest. Tests cover all 729 directed triangles with missing, declared or deduced edges.
+
+## 2026-12-31 — Rust edit checks
+- Cargo metadata now resolves nested workspaces with the command's manifest and lock and network options. This keeps later Clippy runs scoped to edited packages.
+- Rust and Bun regressions cover package selection, reuse of a pass and exclusion of installed projects. A deliberate Clippy finding reached the edit hook with a valid JSON reply.
+
+## 2026-12-31 — FEAT-028 `line-detail` is done
+- A feature opens in Line as its chain: spec, approval, phases (side by side when they were at once), reviews, verification and main, with its waits and what comes next.
+- Work, wait and what no record explains add up to the whole time. Features from before the records are mostly "not recorded".
+- Two reviewers apart, three rounds each. The last fault they found kept Line on "Reading" for each feature without any time.
+- The tests of the turns of `rs/panel` failed now and then because they shared their open files in one process; now they go one at a time.

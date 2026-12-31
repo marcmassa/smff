@@ -1,0 +1,106 @@
+/* The map of a project. The colour of each kind marks it beside its icon and its word, never alone: 3 or more on --panel and on --fill */
+.k-ui { --c: light-dark(#8a4fd8, #a47ae6) }
+.k-app { --c: light-dark(#1f74d6, #4a9bf0) }
+.k-module { --c: light-dark(#0b8069, #12a78c) }
+.k-shared { --c: light-dark(#6a6a70, #97979f) }
+.k-store { --c: light-dark(#c4511a, #e8773a) }
+.sign { flex: none; width: 28px; height: 28px; border-radius: 9px; background: var(--c); color: var(--panel); font-size: 16px }
+.legend .sign { width: 18px; height: 18px; border-radius: 6px; font-size: 11px }
+.sign.k-store { border-radius: 50% }
+.legend .dot { flex: none }
+.stroke { width: 26px; height: 4px }
+:is(.wires, .stroke, .small-map) path { fill: none; stroke: var(--other); stroke-width: 1.5 }
+
+.drawing { gap: 12px; min-width: 0 }
+.map { height: var(--h); min-width: 0; border-radius: 22px; background: var(--panel); overflow: hidden; transition: height .5s var(--glide) }
+.empty-map { display: grid; align-content: center; justify-items: start; gap: 10px; height: auto; min-height: 280px; padding: 24px; color: var(--ink-2) }
+.empty-map pre { max-width: 100%; margin: 0; padding: 12px 14px; border-radius: 10px; background: var(--fill); color: var(--ink); overflow: auto }
+.troubles { display: grid; gap: 6px }
+.wires { position: absolute; inset: 0; width: 100%; height: 100% }
+.wires path { transition: d .6s var(--glide), stroke .25s, opacity .3s, stroke-dashoffset .8s var(--glide) .1s }
+.wires .declared { stroke-dasharray: 1 1; stroke-dashoffset: 0 }
+.deduced:is(path) { stroke-dasharray: 4 5 }
+.map .on { stroke: var(--accent); stroke-width: 2.2 }
+.picked .wires path:not(.on) { opacity: .2 }
+.column { position: absolute; left: var(--x); top: var(--y); max-width: calc(var(--w) + 24px); color: var(--ink-2); font-size: 12.5px; font-weight: 500 }
+.map li { position: absolute; left: 0; top: 0; width: var(--w); translate: var(--x) var(--y); transition: translate .6s var(--glide) }
+.block { display: grid; grid: auto / 28px minmax(0, 1fr); gap: 8px; align-items: center; width: 100%; height: 66px; padding: 7px 9px; border-radius: 15px; background: var(--fill); transition: opacity .3s, background .3s, scale .3s var(--glide) }
+.block:hover { scale: 1.03 }
+.block[aria-pressed=true] { background: var(--feature-wash); outline: 2px solid var(--accent) }
+.picked .block:not(.near) { opacity: .45 }
+.block {
+  :is(b, small) { display: block }
+  b { font-size: 13.5px; line-height: 1.3 }
+  small { font-size: 11.5px }
+}
+.block > .dot, .here-now { position: absolute; right: 8px; top: 8px }
+.block > .dot { width: 7px; height: 7px }
+.block:has(> .dot, > .here-now) b { padding-right: 9px }
+.here-now { right: 5px; top: 5px; width: 18px; height: 18px; border-radius: 50%; background: var(--accent); color: var(--on-accent); font-size: 10px }
+.ticks { display: block; height: 11px; max-width: 100%; margin-top: 2px }
+.ticks path { fill: none; stroke: var(--other); stroke-width: 2.6 }
+.ticks .full { stroke: var(--c, var(--accent)) }
+.map .bead { position: absolute; left: 0; top: 0; width: 7px; height: 7px; border-radius: 50%; background: var(--accent); pointer-events: none; offset-path: var(--p); animation: bead 1.7s linear var(--d) infinite }
+@keyframes bead { from { offset-distance: 0% } to { offset-distance: 100% } }
+@starting-style {
+  .wires path { opacity: 0 }
+  .wires .declared { opacity: 1; stroke-dashoffset: 1 }
+}
+
+/* A piece from near */
+.with-sign { display: flex; align-items: center; gap: 10px }
+.links { display: flex; flex-wrap: wrap; gap: 6px; margin-top: 8px }
+.modules .links .chip small { margin: 0 }
+.scale { display: grid; gap: 9px; margin-top: 10px; font-size: 13px }
+.scale {
+  li { display: grid; grid: auto / minmax(0, 1fr) auto; gap: 0 10px; align-items: baseline }
+  code { justify-self: start }
+  button { min-height: 24px; font-weight: 600 }
+  .progress { grid-column: 1 / -1; margin-top: 3px }
+}
+.modules .aside .strong { color: var(--ink) }
+.modules .aside .bars { max-width: 100%; height: auto; margin-top: 10px }
+@media (min-width: 1200px) {
+  .time.modules { grid-template-columns: minmax(0, 1fr) 316px; column-gap: 24px }
+  .modules > * { grid-column: 1 }
+  .modules > .top-line { grid-column: 1 / -1 }
+  .modules > .aside { grid-column: 2; grid-row: 2 / span 9; top: 72px; max-height: calc(100dvh - 92px) }
+}
+
+/* The small one of each row, which grows into it */
+.small-map { z-index: 1; display: block; width: 132px; height: 60px; border-radius: 8px }
+.small-map {
+  svg { display: block; width: 100%; height: 100% }
+  path { stroke: var(--track); stroke-width: 1 }
+  .deduced { stroke-dasharray: 2 2 }
+  rect { fill: var(--c) }
+}
+.small-map:hover { background: var(--fill) }
+.mapped { display: grid; grid: auto auto 1fr / minmax(0, 1fr) auto; column-gap: 12px }
+.mapped > * { grid-column: 1 }
+.mapped .small-map { grid-area: 1 / 2 / span 3 }
+@container (min-width: 620px) and (max-width: 1239.9px) {
+  .mapped { grid: auto / minmax(0, 1fr) }
+  .mapped .small-map { grid-area: auto; margin-top: 6px }
+}
+@container (min-width: 1000px) {
+  .mapped .small-map { width: 110px; height: 50px }
+}
+
+/* The stages */
+.flow h2, .modules-of h2, .moments h2 { font-size: 21px; font-weight: 650; letter-spacing: -.016em }
+.flow, .modules-of { margin-top: 14px }
+.flow {
+  ol { display: grid; grid: auto / repeat(3, minmax(0, 1fr)); gap: 14px 6px; margin-top: 14px }
+  li { position: relative; display: grid; justify-items: center; gap: 6px; text-align: center; font-size: 12.5px; color: var(--ink-2) }
+  .has { color: var(--ink) }
+  li > span:last-child { display: flex; align-items: center; gap: 4px }
+  .has .disc { background: var(--feature-wash) }
+  .approval.has .disc { background: var(--amendment-wash) }
+  .blocked.has .disc { background: var(--bad-wash) }
+  b { font-size: 15px }
+}
+@container (min-width: 620px) {
+  .flow ol { grid: auto / auto-flow minmax(0, 1fr) }
+  .flow li + li::before { content: ""; position: absolute; top: 21px; left: calc(-50% + 25px); right: calc(50% + 28px); height: 2px; background: var(--line) }
+}

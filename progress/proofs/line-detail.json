@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "feature_id": "FEAT-028",
+  "since": "17c8e6f4df8eb7e1cf86f365473b0bd65ca4d66c",
+  "review": {
+    "decision": "approved",
+    "reviewer": "two independent review sub-agents (Rust; page)",
+    "evidence_ref": "progress/impl_line-detail.md",
+    "reason": "",
+    "branch": "feat/line-detail",
+    "revision": "29a403d098a612b5e0ce58d8f5d52beafeb47351",
+    "code": "eaff475f4f490a9258ade7c0b884137d2353fd5041445a16ccaa5ab95bf67a95",
+    "only_records": false,
+    "at": "2026-12-31T01:14:59Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "2901e318822cab729d1357ac16f1cae10b4b0913",
+      "into": "main",
+      "commits_after_it": 0
+    },
+    "checks": {
+      "commit": "2901e318822cab729d1357ac16f1cae10b4b0913",
+      "at": "2026-12-31T01:23:35Z",
+      "full": false
+    },
+    "not_in_the_main_line": "the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree smff-codex-room-page-031 (feat/room-page); the worktree smff-codex-ci-order-031 (fix/ci-suite-order); the worktree smff-codex-room-031 (feat/room); the worktree review-update (no branch, at f2ca5965c7ce, not committed: rv/env.sh, rv/fix.patch, rv/setup.js and 161 more); the worktree passes (feat/suite-passes); the worktree codex-build (feat/build-live); the worktree codex-rust-review (spec/rust-base, not committed: specs/FEAT-021-rust-base/feat-015-amendment.md, specs/FEAT-021-rust-base/panel-rs-README.txt, specs/FEAT-023-rust-complete/map.md); origin/docs/github-sponsors; wip/changes-python",
+    "project_checks": 0,
+    "not_required": []
+  }
+}

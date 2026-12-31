@@ -1,7 +1,7 @@
 //! One line in the activity log for a session, a turn of it or a sub-agent of an agent CLI that starts or ends.
 //!
 //! It runs inside a session of the person, so it says nothing, whatever it is given, and always ends well and in time. Of the event
-//! only its name, the type of the sub-agent and a short hash of each identifier are kept.
+//! only its name, the type of the sub-agent and a short hash of each identifier are kept. The title of a sub-agent goes to a file apart.
 use std::fs::File;
 use std::io::{self, Read};
 use std::os::fd::AsFd;
@@ -18,6 +18,7 @@ use base::text::{path, utf8};
 use kernel::{events, optional};
 
 use crate::activity::Activity;
+use crate::titles;
 use crate::turn::{self, Turn};
 
 const NAMES: [(&str, &str); 8] = [
@@ -58,7 +59,12 @@ fn in_time(work: impl FnOnce(&Turn) + Send + 'static) {
 }
 
 fn record(root: &Path, agent: &str, turn: &Turn) -> Option<()> {
-    let (event, log) = line(&parse_bytes(&input()?)?)?;
+    let given = parse_bytes(&input()?)?;
+    if given.get("hook_event_name")?.text()? == "PostToolUse" {
+        // Not an event of the log: it goes to no listener, so neither the log nor telemetry can have it.
+        return titles::keep(root, titles::title(&given)?, turn).ok();
+    }
+    let (event, log) = line(&given)?;
     events::emit(root, event, None, Some(&log), &[&Activity { agent: Some(agent), turn }]);
     Some(())
 }
@@ -145,7 +151,7 @@ fn input() -> Option<Vec<u8>> {
 }
 
 /// The first 12 characters of its hash, which join the lines of the log and lead to no conversation.
-fn short(given: &Value, name: &str) -> Option<Value> {
+pub fn short(given: &Value, name: &str) -> Option<Value> {
     let said = given.get(name)?.text().filter(|said| !said.is_empty())?;
     Some(Value::Text(sha256(utf8(said)?.as_bytes())[..12].into()))
 }

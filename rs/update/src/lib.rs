@@ -41,6 +41,7 @@ mod turn;
 mod undo;
 mod write;
 
+pub use begin::TOGETHER;
 pub use source::request as program_of;
 
 /// Whether it is a command that a version all in Rust no longer has.

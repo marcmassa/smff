@@ -1,0 +1,126 @@
+/* The chain of a feature, from top to bottom or, where there is room, from left to right. An edge is whole for what is recorded, broken for
+   what is deduced, and dotted for what is not recorded. A wait is only dots. */
+.opened { gap: 18px }
+.opened > header { justify-items: start; gap: 4px }
+:is(.opened, .aside, .only) .back { display: flex; gap: 4px; color: var(--accent) }
+.only .back { margin: 0 }
+.opened h2 { font-size: 24px; line-height: 1.2; font-weight: 650; letter-spacing: -.02em }
+.opened h2:focus { outline: none }
+.sum { width: 100%; max-width: 460px; margin-top: 8px; color: var(--ink-2) }
+.sum b { color: var(--ink) }
+.shares { display: flex; gap: 3px; height: 7px; margin-top: 7px }
+.shares i { flex: var(--x) 0 0; min-width: 6px; border-radius: 4px }
+.share-0 { background: var(--feature) }
+.share-2 { border: 1.5px dotted var(--other) }
+
+.onward {
+  display: grid; grid: auto / 44px minmax(0, 1fr); gap: 12px 14px; align-items: center; padding: 16px 18px; border-radius: 18px; background: var(--feature-wash);
+  &.person { background: var(--amendment-wash) }
+  .disc { background: var(--ink); color: var(--panel) }
+  h3 { font-size: 17px; font-weight: 650 }
+  small { display: block; width: 100%; font-size: 12.5px }
+  code { padding: 7px 11px; border-radius: 9px }
+  .pill, code { background: var(--panel) }
+  .main { padding: 8px 18px }
+}
+.how-to { grid-column: 1 / -1 }
+.how-to, .how-to .chips, .only { display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px }
+
+.leg { --rail: var(--track); position: relative; padding: 7px 0 }
+.leg.gone { --rail: var(--feature) }
+.leg::before, .many .lanes::before, .many .lanes::after { content: ""; position: absolute; left: 21px; top: 0; bottom: 0; width: 3px; background: var(--rail) }
+.hop:first-child > .leg::before { top: 24px }
+.hop:last-child > .leg:last-child::before { bottom: calc(100% - 24px) }
+.lanes { position: relative; gap: 10px }
+.many {
+  padding: 16px 0;
+  .lanes { grid-template-columns: repeat(auto-fit, minmax(min(130px, 100%), 1fr)) }
+  .lanes::before, .lanes::after { right: 25%; bottom: auto; top: -10px; width: auto; height: 12px; border: solid var(--rail); border-width: 3px 3px 0 0; border-top-right-radius: 12px; background: none }
+  .lanes::after { top: auto; bottom: -10px; border-width: 0 3px 3px 0; border-radius: 0 0 12px }
+}
+.by-deduced { --kind: dashed; --edge-of: var(--other) }
+.by-null, .is-unknown { --kind: dotted; --edge-of: var(--other) }
+.step { position: relative; z-index: 1; display: grid; align-items: center; width: 100%; min-width: 0 }
+.step .disc { background: var(--c); color: var(--panel) }
+.step :is(small, .named b), .wait small { display: block }
+.step small, .wait { font-size: 12px; color: var(--ink-2) }
+.step.is-failed { --c: var(--bad) }
+.is-todo .named b { font-weight: 500; color: var(--ink-2) }
+.node {
+  grid: auto / 44px minmax(0, 1fr) auto; gap: 0 12px;
+  &.by-deduced .disc { outline: 1.5px dashed var(--other); outline-offset: 2px }
+  &:is(.is-todo, .by-null, .is-unknown) .disc { background: var(--page); color: var(--ink-2); border: 2px var(--kind, solid) var(--edge-of, var(--track)) }
+  &[aria-pressed=true] .disc { outline: var(--ring); outline-offset: 3px }
+  &.is-now .disc::after { content: ""; position: absolute; inset: 0; z-index: -1; border-radius: 50%; background: var(--c); animation: ping 2.8s var(--glide) infinite }
+}
+.made {
+  grid: auto / 40px minmax(0, 1fr); gap: 7px 10px; padding: 11px 12px; border: 1.5px var(--kind, solid) var(--edge-of, transparent); border-radius: 18px; background: var(--panel);
+  .disc { width: 40px; height: 40px; background: none; color: var(--c); font-size: 17px }
+  .disc b { color: var(--ink-2) }
+  .named b { line-height: 1.3 }
+  &.is-todo { --edge-of: var(--line); background: var(--page) }
+  &.is-now { --kind: solid; --edge-of: var(--feature); box-shadow: 0 6px 22px color-mix(in srgb, var(--feature) 20%, transparent) }
+  &:is(:hover, [aria-pressed=true]) { background: var(--feature-wash) }
+  &[aria-pressed=true] { --kind: solid; --edge-of: var(--accent) }
+}
+.foot { grid-column: 1 / -1; display: flex; gap: 10px; color: var(--ink-2) }
+:is(.foot, .step small):empty { display: none }
+.foot small + * { flex: none }
+.foot small { white-space: nowrap }
+.foot .icon { margin-right: 4px; vertical-align: -.15em }
+
+.wait { display: flex; align-items: center; gap: 6px; min-height: calc(40px + var(--x) * 90px); padding-left: 56px }
+.wait::before, .shares .share-1 { background: radial-gradient(circle, var(--other) 1.7px, transparent 2.2px) 0 0 / 5px 9px }
+.wait::before { left: 20px; width: 5px }
+.shares .share-1 { border-radius: 0; background-size: 9px 7px }
+.key { width: 18px; height: 12px; border: 1.5px var(--kind) var(--other); border-radius: 4px }
+
+@container (min-width: 720px) {
+  .opened > header:has(.sum) { grid-template-columns: minmax(0, 1fr) 340px; column-gap: 24px }
+  .opened > header > * { grid-column: 1 }
+  .opened .sum { grid-area: 2 / 2 / span 2 }
+  .onward { grid-template-columns: 44px minmax(0, 1fr) auto }
+  .how-to { grid-column: auto; max-width: 420px }
+  .chain { display: flex; flex-wrap: wrap; row-gap: 22px }
+  .hop { display: flex }
+  .leg { display: grid; align-items: center; padding: 0 }
+  .leg::before { inset: calc(50% - 1.5px) 0 auto; width: auto; height: 3px }
+  .hop:first-child > .leg::before { top: calc(50% - 1.5px); left: 50% }
+  .hop:last-child > .leg:last-child::before { bottom: auto; right: 50% }
+  .phases { width: 254px; padding: 0 12px }
+  .many {
+    width: 278px; padding: 0 24px;
+    &::before { background: linear-gradient(90deg, var(--rail) 12px, transparent 0 calc(100% - 12px), var(--rail) 0) }
+    .lanes { grid: auto / minmax(0, 1fr); grid-auto-rows: 1fr }
+    .lanes::before, .lanes::after { inset: calc(50% / var(--n)) auto calc(50% / var(--n)) -13px; width: 13px; height: auto; border-width: 3px 0 3px 3px; border-radius: 14px 0 0 14px }
+    .lanes::after { left: auto; right: -13px; border-width: 3px 3px 3px 0; border-radius: 0 14px 14px 0 }
+  }
+  .one { width: 104px }
+  .one .lanes, .node { height: 100% }
+  .node, .wait { grid: minmax(34px, 1fr) auto minmax(34px, 1fr) / minmax(0, 1fr); gap: 6px 0; justify-items: center; text-align: center }
+  .node .disc { grid-row: 2 }
+  .node .named, .wait > span { grid-row: 3; align-self: start }
+  .node .when, .wait .icon { grid-row: 1; align-self: end }
+  .wait { width: calc(66px + var(--x) * 110px); min-height: 0; padding: 0; grid-template-rows: minmax(34px, 1fr) 5px minmax(34px, 1fr) }
+  .wait::before { inset: calc(50% - 2.5px) 3px auto; width: auto; height: 5px; background-size: 9px 5px }
+}
+
+.tight { display: grid; grid: auto / repeat(auto-fit, minmax(120px, 1fr)); gap: 0 16px }
+.aside .files { padding-left: 0 }
+.aside :is(p, .files) + h2 { margin-top: 18px }
+.lit .near { outline: 2px solid var(--accent) }
+
+/* With a chain open, what is above it takes less */
+.time:has(.opened) {
+  .say { font-size: 17px }
+  .player { padding-block: 9px }
+  .strip svg { height: 48px }
+  .strip text { display: none }
+  .at { bottom: 0 }
+  @media (max-width: 700px) {
+    gap: 14px;
+    .top-line .chips { display: none }
+    .player { grid-template-columns: auto minmax(0, 1fr) auto }
+    .player > .chip { grid-column: auto }
+  }
+}

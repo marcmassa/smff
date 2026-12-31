@@ -119,15 +119,17 @@ impl Phase {
 }
 
 fn for_done(title: &str, text: &str) -> bool {
-    closes(&title.to_lowercase()) || asks_to_deliver(&text.to_lowercase())
+    closes(title) || asks_to_deliver(&text.to_lowercase())
 }
 
-fn closes(title: &str) -> bool {
+/// Whether it is the title of the phase that closes a feature. Another one can begin with *Delivery*.
+pub fn closes(title: &str) -> bool {
+    let title = title.to_lowercase();
     let numbered = || {
         let (_, rest) = digits(spaces(title.strip_prefix("phase")?))?;
         Some(spaces(spaces(rest).strip_prefix(['—', '–', ':', '.', '-'])?))
     };
-    let name = numbered().unwrap_or(title);
+    let name = numbered().unwrap_or(&title);
     let begins = |word| name.strip_prefix(word).is_some_and(|rest: &str| !rest.starts_with(is_word));
     begins("closure") || begins("cierre") || matches!(name, "delivery" | "entrega")
 }

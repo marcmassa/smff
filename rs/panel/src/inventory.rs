@@ -31,6 +31,8 @@ pub struct Inventory {
     version: String,
     pub files: BTreeMap<String, Entry>,
     conflicts: BTreeSet<String>,
+    /// Left by an earlier update: they stop no other.
+    unshipped: BTreeSet<String>,
 }
 
 /// A value as Python writes it.
@@ -50,9 +52,13 @@ pub fn load(root: &str, home: &str) -> Found<Option<Inventory>> {
         let is_seed = get("ownership") == Some("seed");
         (name.clone(), Entry { sha256: get("sha256").map(Into::into), accepted: get("accepted").map(Into::into), is_seed })
     };
-    let conflicts = said.get("conflicts").and_then(Value::list).unwrap_or_default().iter().filter_map(Value::text);
+    let paths = |key| {
+        let all = said.get(key).and_then(Value::list).unwrap_or_default();
+        all.iter().filter_map(Value::text).map(str::to_string).collect()
+    };
     Ok(Some(Inventory {
-        conflicts: conflicts.map(str::to_string).collect(),
+        conflicts: paths("conflicts"),
+        unshipped: paths("unshipped"),
         version: said.get("framework_version").and_then(Value::text).unwrap_or_default().into(),
         files: said.get("files").and_then(Value::dict).unwrap_or_default().iter().map(entry).collect(),
     }))
@@ -181,18 +187,14 @@ fn actions(root: &str, release: &str, home: &str, mut details: Option<&mut Vec<C
             None
         };
         let action = if unsafe_path { Action::Conflict } else { decide(installed.files.get(relative), new, current.as_deref()) };
-        if action == Action::Conflict
-            && let Some(details) = &mut details
-        {
+        if let Some(details) = &mut details {
             let omitted = owner(relative, &modules).map(|m| m.name.as_str()).filter(|name| !name.is_empty());
-            details.push(Conflict::of(
-                relative,
-                &installed,
-                new,
-                current.is_some(),
-                unsafe_path.then(|| conflicts::obstruction(root, relative)),
-                omitted,
-            ));
+            let why = unsafe_path.then(|| conflicts::obstruction(root, relative));
+            let one = Conflict::of(relative, &installed, new, current.as_deref(), why, omitted);
+            // One that the project kept can stop the update too.
+            if action == Action::Conflict || one.first && action == Action::Leave && new.is_some_and(|new| !new.is_seed) {
+                details.push(one);
+            }
         }
         found.push((relative.clone(), action));
     }

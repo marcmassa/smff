@@ -509,6 +509,84 @@
         "evidence_ref": "chat, 2026-12-30: «vale, omite toda prueba de python, no son necesarias para la migracion» (D11, limits R6 and R16), and «apruebo» to D10; the rest as approved before by delegation",
         "assurance": "declared-unmanaged-no-roles"
       }
+    },
+    {
+      "id": "FEAT-027",
+      "name": "panel-map",
+      "title": "The panel shows what a project is, who does what, and moves",
+      "description": "The view Architecture draws the pieces of each project and what each one uses, from what the project declares; the view Agents shows the task of each agent and how far it is; the page moves smoothly between views.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S26",
+      "spec_approval": {
+        "spec_digest": "80a21ef151f94dc5e81a88dd368ac82ae5d0a99630bd66db98026e142758d889",
+        "task_digest": "991f201b84c59b26dafa00f25b4837acc1c5c115ee07a72fd650c7e26a645ccf",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-30: «apruebo FEAT-027 con las cuatro propuestas»; the page's growth from 40,000 to 52,000 bytes (R10), 2026-12-30: «apruebo»",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "proofs": 1
+    },
+    {
+      "id": "FEAT-028",
+      "name": "line-detail",
+      "title": "The chain of each feature",
+      "description": "The view Line opens each feature as a chain of steps with their time, their waits, their pieces and their agents, and says what comes next.",
+      "type": "feature",
+      "status": "done",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S27",
+      "spec_approval": {
+        "spec_digest": "12fc886a5175cf0234efb1996490d806226124654ed683cc45fb62cc496f115d",
+        "task_digest": "435ec76a18820d6174ebd81a08724d76f18db847dd99e12eeae0313508799dee",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "chat, 2026-12-30: «apruebo», to all the requirements of FEAT-028 and FEAT-029 shown in Spanish, with their size limits and the recommended options",
+        "assurance": "declared-unmanaged-no-roles"
+      },
+      "proofs": 1
+    },
+    {
+      "id": "FEAT-029",
+      "name": "live-talk",
+      "title": "To work with an agent from the panel, live",
+      "description": "A talk with an agent CLI in the panel: what it does is seen as it happens, the person answers, corrects and stops it, and it asks before each command that its permission does not cover.",
+      "type": "feature",
+      "status": "spec_ready",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S28",
+      "spec_approval": {
+        "spec_digest": "20e1f657989afe45bf1f6ed33931ac340625be41642839732937e2ffb66445a2",
+        "task_digest": "f20c270b684020c8dd3bb21bdcd0ab4f139c8ad9152138f88225ca6bb916f9c7",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "conversation of 2026-12-30: «apruebo» to FEAT-031, its four recommendations and R14 of FEAT-029",
+        "assurance": "declared-unmanaged-no-roles"
+      }
+    },
+    {
+      "id": "FEAT-031",
+      "name": "room",
+      "title": "What the agents take up, and how to free it",
+      "description": "The view Agents says how many sub-agents there are in each state, what each session uses of the machine and what each working copy takes on disk, and lets the person free those that are not needed.",
+      "type": "feature",
+      "status": "spec_ready",
+      "sdd": true,
+      "priority": "P2",
+      "agent": "implementer",
+      "sprint": "S27",
+      "spec_approval": {
+        "spec_digest": "1ede389db5c075defdf14fa2b9ac4cabd73aa0eb6f0c61e2af861c010ebee607",
+        "task_digest": "7d8920c55441eab571b8dd3095b9041b86b4295290ab7299efb893718b53e293",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "conversation of 2026-12-30: «apruebo» to FEAT-031, its four recommendations and R14 of FEAT-029",
+        "assurance": "declared-unmanaged-no-roles"
+      }
     }
   ]
 }

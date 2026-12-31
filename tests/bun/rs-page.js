@@ -20,7 +20,7 @@ export async function begin() {
   place = realpathSync(mkdtempSync(join(tmpdir(), 'page-')))
   browser = Bun.spawn([chrome, '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${place}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
     '--disable-component-update', '--disable-sync', '--disable-extensions', '--disable-gpu', '--renderer-process-limit=1', '--no-startup-window', '--use-mock-keychain', '--password-store=basic', '--lang=en', '--accept-lang=en', '--window-size=1280,900', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
-    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], { stdout: 'ignore', stderr: 'ignore' })
+    '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], { env: process.env, stdout: 'ignore', stderr: 'ignore' })
   const port = join(place, 'DevToolsActivePort')
   const [number, path] = await until(() => { const said = existsSync(port) ? readFileSync(port, 'utf8').trim().split('\n') : []; return said.length === 2 && said }, 30)
   socket = new WebSocket(`ws://127.0.0.1:${number}${path}`)
@@ -97,5 +97,5 @@ export async function visit(address) {
   /** The yes of a confirmation, once a press on it counts. */
   const yes = async (times) => { await until(() => see('Boolean(document.querySelector("#act [data-do=act-send]:not([aria-disabled])"))')); await press('#act [data-do=act-send]', times) }
   const sent = () => posts.filter((one) => one.codes)
-  return { asked, posts, faults, see, text, shows, press, write, escape, yes, sent }
+  return { ask, asked, posts, faults, see, text, shows, press, write, escape, yes, sent }
 }

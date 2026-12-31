@@ -51,6 +51,17 @@ beside('a_merge_that_fails_its_checks_does_not_move_the_main_line', async () => 
   expect([await at.head(), Object.values(at.results())[0].result]).toEqual([at.first, 'fail'])
 })
 
+beside('a_merge_has_the_feature_of_its_branch_and_that_of_a_fix_has_none', async () => {
+  await using at = await merges()
+  at.write('feature_list.json', { features: [{ id: 'F-1', name: 'work', status: 'in_progress' }] })
+  for (const branch of ['feat/work', 'fix/work', 'spec/work', 'other']) {
+    await at.git('switch', '-q', 'main')
+    await at.topic(branch, { [branch.replace('/', '-')]: 'theirs' })
+    await at.integrate(branch)
+  }
+  expect(at.events('merge finished').map((one) => [one.feature, one.result])).toEqual([['F-1', 'merged'], [null, 'merged'], [null, 'merged'], [null, 'merged']])
+})
+
 beside('a_tag_with_the_name_of_a_branch_is_not_the_branch', async () => {
   await using at = await merges()
   const tip = await at.topic()

@@ -1,5 +1,5 @@
 // The time of a view, played, moved by hand and by keyboard, and the projects that it shows: what the line and the agents share.
-import { adrift, chip, el, focus, icon, press, still } from './draw.js';
+import { byId, chip, el, heed, icon, press, sight, still } from './draw.js';
 import { learn, say } from './text.js';
 
 const [WHOLE, STEP, STEPS] = [45, 900, 50]; // seconds that all of it takes; without movement, milliseconds of a step, and steps
@@ -61,7 +61,7 @@ export function clockwork(view, shown, skip = (to) => to) {
       go(skip(t(x(it.at) + seconds / WHOLE)));
       if (it.playing) frame = requestAnimationFrame(move);
       // Only the mark moves until something happens.
-      if (it.playing && passed() === before && waited < 0.3) document.getElementById(`${view}-head`)?.style.setProperty('--x', x(it.at));
+      if (it.playing && passed() === before && waited < 0.3) byId(`${view}-head`)?.style.setProperty('--x', x(it.at));
       else {
         [before, waited] = [passed(), 0];
         page.draw();
@@ -77,11 +77,7 @@ export function clockwork(view, shown, skip = (to) => to) {
     },
     [`${view}-pick`]: ({ id }) => {
       it.picked = it.picked === id ? null : id;
-      queueMicrotask(() => { // once it is drawn: what was asked for comes to sight, and the focus back
-        const node = document.querySelector(it.picked ? '.aside h2' : `[data-ground] [data-id="${CSS.escape(id)}"]`);
-        if (innerWidth < 1392) node?.scrollIntoView({ block: 'center', behavior: still() ? 'auto' : 'smooth' });
-        if (adrift()) focus(node);
-      });
+      sight(it.picked ? '.opened h2, .aside h2' : `[data-ground] [data-id="${CSS.escape(id)}"]`);
     },
     [`${view}-play`]: () => (it.playing ? stop() : start()),
     [`${view}-now`]: () => go(null),
@@ -116,6 +112,6 @@ export function slides(acts) {
     acts[name](said);
     page.draw();
   };
-  document.addEventListener('input', (event) => tell(event, { to: event.target.value / 1000 }));
-  document.addEventListener('keydown', (event) => tell(event, KEYS[event.key] && !event.metaKey && !event.altKey && !event.ctrlKey && { step: KEYS[event.key] }));
+  heed('input', (event) => tell(event, { to: event.target.value / 1000 }));
+  heed('keydown', (event) => tell(event, KEYS[event.key] && !event.metaKey && !event.altKey && !event.ctrlKey && { step: KEYS[event.key] }));
 }

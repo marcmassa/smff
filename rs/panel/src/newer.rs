@@ -7,6 +7,9 @@ use crate::panel_git::run;
 use crate::refs::Id;
 use crate::trouble::{Found, wrong};
 
+/// Each export rewrote it, so Git never had its text, and no release has it now: it shows nothing.
+const EXPORTED: &str = "docs/team-policy/scenarios.json";
+
 #[derive(Default)]
 pub struct History {
     key: Option<(Id, bool)>,
@@ -40,7 +43,7 @@ impl History {
             let ours = blobs(checkout, root, batch, tip.len())?;
             let mut exported = Vec::new();
             for (relative, blob) in batch.iter().zip(ours) {
-                if !self.objects.contains(blob.as_slice()) {
+                if relative != EXPORTED && !self.objects.contains(blob.as_slice()) {
                     if !is_file(&join(release, relative)) {
                         return Ok((!shallow).then_some(true));
                     }

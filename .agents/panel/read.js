@@ -3,7 +3,7 @@ import { others, way } from './act-known.js';
 import { by, heading, long, p, pill, pre, typed, unseen } from './act-parts.js';
 import { decide, sheet as asked } from './act.js';
 import { closing, connect as decides, deciding, form, part as piece, settle, standing } from './decide.js';
-import { adrift, el, focus, icon, press, remark, still } from './draw.js';
+import { adrift, byId, el, focus, icon, its, press, remark, seek, still } from './draw.js';
 import { markdown, plain } from './markdown.js';
 import { plugged } from './play.js';
 import { momentOf, say, since } from './text.js';
@@ -20,7 +20,7 @@ let drawn = 0;
 
 const replies = new Map(); // report -> the answer that the person is writing
 const marks = { read: new Set(), answered: new Set() };
-const tray = () => document.getElementById('tray');
+const tray = () => byId('tray');
 const wide = matchMedia('(min-width: 900px)');
 
 /** Reads the marks that the browser keeps, and with `id` adds or takes out one. */
@@ -46,7 +46,7 @@ export const waits = (project) => [...(project.waiting || []),
 
 /** A name that opens a report or the texts of a feature; alone when there are none. */
 export const opens = (project, { id, feature }, name) => (id ? press('read', { 'data-id': id }, name)
-  : (project.features || []).some((one) => one.key === feature && one.spec) ? press('spec', { 'data-root': project.root, 'data-feature': feature }, name) : name);
+  : (project.features || []).some((one) => one.key === feature && one.spec) ? press('spec', its(project.root, feature), name) : name);
 
 /** `edges`, for a text that has to be read whole, gets a mark where the last column of each table ends. */
 function paint(piece, places, edges) {
@@ -69,7 +69,6 @@ function paint(piece, places, edges) {
     piece.done && icon('check', 'good')), el('div', inner));
 }
 
-/** The text, without a first heading that repeats the title, and its index. `renew` leaves it as it is. */
 export function drawing(text, title, part) {
   const { blocks, heads, places, left } = markdown(text);
   const entire = part && deciding(); // what is approved is seen whole
@@ -173,7 +172,7 @@ function question(one) {
   const lacks = !text.trim() || long(text);
   if (one.answered) return el('section.asked.answered', { 'data-key': 'question' }, el('h2', answer(one)), el('p', one.ask), one.answer && [p('reply.yours'), pre(one.answer, 'said')], one.order && resumed(one));
   return el('section', { class: `form ${open ? 'asked' : 'asked answered'}`, 'data-key': 'question' }, el('h2', answer(one)), el('p', one.ask),
-    one.order && plugged.orders ? resumed(one) : [el('label', { for: 'reply' }, say(one.waits ? 'reply.waits' : 'reply.text')),
+    one.order && plugged.orders ? resumed(one) : [el('label', { for: 'reply' }, say(one.waits ? 'reply.waits' : 'decide.answer')),
       el('textarea', { id: 'reply', 'data-reply': one.id, 'data-key': one.id, rows: 3 }, text), by('reply.only'), el('p.by', { role: 'status' }, long(text) && say('reply.long')),
       one.order && resumed(one), pill('reply', { class: 'pill main', 'aria-disabled': lacks || null }, say('act.name.answer'), '…')],
     press('answer', { class: 'pill', 'data-id': one.id }, say(open ? 'read.answer' : 'read.unanswer')));
@@ -263,7 +262,7 @@ export function connect(given) {
     [on, shown, said] = [false, null, null];
     settle(null);
     page.draw();
-    if (adrift()) document.querySelector('[data-do=tray]').focus();
+    if (adrift()) seek('[data-do=tray]').focus();
   });
   tray().addEventListener('input', ({ target }) => {
     if (target.dataset.reply === undefined) return;

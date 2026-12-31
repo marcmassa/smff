@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "feature_id": "FEAT-027",
+  "since": "6ef275a4ebcf0d1dfb06d5dc684c58efa1c562e3",
+  "review": {
+    "decision": "approved",
+    "reviewer": "independent review sub-agents (Rust, page)",
+    "evidence_ref": "reports of 2026-12-30: Rust and page, three rounds each",
+    "reason": "",
+    "branch": "feat/panel-map",
+    "revision": "48b012f7a86035509314a63e5033aca63983bae7",
+    "code": "63c8252fd4e4064366a066ed7e89ec3735ecc4f9e301679a0e49ea6862eca503",
+    "only_records": false,
+    "at": "2026-12-30T22:04:55Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "d2bdf319d19efbb35ba2026aaee1b9e0394cb884",
+      "into": "main",
+      "commits_after_it": 1
+    },
+    "checks": {
+      "commit": "d2bdf319d19efbb35ba2026aaee1b9e0394cb884",
+      "at": "2026-12-30T22:11:58Z",
+      "full": false
+    },
+    "not_in_the_main_line": "the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree fix-updates (fix/panel-updates, not committed: rs/desk/src/checkout.rs, rs/panel/src/newer.rs, rs/render/src/door.rs and 5 more); the worktree review-update (no branch, at f2ca5965c7ce, not committed: rv/env.sh, rv/fix.patch, rv/setup.js and 161 more); the worktree passes (feat/suite-passes); the worktree codex-build (feat/build-live); the worktree codex-rust-review (spec/rust-base, not committed: specs/FEAT-021-rust-base/feat-015-amendment.md, specs/FEAT-021-rust-base/panel-rs-README.txt, specs/FEAT-023-rust-complete/map.md); origin/docs/github-sponsors; wip/changes-python",
+    "project_checks": 0,
+    "not_required": []
+  }
+}

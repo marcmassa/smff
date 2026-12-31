@@ -30,12 +30,13 @@ html:has(dialog[open]) { overflow: hidden }
 .index { margin-top: 16px; font-size: 13px }
 .index button { display: block; padding: 4px 10px; color: var(--ink-2) }
 .index .low { padding-left: 22px }
-.index button:hover { color: var(--accent) }
 .asked { margin-top: 34px; padding: 18px 20px 20px; border-radius: 14px; background: var(--amendment-wash) }
 .asked.answered { background: var(--fill) }
-.asked h2 { font-weight: 650 }
-.asked p { margin: 6px 0 10px }
-.asked .pill { background: var(--panel) }
+.asked {
+  h2 { font-weight: 650 }
+  p { margin: 6px 0 10px }
+  .pill { background: var(--panel) }
+}
 
 .md { margin-top: 24px; min-width: 0; font-size: 15.5px; line-height: 1.6 }
 .md > :first-child { margin-top: 0 }
@@ -53,9 +54,9 @@ html:has(dialog[open]) { overflow: hidden }
 .md code { font-size: .84em }
 .md table code { font-size: .9em }
 .md pre, .md blockquote { padding: 14px 16px; border-radius: 12px; background: var(--fill); font-size: 14.5px }
-.md .lang { margin-bottom: 4px; font-size: 12.5px; color: var(--ink-2); overflow-wrap: anywhere }
+.md .lang { margin-bottom: 4px; font-size: 12.5px; color: var(--ink-2) }
 .md pre { max-height: 520px; line-height: 1.45 }
-.md pre code { padding: 0; background: none; overflow-wrap: normal }
+:is(.md, .empty-map) pre code { overflow-wrap: normal }
 .huge { font-kerning: none; font-variant-ligatures: none }
 .md hr { margin: 2em 0; border: 0; border-top: var(--edge) }
 .md table { border-collapse: collapse; font-size: 13.5px; line-height: 1.5; overflow-wrap: normal }
@@ -66,21 +67,19 @@ html:has(dialog[open]) { overflow: hidden }
 
 .said, .typed, .stand pre, .whole-text pre { white-space: pre-wrap; overflow-wrap: anywhere }
 .said { padding: 12px 14px; border-radius: 10px; background: var(--fill); font-size: 12.5px; line-height: 1.55; max-height: 420px; overflow: auto }
-.said code { padding: 0; background: none; font-size: inherit }
+.said code { font-size: inherit }
 .asked .said { background: var(--panel) }
 
 .features { grid-column: 1 / -1 }
-.features ul, .unplaced ul { display: grid; grid: auto / repeat(auto-fill, minmax(min(100%, 280px), 1fr)); }
+.features ul, .unplaced ul { display: grid; grid: auto / repeat(auto-fill, minmax(min(100%, 280px), 1fr)) }
 .features ul { gap: 2px 28px }
 .features li { gap: 8px; padding: 5px 0 }
 .features button { color: var(--ink); font-weight: 500 }
-.features button, .waiting button, .working button, .by button { text-decoration: underline var(--track); text-underline-offset: 3px }
 .link, .md a { color: var(--accent); text-decoration: underline }
-.features button:hover, .waiting button:hover, .by button:hover { color: var(--accent) }
 
 @media (min-width: 1180px) {
   .sheet:has(.index) { grid-template-columns: minmax(0, 640px) 190px; column-gap: 36px }
-  .index { grid-column: 2; grid-row: 1 / span 9; position: sticky; top: 0; align-self: start; margin-top: 0; max-height: calc(100dvh - 150px) }
+  .index { grid-column: 2; grid-row: 1 / span 9; top: 0; align-self: start; margin-top: 0; max-height: calc(100dvh - 150px) }
 }
 @media (max-width: 899px) {
   #tray, .sheet { border-radius: 0 }

@@ -9,7 +9,7 @@ files always tests/test_no_python.sh tests/bun/no-python.test.js
 files always tests/test_docs.sh tests/bun/docs.test.js tests/bun/token-limit.test.js tests/test_token_limit*
 suites always test_no_python test_zones test_docs test_token_limit test_rust_code
 
-files docs docs/
+files docs docs/ README.md panel.command
 files create docs/framework-map.md docs/framework-overview.md
 files panel docs/framework-overview.md
 suites docs test_setup
@@ -58,6 +58,9 @@ suites rs-briefs test_rs_briefs test_rs_judge
 files rs-panel rs/panel/ tests/test_rs_panel.sh tests/bun/rs-panel* tests/test_rs_page.sh tests/bun/rs-page*
 suites rs-panel test_rs_panel test_rs_page test_rs_judge
 
+files rs-past rs/past/
+suites rs-past test_rs_panel test_rs_page test_rs_judge
+
 files rs-desk rs/desk/
 suites rs-desk test_rs_panel test_rs_page test_rs_orders test_rs_judge
 
@@ -66,6 +69,12 @@ suites update test_rs_update test_rs_update.undo test_rs_update.answers test_rs_
 
 files rs-create rs/create/ rs/flow/src/creation.rs tests/test_rs_create.sh tests/bun/rs-create*
 suites rs-create test_rs_create test_rs_judge
+
+files rs-map rs/map/
+suites rs-map test_rs_panel test_rs_page test_rust_check test_rs_judge
+
+files rs-chain rs/chain/
+suites rs-chain test_rs_panel test_rs_page test_rs_judge
 
 files rs-look rs/look/ tests/test_rs_look.sh tests/bun/rs-look*
 suites rs-look test_rs_look test_rs_create test_rs_judge

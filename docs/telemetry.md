@@ -19,6 +19,7 @@ In the folder `smff/` of the git folder that all the worktrees of a repository s
 |---|---|
 | `activity.jsonl` | every event but `tests finished` |
 | `tests.jsonl` | `tests finished` only: a large suite would push the rest out |
+| `titles.jsonl` | no events: the [titles of sub-agents](#titles-of-sub-agents) |
 
 ### A line
 
@@ -59,7 +60,7 @@ A field that is not known is left out. Where a field shows words in place of a k
 | `spec checked` | the order to check the spec is given | |
 | `approval recorded` | the decision of a person is recorded | |
 | `feature transitioned` | the status of the feature changes | `from` (word), `to` (word) |
-| `phase checked` | a phase is handed out (`build`), its checks fail, or no phase is left (`done`); `phase` counts from 1 | `phase` (count), `phases` (count), `result` (`build`, `checks_failed`, `done`), `failed_checks` (names) |
+| `phase checked` | a phase is handed out (`build`), its checks fail or pass (`pass`, once; not with `--no-checks` nor without a check for a phase), or no phase is left (`done`); `phase` counts from 1 | `phase` (count), `phases` (count), `result` (`build`, `checks_failed`, `done`, `pass`), `failed_checks` (names) |
 | `work stopped` | a program that builds without a person stops, and why; SMFF does not write it | `reason` (`person`, `budget`, `dependency`, `capacity`, `conflict`, `failed`, `other`) |
 | `review started` | the order to review is given; one for each round | |
 | `review recorded` | the findings of a round are known | `round` (count), `result` (`approve`, `changes`), `majors` (count), `minors` (count) |
@@ -74,7 +75,7 @@ A field that is not known is left out. Where a field shows words in place of a k
 | `faults finished` | a tool has broken the code on purpose to see which faults the tests catch; SMFF does not write it | `tree` (tree), `caught` (count), `missed` (count) |
 | `verification started` | the full verification of a commit starts; `pid` is its process and `since` the start of that process | `run` (word), `commit` (commit), `pid` (count), `since` (moment) |
 | `verification finished` | that verification ends, with the same `run`; `unknown` when it was interrupted or could not run | `run` (word), `commit` (commit), `result` (`pass`, `fail`, `unknown`), `seconds` (seconds) |
-| `merge finished` | the main line moves to a merge, or the merge is refused | `commit` (commit), `result` (`merged`, `refused`) |
+| `merge finished` | the main line moves to a merge, or the merge is refused; `feature` is that whose name ends the name of the branch, and none for `fix/` | `commit` (commit), `result` (`merged`, `refused`) |
 | `action finished` | a command that a person confirmed on the panel ends, also when the panel is no longer there; `action` is its name there, and `agent` is `panel`. One that passed its limit of time, or an order that you stopped, is `fail` | `action` (word), `result` (`pass`, `fail`), `seconds` (seconds) |
 
 The names of `action`: `update`, `modules`, `undo`, `take` and `keep` (a file), `approve`, `start`, `verify`, `verify-again`, `answer` (a report)
@@ -120,13 +121,34 @@ lines that are not JSON, and the events and the versions that you do not know. I
 
 ### What is never written
 
-SMFF writes only identifiers, counts, states, times, names of checks and tests, and the name of the folder of the worktree. Never code,
+In the log SMFF writes only identifiers, counts, states, times, names of checks and tests, and the name of the folder of the worktree. Never code,
 paths, prompts, answers, titles or names of people. A program of yours must keep to the same, because the format cannot tell a name from
-private text. Reports, answers and orders do have texts: they are files apart, beside the log, that only you can open.
+private text. Reports, answers, orders and the titles of sub-agents do have texts: they are files apart, beside the log, that only you can open.
+
+### Titles of sub-agents
+
+When a session of Claude Code gives work to a sub-agent, it names it with a short title. With this module, SMFF keeps that title in
+`titles.jsonl`, so that the panel can say what each one does: in the card of an agent and on the map (`docs/panel.md`). One line for
+each:
+
+```json
+{"at": "2026-12-30T17:05:12Z", "session": "0a1b2c3d4e5f", "id": "5f4e3d2c1b0a", "title": "Review the invoices"}
+```
+
+- A hook after the tool `Agent` (`PostToolUse`) gives it. It was checked with a sub-agent of a real session, in the
+  background, on 2026-12-30.
+- `session` and `id` are those of its `agent started`. The title is one line of at most 120 characters.
+- The instructions and the answer are never kept. A title goes neither to the log nor to telemetry, and never leaves the machine.
+- One is kept for 14 days: older ones are not shown, and the next title that is written deletes them. The file never reaches 2,000,000 bytes.
+- The title of a sub-agent in the background is there at once; that of one that its session waits for, when it ends.
+
+A title can say something private. `"activity": {"titles": false}` in `.agents/agentic.json` keeps no more and hides those that are there;
+delete the file to remove them. With the log off there are none either. A project from before needs `./.agents/bootstrap.sh claude-code`
+once, and a new session. SMFF keeps none of the other CLIs.
 
 ### Settings
 
-In `.agents/agentic.json`, `"activity": {"enabled": false}` turns the log off. `"checks": {"test_reports":
+In `.agents/agentic.json`, `"activity": {"enabled": false}` turns the log off, and `{"titles": false}` only the titles. `"checks": {"test_reports":
 ["build/junit/*.xml"]}` says where your tests leave their JUnit reports; each `check.sh`, but one with `--group`, then writes `tests finished` for
 the suites that ran in it.
 

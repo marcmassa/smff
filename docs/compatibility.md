@@ -25,6 +25,9 @@ writes corrects it.
 | Run-end digest | instruction-only | native-config | instruction-only | instruction-only | instruction-only | instruction-only |
 | Sessions and sub-agents | not-rendered | native-config | not-rendered | not-rendered | manual-setup | not-rendered |
 
+**Titles of sub-agents.** Only `claude-code` tells SMFF one. No adapter of the others has a hook for it, so the panel shows their
+sub-agents, when it sees them, without a title.
+
 ## `opencode`
 
 Generates: `opencode.json`.
@@ -55,7 +58,7 @@ Generates: `.claude/agents/<name>.md`, `.claude/commands/<name>.md`, `.claude/se
 | Lifecycle hooks | instruction-only | Command bodies call `workflow-transition` and `workflow-run-hook`. One native `PostToolUse` hook in `.claude/settings.json` runs `on-edit` after edits and shell commands; it reports and never blocks. `Stop` and `SubagentStop` run `on-run-end` (Run-end digest). SDD transitions have no native hook. |
 | Skills | manual-setup | The CLI discovers skills under `.claude/skills/`; link `.agents/skills` there once. |
 | Run-end digest | native-config | `Stop` and `SubagentStop` hooks in `.claude/settings.json` run `on-run-end`: it refreshes stale context digests, then the project's `on_run_end` hooks, exits 0, writes nothing on standard output and never keeps the agent working (verified 2026-12-14, code.claude.com/docs/en/hooks). |
-| Sessions and sub-agents | native-config | With the module `insight`, the hooks `SessionStart`, `SessionEnd`, `SubagentStart` and `SubagentStop` of `.claude/settings.json` run `on-agent`, after the hooks already there: one line in the local activity log with the type of the sub-agent and a short hash of each identifier, and no text. The hooks of a turn (`UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt`) run it too, with the session alone: what was asked and answered is dropped. It answers nothing and exits 0 (verified 2026-12-21, code.claude.com/docs/en/hooks, with 2.1.353). Without the module no such hook is rendered. |
+| Sessions and sub-agents | native-config | With the module `insight`, the hooks `SessionStart`, `SessionEnd`, `SubagentStart` and `SubagentStop` of `.claude/settings.json` run `on-agent`, after the hooks already there: one line in the local activity log with the type of the sub-agent and a short hash of each identifier, and no text. The hooks of a turn (`UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt`) run it too, with the session alone: what was asked and answered is dropped. It answers nothing and exits 0 (verified 2026-12-21, code.claude.com/docs/en/hooks, with 2.1.353). A `PostToolUse` hook on the tool `Agent` (or `Task`) runs it too, and keeps the [short title](telemetry.md#titles-of-sub-agents) of the sub-agent in a file apart (read 2026-12-30, same page; not yet checked against an input recorded from a session). Without the module no such hook is rendered. |
 
 Not supported: Blocking edits to `specs/**` or generated adapters; Per-sub-agent file permissions.
 

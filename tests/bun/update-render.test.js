@@ -7,7 +7,7 @@ import { ROOT, run } from './git.js'
 import { change, put, read } from './setup.js'
 import { BACKUPS, INVENTORY, older, place, plan, prepare, program, programs, record, smff, store, whole } from './update.js'
 
-const AGENT = '.claude/agents/implementer.md', TEMPLATE = '.agents/adapters/claude-code/claude-agents/_template.md.tmpl', COMMAND = '.claude/commands/status.md', RECORD = '.harness/generated.json'
+const AGENT = '.claude/agents/implementer.md', TEMPLATE = '.agents/adapters/claude-code/claude-agents/_template.md.tmpl', COMMAND = '.claude/commands/status.md', RECORD = '.harness/generated.json', CATALOGUE = '.agents/schemas/modules.json'
 let old, env
 
 prepare()
@@ -29,7 +29,7 @@ const project = async (...clis) => {
   for (const cli of clis) expect(await render(root, cli)).toMatchObject({ code: 0 })
   return root
 }
-const planned = async (root) => JSON.parse((await smff('update-plan', [root, '--release', whole, '--render', '--json'], env)).out)
+const planned = async (root) => { const said = await smff('update-plan', [root, '--release', whole, '--render', '--json'], env); expect(said.err).toBe(''); return JSON.parse(said.out) }
 const apply = (root, digest, during) => smff('update-apply', [root, '--plan', digest, '--release', whole, '--render'], env, during)
 const applied = async (root) => { const said = await apply(root, (await planned(root)).plan_digest); expect([said.code, said.err]).toEqual([0, '']); return JSON.parse(said.out) }
 const restore = (root, ...more) => smff('update-restore', [root, ...more], env)
@@ -70,6 +70,63 @@ test('r11 c11 somebody renders between the plan and the apply, or between the up
   expect(undone.notes.join('\n')).toMatch(/opencode.*are not rendered again.*bootstrap\.sh opencode/)
   const but = (all) => all.split('\n').filter((line) => !/ \.\/(opencode\.json|steering\/mine\.md|\.claude\/commands\/status\.md)$/.test(line))
   expect([but(await files(root)), read(root, AGENT), existsSync(join(root, 'opencode.json'))]).toEqual([but(before), mine, true])
+}, 60_000)
+
+test('r5 r6 a project from before the modules is planned, rendered again and given back whole', async () => {
+  const root = await project('claude-code', 'opencode')
+  for (const name of [CATALOGUE, RECORD]) rmSync(join(root, name), { force: true })
+  record(root, (all) => { delete all[CATALOGUE] })
+  appendFileSync(join(root, AGENT), 'mine\n')
+  const before = await files(root), seen = await planned(root)
+  expect(seen.render).toEqual({ clis: ['opencode', 'claude-code'], edited: { [AGENT]: expect.any(String) } })
+  expect([await files(root), existsSync(join(root, CATALOGUE))]).toEqual([before, false])
+
+  const said = await applied(root)
+  expect(said.rendered).toMatchObject({ clis: ['opencode', 'claude-code'], replaced: [AGENT], changed: expect.arrayContaining([AGENT]) })
+  expect([said.version.accepted, /mine|the text of before/.test(read(root, AGENT)), existsSync(join(root, CATALOGUE))]).toEqual([true, false, true])
+  for (const cli of ['claude-code', 'opencode']) expect(await render(root, cli, '--check')).toMatchObject({ code: 0 })
+  expect(await restore(root)).toMatchObject({ code: 0 })
+  expect(await files(root)).toBe(before)
+}, 60_000)
+
+test('r5 a generated file of the person that only the new version replaces is in the plan, or the update refuses', async () => {
+  const FIX = '.claude/commands/fix.md', FLOW = 'claude-workflows/implement-phases.js', gone = (root, ...names) => {
+    for (const name of names) rmSync(join(root, name))
+    record(root, (all) => names.forEach((name) => delete all[name]))
+  }
+  // Its command is here, and the page of its module comes with the catalogue.
+  const root = await project('claude-code')
+  gone(root, CATALOGUE, 'docs/factory.md')
+  rmSync(join(root, RECORD))
+  put(root, FIX, 'mine')
+  // With a brief, which came later, nothing of the person is replaced: the plan says it, and not the apply.
+  expect(await smff('update-plan', [root, '--release', whole, '--render'], env)).toMatchObject({ code: 1, err: expect.stringContaining(FIX) })
+  gone(root, 'PROJECT.md')
+  // Written between the plan and the apply: that plan is no longer good, and the new one names it.
+  rmSync(join(root, FIX))
+  const first = await planned(root)
+  put(root, FIX, 'mine')
+  expect((await planned(root)).render.edited).toHaveProperty([FIX])
+  expect(await apply(root, first.plan_digest)).toMatchObject({ code: 3, out: '' })
+  expect([read(root, FIX), existsSync(join(root, CATALOGUE))]).toEqual(['mine', false])
+  expect((await applied(root)).rendered.replaced).toContain(FIX)
+  expect([read(root, FIX) === 'mine', (await restore(root)).code, read(root, FIX)]).toEqual([false, 0, 'mine'])
+
+  // What the templates of now do not say.
+  const other = await project('claude-code'), at = '.claude/workflows/implement-phases.js'
+  gone(other, `.agents/adapters/claude-code/${FLOW}`, 'PROJECT.md')
+  const said = JSON.parse(read(other, RECORD))
+  delete said.clis['claude-code'][at]
+  put(other, RECORD, JSON.stringify(said))
+  put(other, at, 'mine')
+  const before = await files(other), seen = await planned(other)
+  expect(seen.render.edited).toEqual({})
+  expect(await apply(other, seen.plan_digest)).toMatchObject({ code: 1, err: expect.stringMatching(/did not say that \.claude\/workflows\/implement-phases\.js would be replaced.*the project is as it was/) })
+  expect(await files(other)).toBe(before)
+
+  // A catalogue that somebody deleted does not come.
+  rmSync(join(other, CATALOGUE))
+  expect(await smff('update-plan', [other, '--release', whole, '--render'], env)).toMatchObject({ code: 1, err: expect.stringContaining('claude-code cannot be rendered') })
 }, 60_000)
 
 test('c11 what a render cannot give back, or would refuse, stops the plan', async () => {

@@ -260,7 +260,7 @@ fn digests(line: &[u8]) -> impl Iterator<Item = String> {
     places.filter_map(|place| {
         let rest = line[place..].trim_ascii_start().strip_prefix(b":")?.trim_ascii_start().strip_prefix(b"\"")?;
         let digest = rest.get(..64).filter(|_| rest.get(64) == Some(&b'"'))?;
-        std::str::from_utf8(digest).ok().filter(|said| crate::events::is_commit(said)).map(str::to_string)
+        std::str::from_utf8(digest).ok().filter(|said| kernel::git_state::is_object_id(said)).map(str::to_string)
     })
 }
 

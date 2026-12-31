@@ -12,7 +12,7 @@ const PROGRAM_BYTES = 12_000_000
 const MODULE_BYTES = {
   base: 80_000, kernel: 150_000, log: 33_000, insight: 163_000, checks: 200_000, pace: 118_000, proofs: 130_000,
   flow: 81_000, briefs: 140_000, factory: 140_000, render: 243_000, gates: 109_000, shell: 120_000,
-  update: 203_000, changes: 200_000, look: 83_000, orders: 178_000, create: 79_000, panel: 580_000, desk: 60_000 }
+  update: 203_000, changes: 200_000, look: 83_000, map: 90_000, chain: 70_000, orders: 178_000, create: 79_000, panel: 560_000, desk: 60_000, past: 40_000 }
 const FILE_BYTES = 20_000
 const SECONDS = 180 // for one command
 // How many checkouts are checked at once without waiting, and what one folder may have before it begins from nothing.

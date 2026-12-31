@@ -76,7 +76,7 @@ One program, `smff`, serves every command. Its source is in `rs/`, only in the c
 | `insight`, `log` | Reports, digests, test results and telemetry; the activity log and `on-agent` |
 | `changes` | What waits outside the main line |
 | `orders`, `create` | Orders to an agent CLI; new projects |
-| `panel`, `desk`, `look` | The page and its server (the page is in `.agents/panel/`); what it asks of orders and creations; what a folder is |
+| `panel`, `past`, `desk`, `look` | The page and its server (the page is in `.agents/panel/`); what git says of a project; what it asks of orders and creations; what a folder is |
 
 A project has of all this `.agents/program/` (the launcher, and the digest of the source that it asks for), `.agents/bootstrap.sh`,
 `check.sh`, `hooks/run-hooks.sh` and `.githooks/pre-commit`, which find the program and call it.

@@ -23,6 +23,7 @@
   --other: light-dark(#8a8a91, #8a8a91);
   --good: light-dark(#0aac23, #0aac23);
   --bad: light-dark(#dc3c3d, #eb6263);
+  --glide: cubic-bezier(.22, 1, .36, 1);
   --spring: linear(0, .009, .035 2.1%, .141, .281 6.7%, .723 12.9%, .938 16.7%, 1.017, 1.077, 1.121, 1.149 24.3%, 1.159, 1.163, 1.161,
     1.154 29.9%, 1.129 32.8%, 1.051 39.6%, 1.017 43.1%, .991, .977 51%, .974 53.8%, .975 57.1%, .997 69.8%, 1.003 76.9%, 1);
 }
@@ -41,6 +42,7 @@ b { font-weight: 600 }
 button { font: inherit; letter-spacing: inherit; color: inherit; background: none; border: 0; padding: 0; text-align: inherit; cursor: pointer }
 :focus-visible { outline: var(--ring); outline-offset: 2px }
 code { font: 500 12px/1.5 ui-monospace, "SF Mono", Menlo, monospace; background: var(--fill); border-radius: 5px; padding: 1px 5px }
+pre code, .said code { padding: 0; background: none }
 noscript p { padding: 24px }
 .icon { width: 1.15em; height: 1.15em; flex: none; fill: none; stroke: currentColor; stroke-width: 1.7; stroke-linecap: round; stroke-linejoin: round }
 .icon.good { color: var(--good); stroke-width: 2.2 }
@@ -49,13 +51,20 @@ noscript p { padding: 24px }
 @keyframes turn { to { transform: rotate(1turn) } }
 
 /* What many share */
+.cell .aim, .tasks .going > span, .card b { display: -webkit-box; -webkit-box-orient: vertical; overflow: hidden }
+.time > .aside, .modules > .aside, .index { position: sticky; overflow: auto }
+.foot small, .host small, .about button { overflow: hidden; text-overflow: ellipsis }
+.flow, .modules-of, .waiting, .list, .ground { container-type: inline-size; min-width: 0 }
+.opened, .opened > header, .lanes, .drawing, .lists, .found, .form, .form li, .first, .table ul, .act, .part, .choices li, .inside, .time, .top-line, .below, .stations, .groups, .group { display: grid; grid: auto / minmax(0, 1fr) }
+.step small, .wait, .flow b, .stage dd, .line time, .pairs dd, .days b, .how time { font-variant-numeric: tabular-nums }
 .waiting li, .papers button, .features li, .standing, .feed li, .unseen li { display: grid; grid: auto / auto minmax(0, 1fr) }
-#bar, .live, .stage, .working button, .stage dt, summary, .tray, .pill, .legend li, .mark, .piece, .module, .without h3 { display: flex; align-items: center }
-.who button::after, .progress::before, .progress::after, .play::before, .at::before, .centre .disc::before, .agent .disc::before, .tile::before, .tie::before { content: ""; position: absolute; inset: 0 }
-.round, .box, .play, .disc, .tile { display: grid; place-items: center }
-.whole, .centre, .agent, .nobody, .who-is { display: grid; justify-items: center }
-code, .waiting b, .waiting span, .who button, .pairs dt, #tray, .features li, .card b, .unplaced ul, .aside, .unseen, .measure, #tip { overflow-wrap: anywhere }
-.project, .bars, .detail, .ground, .progress, .station, .disc, .play, .strip, .cell, .lane, .standing ol, .standing li, .stack, .tile, .tile .icon, .net { position: relative }
+#bar, .live, .stage, .working button, .stage dt, summary, .tray, .pill, .legend li, .mark, .piece, .without h3 { display: flex; align-items: center }
+.who button::after, .progress::before, .progress::after, .play::before, .at::before, .tie::before, .host .disc::after, .duty .aim::after { content: ""; position: absolute; inset: 0 }
+.round, .box, .play, .disc, .sign, .here-now { display: grid; place-items: center }
+.how, .spot, .about, .goal b, .past small, .tasks li > span, .column, .block :is(b, small), .piece:not(.card) b { overflow: hidden; text-overflow: ellipsis; white-space: nowrap }
+.whole, .nobody, .who-is { display: grid; justify-items: center }
+.left ul, .form li, .made .named b, .act, .chip > span, #act h2, .part h3, .cell .aim, .tasks .going > span, .every li > span, .detail p, .md .lang, code, .waiting b, .waiting span, .who button, .pairs dt, #tray, .features li, .card b, .unplaced ul, .aside, .unseen, #tip { overflow-wrap: anywhere }
+.project, .bars, .detail, .ground, .progress, .station, .disc, .play, .strip, .cell, .lane, .standing ol, .standing li, .stack, .net, .map, .block, .small-map { position: relative }
 
 /* The bar */
 #bar {
@@ -63,13 +72,27 @@ code, .waiting b, .waiting span, .who button, .pairs dt, #tray, .features li, .c
   background: var(--bar); border-bottom: var(--edge); backdrop-filter: saturate(1.8) blur(22px); -webkit-backdrop-filter: saturate(1.8) blur(22px);
 }
 .brand { font-weight: 650; margin-right: auto }
-#bar nav { display: flex; background: var(--fill); border-radius: 10px; padding: 2px; margin-right: auto }
-#bar nav a { padding: 5px 20px; border-radius: 8px; font-weight: 500; color: var(--ink-2); text-decoration: none }
-#bar nav a[aria-current] { background: var(--panel); color: var(--ink) }
+#bar nav { position: relative; isolation: isolate; display: flex; background: var(--fill); border-radius: 10px; padding: 2px; margin-right: auto }
+#bar nav a { padding: 5px 20px; border-radius: 8px; font-weight: 500; color: var(--ink-2); text-decoration: none; transition: color .25s }
+#bar nav a[aria-current] { color: var(--ink) }
+#bar .here { position: absolute; z-index: -1; top: 0; left: 0; width: var(--w); height: var(--h); translate: var(--x) var(--y); border-radius: 8px; background: var(--panel); transition: translate .4s var(--glide), width .4s var(--glide) }
 .live { gap: 7px; font-size: 13px; color: var(--ink-2); white-space: nowrap }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good) }
 .round { width: 32px; height: 32px; border-radius: 50%; font-size: 16px; transition: background .2s }
 .round:hover { background: var(--fill) }
+
+/* From a view to another: only the view moves, below the bar. All of it takes .4s, and no more than .45s (move.js). */
+:root { view-transition-name: none }
+#view { view-transition-name: view }
+:root[data-moves=on] #view *, :root[data-moves=at-once] * { transition: none !important }
+::view-transition { pointer-events: none; clip-path: inset(var(--under, 0) 0 0) }
+::view-transition-group(*) { animation-duration: .4s; animation-timing-function: var(--glide) }
+::view-transition-group(view) { animation: none }
+::view-transition-old(view) { mix-blend-mode: normal; animation: leave .14s ease-in both }
+::view-transition-new(view) { mix-blend-mode: normal; animation: arrive .36s var(--glide) .04s both }
+::view-transition-old(map), ::view-transition-new(map) { height: 100%; object-fit: cover; object-position: top left; animation-duration: .4s }
+@keyframes leave { from { translate: 0 var(--up) } to { translate: calc(var(--side) * -28px) var(--up); opacity: 0 } }
+@keyframes arrive { from { translate: calc(var(--side) * 36px) 0; opacity: 0 } }
 
 /* What is said instead of the view, or above it */
 .whole { max-width: 440px; margin: 0 auto; padding: 18vh 0 60px; text-align: center; gap: 10px; color: var(--ink-2); font-size: 15px }
@@ -83,24 +106,25 @@ code, .waiting b, .waiting span, .who button, .pairs dt, #tray, .features li, .c
 
 /* Projects */
 main { max-width: 1560px; margin: 0 auto; padding: 26px 24px 48px }
-.first { display: grid; grid: auto / minmax(0, 1fr); gap: 26px }
+.first { gap: 26px }
 .say { font-size: 26px; line-height: 1.22; font-weight: 500; letter-spacing: -.022em; color: var(--ink-2); max-width: 31em; text-wrap: pretty }
 .say b { font-weight: 650; color: var(--ink) }
 
-.waiting { background: var(--panel); border-radius: 16px; padding: 18px 20px 10px; container-type: inline-size }
-.waiting h2 { font-size: 18px; line-height: 1.25; font-weight: 650; letter-spacing: -.014em }
-.waiting > p { color: var(--ink-2); margin: 3px 0 8px }
-.waiting ol { column-gap: 28px }
-.waiting li { break-inside: avoid; gap: 10px; padding: 11px 0; border-top: var(--edge); transition: opacity .3s, transform .6s var(--spring) }
-.waiting li > .icon { font-size: 15px; margin-top: 1px }
-.waiting b { display: block; line-height: 1.35 }
-.waiting button { min-height: 24px }
+.waiting { background: var(--panel); border-radius: 16px; padding: 18px 20px 10px }
+.waiting {
+  h2 { font-size: 18px; line-height: 1.25; font-weight: 650; letter-spacing: -.014em }
+  > p { color: var(--ink-2); margin: 3px 0 8px }
+  ol { column-gap: 28px }
+  li { break-inside: avoid; gap: 10px; padding: 11px 0; border-top: var(--edge); transition: opacity .3s, transform .6s var(--spring) }
+  li > .icon { font-size: 15px; margin-top: 1px }
+  b { display: block; line-height: 1.35 }
+  button { min-height: 24px }
+}
 .waiting span, .papers small, .features small, .choices small { display: block; margin-top: 2px; font-size: 12.5px; color: var(--ink-2) }
 @container (min-width: 620px) { .waiting ol { columns: 2 } }
 
-.list { container-type: inline-size; min-width: 0 }
 .head { display: none }
-.table ul { display: grid; grid: auto / minmax(0, 1fr); gap: 10px }
+.table ul { gap: 10px }
 .project { display: grid; grid: auto / repeat(3, minmax(0, 1fr)); gap: 14px 12px; align-items: start; padding: 16px; background: var(--panel); border-radius: 16px }
 .who, .stages, .remark, .detail { grid-column: 1 / -1 }
 .who { min-width: 0 }
@@ -109,7 +133,6 @@ main { max-width: 1560px; margin: 0 auto; padding: 26px 24px 48px }
 .who h3 .icon { font-size: 12px; position: absolute; margin: 4px 0 0 5px; color: var(--ink-2); transition: transform .5s var(--spring) }
 .who button[aria-expanded=true] .icon { transform: rotate(90deg) }
 .who button::after { border-radius: 16px } /* the whole row opens it */
-.who button:hover { color: var(--accent) }
 .who button:focus-visible { outline: none }
 .who button:focus-visible::after { outline: var(--ring); outline-offset: -3px }
 .meta { display: flex; flex-wrap: wrap; column-gap: 12px; font-size: 12.5px; color: var(--ink-2) }
@@ -117,9 +140,11 @@ main { max-width: 1560px; margin: 0 auto; padding: 26px 24px 48px }
 
 .stages { display: grid; grid: auto / repeat(3, minmax(0, 1fr)); gap: 5px 8px }
 .stage { justify-content: space-between; gap: 3px; min-height: 26px }
-.stage dt { gap: 5px; min-width: 0; font-size: 11.5px; color: var(--ink-2) }
-.stage dt .icon { display: none }
-.stage dd { min-width: 24px; padding: 3px 5px; border-radius: 8px; text-align: center; font-weight: 600; font-variant-numeric: tabular-nums }
+.stage {
+  dt { gap: 5px; min-width: 0; font-size: 11.5px; color: var(--ink-2) }
+  dt .icon { display: none }
+  dd { min-width: 24px; padding: 3px 5px; border-radius: 8px; text-align: center; font-weight: 600 }
+}
 .stage.zero dd { font-weight: 400; color: var(--ink-2) }
 .stage.approval dd { background: var(--amendment-wash) }
 .stage.building dd, .stage.review dd, .stage.verification dd { background: var(--feature-wash) }
@@ -130,7 +155,6 @@ main { max-width: 1560px; margin: 0 auto; padding: 26px 24px 48px }
 .fact .label { display: block; font-size: 12px; color: var(--ink-2); margin-bottom: 3px }
 .line { display: flex; gap: 5px; align-items: flex-start }
 .line .icon { margin-top: 2px }
-.line time { font-variant-numeric: tabular-nums }
 .fact small { display: block; font-size: 12px; color: var(--ink-2) }
 .quiet { color: var(--ink-2) }
 .bars { z-index: 1; display: block; width: 100%; max-width: 110px; height: 28px; margin-bottom: 3px }
@@ -142,22 +166,23 @@ main { max-width: 1560px; margin: 0 auto; padding: 26px 24px 48px }
 .remark .icon { margin-top: 2px }
 
 .detail { z-index: 1; display: grid; grid: auto / repeat(auto-fit, minmax(min(100%, 250px), 1fr)); gap: 20px 28px; padding-top: 16px; border-top: var(--edge); font-size: 13px; color: var(--ink-2); transition: opacity .3s, transform .5s var(--spring); cursor: auto }
-.detail section { min-width: 0 }
-.detail h3 { font-weight: 600; color: var(--ink); margin-bottom: 4px }
-.detail p { overflow-wrap: anywhere }
-.detail p + p { margin-top: 4px }
-.detail .strong { color: var(--ink) }
+.detail {
+  section { min-width: 0 }
+  h3 { font-weight: 600; color: var(--ink); margin-bottom: 4px }
+  p + p { margin-top: 4px }
+  .strong { color: var(--ink) }
+}
 .pairs div, .days li { display: flex; justify-content: space-between; gap: 12px }
 .pairs dt { min-width: 0 }
-.pairs dd, .days b { color: var(--ink); font-variant-numeric: tabular-nums }
+.pairs dd, .days b { color: var(--ink) }
 .days { columns: 2; column-gap: 24px }
 .days li { break-inside: avoid }
 .days .quiet b { font-weight: 400; color: var(--ink-2) }
 summary { margin-top: 4px; gap: 5px; padding: 3px 0; border-radius: 6px; color: var(--ink); cursor: pointer; list-style: none }
 summary:focus-visible { outline-offset: 0 }
 summary::-webkit-details-marker { display: none }
-summary .icon { font-size: 12px; transition: transform .4s var(--spring) }
-details[open] > summary .icon { transform: rotate(90deg) }
+summary .icon, .choices button > .icon { font-size: 12px; transition: transform .4s var(--spring) }
+details[open] > summary .icon, .choices [aria-expanded=true] > .icon { transform: rotate(90deg) }
 .files { display: grid; gap: 3px; padding: 4px 0 8px 18px }
 @starting-style { .detail, .waiting li { opacity: 0; transform: translateY(-6px) } }
 
@@ -197,7 +222,8 @@ details[open] > summary .icon { transform: rotate(90deg) }
 
 @media (min-width: 1392px) {
   main { padding-top: 30px }
-  .first { grid-template-columns: minmax(0, 1fr) 316px; column-gap: 24px; align-items: start; grid-template-rows: auto 1fr }
+  .first, .time:has(> .aside) { grid-template-columns: minmax(0, 1fr) 316px; column-gap: 24px }
+  .first { align-items: start; grid-template-rows: auto 1fr }
   .say { font-size: 32px }
   .waiting { grid-column: 2; grid-row: 1 / 3 }
 }

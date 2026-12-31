@@ -4,17 +4,20 @@ import * as add from './add.js';
 import * as team from './agents.js';
 import { again as marked, values } from './chart.js';
 import { acts as decisions } from './decide.js';
-import { adrift, el, flying, focus, icon, press, renew, sum } from './draw.js';
+import { adrift, byId, el, flying, focus, heed, icon, press, renew, seek, sum } from './draw.js';
 import * as line from './line.js';
+import { asks } from './map.js';
 import * as parts from './modules.js';
+import { listen as presses, mark as here, move, waits as moving } from './move.js';
 import { page, plugged, slides } from './play.js';
 import { acts as rows, lagging, projects } from './projects.js';
 import { acts as documents, again as reread, button, connect, reading, waits } from './read.js';
 import { clock, LANGUAGE, say, timeOf } from './text.js';
 
+const html = document.documentElement;
 // Each view: `draw` gives its elements from the answer of `/data`; `ask`, what else it needs; `stop`, when the person leaves it. The bar has a
 // link for each when there are several, but for one that is `of` another.
-const VIEWS = { projects: { draw: projects }, line: { draw: line.line, ask: line.history, stop: line.stop },
+const VIEWS = { projects: { draw: projects, ask: (said, now) => { asks(said, now); } }, line: { draw: line.line, ask: line.history, stop: line.stop },
   agents: { draw: team.agents, ask: team.swarm, stop: team.stop },
   ...plugged, modules: { draw: parts.modules, ask: parts.catalogue, stop: parts.stop } };
 const acts = { ...rows, ...documents, ...decisions, ...change.acts, ...add.acts, ...line.acts, ...team.acts, ...parts.acts, ...Object.assign({}, ...Object.values(plugged).map((one) => one.acts)) };
@@ -23,7 +26,6 @@ const REST = 1000; // at least, between an answer and the next question
 const LONGEST = 30000; // for an answer
 const THEME = 'smff-theme';
 
-const at = (id) => document.getElementById(id);
 const seconds = () => Date.now() / 1000;
 
 let data = null; // the last answer
@@ -32,6 +34,7 @@ let trouble = null; // null, `address` (it has no secret), `refused` or `stopped
 let asking = false;
 let timer = null;
 let again = false; // a view wants something else, and a question was on its way
+const neared = new Set(); // views whose data was asked for before they were seen
 let seen = null; // the view that is shown
 
 /** The secret and the view of the address: `#secret` or `#secret/view`. The secret is kept nowhere else. */
@@ -42,7 +45,7 @@ function address() {
 
 /* The bar */
 
-const isDark = () => (document.documentElement.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
+const isDark = () => (html.dataset.theme || (matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light')) === 'dark';
 
 /** What the person chose, or null for what the system says. A browser may keep nothing. */
 function theme(chosen) {
@@ -55,8 +58,8 @@ function theme(chosen) {
 }
 
 function dress(chosen) {
-  if (chosen === 'dark' || chosen === 'light') document.documentElement.dataset.theme = chosen;
-  else delete document.documentElement.dataset.theme;
+  if (chosen === 'dark' || chosen === 'light') html.dataset.theme = chosen;
+  else delete html.dataset.theme;
 }
 
 function bar(view, secret) {
@@ -66,7 +69,7 @@ function bar(view, secret) {
   const other = say(isDark() ? 'theme.light' : 'theme.dark');
   return [el('span.brand', 'SMFF'),
     names.length > 1 && el('nav', { 'aria-label': say('views') }, names.map((name) =>
-      el('a', { href: `#${secret}/${name}`, 'aria-current': name === view ? 'page' : name === VIEWS[view].of ? 'true' : null }, say(`view.${name}`)))),
+      el('a', { href: `#${secret}/${name}`, 'aria-current': name === view ? 'page' : name === VIEWS[view].of ? 'true' : null }, say(`view.${name}`))), el('i.here', { 'data-kept': 'yes' })),
     el('span.live', { role: 'status' }, mark === 'dot' ? el('i.dot') : icon(mark, kind), el('span', say(word))),
     data && change.button(),
     data && button(data),
@@ -93,31 +96,44 @@ function notice(view) {
 }
 
 function draw() {
+  const { view } = address();
+  if (moving(view, draw)) return;
+  const all = Object.keys(VIEWS);
+  if (data && seen && seen !== view) move(seen, view, Math.sign(all.indexOf(view) - all.indexOf(seen)), paint);
+  else paint();
+}
+
+function paint() {
   let moved = null; // the view that the person leaves
   const held = document.activeElement;
   const { secret, view } = address();
   const pending = data ? sum(data.projects, (one) => waits(one).length) : 0;
   document.title = pending ? `(${pending}) SMFF` : 'SMFF';
-  renew(at('bar'), bar(view, secret));
+  renew(byId('bar'), bar(view, secret));
+  here(seek('#bar nav'));
   const notices = notice(view);
   if (data?.actions_why) {
     const message = LANGUAGE === 'es' ? 'Podrían faltar acciones en curso.' : 'Some running actions may be missing.';
     notices.push(el('div.notice', { role: 'status' }, icon('warn'), el('p', message, ' (', data.actions_why, ')')));
   }
-  renew(at('notice'), notices);
+  renew(byId('notice'), notices);
   if (seen !== view) {
     VIEWS[seen]?.stop?.();
     if (seen) scrollTo(0, 0);
     moved = seen;
     seen = view;
   }
-  flying(() => renew(at('view'), data ? VIEWS[view].draw(data, seconds()) : whole()));
-  renew(at('tray'), reading(data, seconds()));
-  renew(at('act'), change.acting(seconds()));
+  const show = () => renew(byId('view'), data ? VIEWS[view].draw(data, seconds()) : whole());
+  if (moved) show();
+  else flying(show);
+  renew(byId('tray'), reading(data, seconds()));
+  renew(byId('act'), change.acting(seconds()));
   marked();
-  if (moved && adrift()) at('bar').querySelector('[aria-current]')?.focus(); // what had it is gone
+  const inner = moved && VIEWS[view].of && seek('#view .title'); // no link of the bar goes there
+  if (inner) focus(inner);
+  else if (moved && adrift()) seek('#bar [aria-current]')?.focus(); // what had it is gone
   else if (held && held !== document.body) queueMicrotask(() => { // unless the view gives it to another
-    if (adrift()) focus(at('view').querySelector('.title') || at('bar').querySelector('[aria-current]'));
+    if (adrift()) focus(seek('#view .title') || seek('#bar [aria-current]'));
   });
 }
 
@@ -180,13 +196,22 @@ async function ask() {
   draw();
 }
 
-document.addEventListener('visibilitychange', () => ask());
+const nearing = ({ target }) => {
+  const view = target.closest?.('#bar nav a')?.hash.split('/')[1];
+  if (!data || !view || view === address().view || neared.has(view)) return;
+  neared.add(view);
+  Promise.resolve(VIEWS[view].ask?.(data, seconds())).catch(() => {});
+};
+heed('pointerover', nearing);
+heed('focusin', nearing);
+heed('visibilitychange', () => ask());
 addEventListener('hashchange', () => {
   draw();
   ask();
 });
 matchMedia('(prefers-color-scheme: dark)').addEventListener('change', draw);
-document.addEventListener('click', (event) => {
+presses(); // before any other: a press ends a movement
+heed('click', (event) => {
   const asked = event.target.closest('[data-do]');
   if (!asked) return;
   if (asked.dataset.do === 'theme') {
@@ -199,17 +224,17 @@ document.addEventListener('click', (event) => {
   draw();
 });
 // Escape closes the row where the focus is, or what is picked; a sheet closes by itself.
-document.addEventListener('keydown', ({ key, target }) => {
-  if (key !== 'Escape' || at('tray').open || at('act').open) return;
+heed('keydown', ({ key, target }) => {
+  if (key !== 'Escape' || byId('tray').open || byId('act').open) return;
   const row = target.closest('.project')?.querySelector('[aria-expanded=true]');
   row?.focus();
-  (row || document.querySelector('.aside .back'))?.click();
+  (row || seek('.aside .back') || seek(':is(.opened, .only) .back'))?.click();
 });
 setInterval(() => {
   for (const running of document.querySelectorAll('[data-since]')) running.textContent = clock(seconds() - running.dataset.since);
 }, 1000);
 
-document.documentElement.lang = LANGUAGE;
+html.lang = LANGUAGE;
 dress(theme());
 connect(Object.assign(page, { get: (path) => get(path, address().secret).catch(() => null), tell, draw, ask, last: () => data, stopped: () => trouble }));
 change.connect(page);

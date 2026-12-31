@@ -19,10 +19,12 @@ fn a_task_is_known_in_each_form_that_a_person_writes() {
 #[test]
 fn the_phases_tell_what_builds_from_what_closes() {
     let found = phases(
-        "- [ ] T0 loose\n# A\n- [x] T1 a\n- [ ] T2 run it, ./check.sh\n## Phase 3 — Closure\n- [ ] T3 b\n## Closures\n- [ ] T4 b",
+        "- [ ] T0 loose\n# A\n- [x] T1 a\n- [ ] T2 run it, ./check.sh\n## Phase 3 — Closure\n- [ ] T3 b\n## Closures\n- [ ] T4 b\n## Delivery of mail\n- [ ] T5 c\n## Delivery\n- [ ] T6 d",
     );
     let counts: Vec<_> = found.iter().map(|one| (one.title.as_str(), one.tasks, one.done, one.open, one.closing)).collect();
-    assert_eq!(counts, [("Tasks", 1, 0, 1, 0), ("A", 2, 1, 0, 1), ("Phase 3 — Closure", 1, 0, 0, 1), ("Closures", 1, 0, 1, 0)]);
+    let last = [("Closures", 1, 0, 1, 0), ("Delivery of mail", 1, 0, 1, 0), ("Delivery", 1, 0, 0, 1)];
+    assert_eq!(counts[..3], [("Tasks", 1, 0, 1, 0), ("A", 2, 1, 0, 1), ("Phase 3 — Closure", 1, 0, 0, 1)]);
+    assert_eq!(counts[3..], last);
     assert!(asks_to_close("Ejecuta ./check.sh") && !asks_to_close("run. ./check.sh") && !asks_to_close("prune ./check.sh"));
 }
 

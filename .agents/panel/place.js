@@ -22,8 +22,9 @@ export const percent = (x) => `${(x * 100).toFixed(2)}%`;
 /** The text of a merge without what every merge says. */
 export const plain = (text) => text.replace(/^Merge pull request #\d+ from [^/\s]+\//i, '').replace(/^Merge(?: branch)?:?\s*/i, '').replaceAll("'", '').replace(/^(commit [0-9a-f]{7})[0-9a-f]+/, '$1') || text;
 
-/** What a project moves along the line: its features, and its other changes, by their merges and their open branches. */
-export function pieces(project, timeline, now) {
+/** What a project moves along the line: its features, and its other changes, by their merges and their open branches, but for the `held` ones, which
+ * are of a feature. */
+export function pieces(project, timeline, now, held = new Map()) {
   const { root, moments, verifications: { open, queued, merging } } = project;
   const found = project.features.map((item) => ({ id: `${root}\n${item.key}`, kind: 'feature', project, item, name: item.key,
     title: item.title || item.name || item.key, path: moments[item.key] || [], stops: [], approved: null }));
@@ -48,7 +49,7 @@ export function pieces(project, timeline, now) {
   const checked = new Set([...open.filter((one) => one.alive), ...queued].map((one) => one.branch).concat(merging));
   for (const { name, feature, commits, first, at } of project.branches) {
     const closed = known.get(feature)?.item.status === 'done';
-    if (!commits || first === null || now - at > RECENT || name === project.main || (feature && !closed)) continue;
+    if (held.has(name) || !commits || first === null || now - at > RECENT || name === project.main || (feature && !closed)) continue;
     add(closed ? 'amendment' : /^(hot)?fix\//i.test(name) ? 'fix' : 'other', closed ? [feature] : [], name, name, first,
       [step(checked.has(name) ? 'verification' : 'building', first)]);
   }
@@ -85,18 +86,16 @@ export function axis(times, gap) {
 
 /* The agents */
 
-const LEAVING = 1; // seconds that one takes to go away
-
 /** The parts of a day that each one was at work: a sub-agent once, a session in each of its turns. */
 export const spans = (one) => (one.kind === 'agent' ? [[one.from, one.to, one.ended]] : one.turns || []);
 
-/** The state of one at a moment, and how it ended: `working`, `finished` for `linger` seconds, `leaving`, or null. */
+/** The state of one at a moment, and how it ended: `working`, `finished` for `linger` seconds, or null. */
 export function stateAt(one, at, linger) {
   const last = spans(one).findLast(([from]) => from <= at);
   if (!last) return null;
   const [from, to, ended] = last;
   if (to === null || at < to) return { state: 'working', from, to, ended: null };
-  return at < to + linger + LEAVING ? { state: at < to + linger ? 'finished' : 'leaving', from, to, ended } : null;
+  return at < to + linger ? { state: 'finished', from, to, ended } : null;
 }
 
 /** The lane of each bar [from, to], which come by their start: the first that is free. */
@@ -122,25 +121,21 @@ export function most(bars) {
   return found;
 }
 
-const RINGS = [{ seats: 8, far: 124 }, { seats: 14, far: 178 }, { seats: 20, far: 232 }];
-export const SEATS = RINGS.reduce((sum, one) => sum + one.seats, 0);
-const ORDER = [0, 6, 2, 7, 1, 5, 4, 3]; // of the first ring: below the session, where its name is, the last
+/** The order of some: who was there keeps it, and a new one goes last. */
+export const inOrder = (before, ids) => [...before.filter((id) => ids.includes(id)), ...ids.filter((id) => !before.includes(id))];
 
-/** Who sits where around a session: each one keeps its seat, and a new one takes the first that is free. */
-export function seated(before, ids) {
-  const seats = before.map((id) => (ids.includes(id) ? id : null));
-  for (const id of ids) {
-    const free = seats.indexOf(null);
-    if (!seats.includes(id)) seats[free < 0 ? seats.length : free] = id;
-  }
-  while (seats.length && seats.at(-1) === null) seats.pop();
-  return seats;
-}
+const [GAP, EDGE, LEAD, HEAD] = [10, 16, 202, 100]; // between cards, around them, the height of a session beside them, and above them
 
-export function seat(number) {
-  let [ring, place] = [0, number];
-  while (place >= RINGS[ring].seats) place -= RINGS[ring++].seats;
-  const { seats, far } = RINGS[ring];
-  const angle = (((ring ? (place * 3) % seats : ORDER[place]) + (ring ? 0.25 : 0.5)) / seats) * 2 * Math.PI - Math.PI / 2;
-  return { ring, x: Math.round(Math.cos(angle) * far), y: Math.round(Math.sin(angle) * far) };
+/** Where the cards of a session go, one below the other, from the height of each one: {tops, tall, lead}, `lead` being where the session is.
+ * Beside them it is in the middle, and near the top when they are many; `above` them, first. `room` is left over all of it. */
+export function stacked(heights, above, room) {
+  const sum = heights.reduce((before, one) => before + one, 0) + GAP * Math.max(0, heights.length - 1);
+  const tall = above ? HEAD + sum + 12 : Math.max(LEAD, sum) + 2 * EDGE;
+  let next = room + (above ? HEAD : (tall - sum) / 2);
+  const tops = heights.map((one) => {
+    const top = next;
+    next += one + GAP;
+    return top;
+  });
+  return { tops, tall: tall + room, lead: room + (above ? 12 : Math.min(150, (tall - LEAD) / 2 + 6)) };
 }

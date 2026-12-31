@@ -185,7 +185,7 @@ fn marks(root: &str, facts: &Facts) -> Option<Marks> {
 }
 
 /// The next look asks Git, whatever its folder says: what a person confirms is not what was known.
-pub(crate) fn forget(root: &str) {
+pub fn forget(root: &str) {
     locked(&FACTS).remove(root);
 }
 

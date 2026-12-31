@@ -52,16 +52,8 @@ fn task(line: &str) -> Option<(bool, String)> {
     Some((done, strip(&said.part(place, said.len())).to_string()))
 }
 
-/// `^(?:phase\s*\d+\s*[—–:.-]\s*)?(?:closure|cierre|delivery|entrega)\b`.
 fn is_closure(title: &str) -> bool {
-    let said = Said::new(strip(title));
-    let after = said.letters(0, "phase").and_then(|end| said.digits(said.spaces(end))).map(|end| said.spaces(end));
-    let after = after.filter(|&end| matches!(said.at(end), Some('—' | '–' | ':' | '.' | '-'))).map(|end| said.spaces(end + 1));
-    let closes = |place| {
-        let ends = ["closure", "cierre", "delivery", "entrega"].into_iter().filter_map(|word| said.letters(place, word));
-        ends.into_iter().any(|end| !said.is_word(end))
-    };
-    after.is_some_and(closes) || closes(0)
+    briefs::tasks::closes(strip(title))
 }
 
 /// `\b(?:run|ejecutar?|pasar|correr|lanzar)\b[^.;]*\./check\.sh|workflow-transition|review-brief|progress/progress\.md|

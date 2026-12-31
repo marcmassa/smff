@@ -116,6 +116,10 @@ a plan; in a project without it, a check that names one fails and says how to ad
 | `{affected:cargo}` | `-p <name>` for each workspace package whose files changed and each package that depends on one of them |
 | `{owners:cargo}` | `-p <name>` for each workspace package whose files changed |
 
+For a nested workspace, add `--manifest-path path/to/Cargo.toml` to the command. The selector
+uses the same manifest and respects `--locked`, `--offline` and `--frozen` when it runs Cargo metadata.
+SMFF uses this to run Clippy on edits under `rs/`. Exported projects choose their own checks.
+
 "Changed" means changed since the check last passed: the files under its `paths` that differ
 from the commit and the uncommitted content recorded at that pass, so committing does not
 reset it and a failure keeps what is owed. With no earlier pass, a change outside every package

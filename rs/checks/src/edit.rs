@@ -1,5 +1,4 @@
-//! `on-edit`: what a command-line agent calls after each edit. It never bothers: it waits only a moment for a
-//! turn, and one that is stopped leaves its files for the next edit.
+//! Interrupted edits remain pending for the next call.
 use std::collections::{BTreeMap, BTreeSet};
 use std::fs::{Metadata, OpenOptions};
 use std::io::{self, Read, Write};
@@ -24,9 +23,7 @@ const AT_ONCE: usize = 25;
 /// The event of an edit has the whole text that was written.
 const EVENT: u64 = 64 << 20;
 
-/// The project in a worktree, and the files edited there, by their names in it.
 type Edited = (PathBuf, BTreeSet<Name>);
-/// What `tasks::worktrees` gives.
 type Listed = BTreeMap<PathBuf, (PathBuf, String)>;
 
 // Whether a folder between `tree` and the file has a repository or a worktree of its own.
@@ -57,8 +54,7 @@ fn unlisted<'a>(root: &Path, file: &Path, mut tops: impl Iterator<Item = &'a Pat
     Ok(())
 }
 
-/// Each file where it is: in `root`, or in the same project of another worktree. One of another repository, or outside of Git,
-/// is left out. Only a file that is not plainly in `root` costs a question to Git. What cannot be known of one is a finding.
+/// Group edits by worktree, excluding other repositories.
 fn locate(root: &Path, files: &[Name], lost: &mut Vec<(Name, Trouble)>) -> Vec<Edited> {
     let mut trees: Vec<Edited> = vec![];
     let mut listed = None;
@@ -159,8 +155,7 @@ fn event() -> Found<Option<Name>> {
     }
 }
 
-/// The checks of `edit` and the hooks on each file, in its worktree. Then the phases of a `tasks.md` that this edit completed.
-/// What fails in another worktree or in a phase is a finding, and the rest goes on. An error in `root` is given at the end.
+/// Report all worktree findings before returning an error from the main tree.
 fn check(home: &Judge, planner: Planner, located: &[Edited], report: &mut Report) -> Found<bool> {
     let root = home.root();
     let mut left = AT_ONCE;
@@ -180,7 +175,14 @@ fn check(home: &Judge, planner: Planner, located: &[Edited], report: &mut Report
             }
         }
     }
-    let declared = of_stage(root, "edit")?;
+    let mut declared = of_stage(root, "edit")?;
+    // The seed manifest ships to projects that may have neither Cargo nor pace.
+    if look::entry(&root.join(kernel::inventory::INVENTORY))?.is_none()
+        && look::seen(&root.join("rs/smff/Cargo.toml"))?.is_some_and(|m| m.is_file())
+        && !declared.iter().any(|c| c.get("id").and_then(Value::text) == Some("cargo-lint-on-edit"))
+    {
+        declared.push(parse_bytes(include_bytes!("smff-lint.json")).expect("SMFF lint check"));
+    }
     let mut wrong = None;
     for (place, names) in &trees {
         let tree = place.root();

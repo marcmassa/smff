@@ -1,0 +1,25 @@
+// The words of the card of an agent, in the form of text.js. task.js learns them.
+
+export const TEXT = {
+  'duty.phase': ['fase {n} de {all}', 'phase {n} of {all}'],
+  'duty.tasks': ['{done} de {all} hechas', '{done} of {all} done'],
+  'duty.lost': ['{n} sin registro', '{n} not recorded'],
+  'duty.list': ['Tareas de su fase', 'Tasks of its phase'],
+  'duty.now': ['en curso', 'in progress'],
+  'duty.done': ['hecha', 'done'],
+  'duty.todo': ['por hacer', 'to do'],
+  'duty.done.at': ['hecha a las {time}', 'done at {time}'],
+  'duty.in': ['en', 'in'],
+  'duty.open': ['Ver {name} en Arquitectura', 'See {name} in Architecture'],
+  'duty.unknown': ['Su tarea no está registrada', 'Its task is not recorded'],
+  'duty.agents': ['Los subagentes de esta sesión', 'The sub-agents of this session'],
+  'duty.work': ['{n} trabaja[|n]', '{n} work[s|]'],
+  'duty.over': ['{n} termin[ó|aron]', '{n} finished'],
+  'duty.more': ['{n} subagente[|s] más', '{n} more sub-agent[|s]'],
+  'did.spec': ['escribió la spec', 'wrote the spec'],
+  'did.build': ['construyó', 'built'],
+  'did.fix': ['corrigió', 'corrected'],
+  'did.review': ['revisó', 'reviewed'],
+  'goal': ['{done} de {all} fases', '{done} of {all} phases'],
+  'fact.pieces': ['Trabaja en', 'Works in'],
+};

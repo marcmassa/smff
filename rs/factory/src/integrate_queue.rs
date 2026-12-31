@@ -289,7 +289,7 @@ pub(super) fn answer(args: &[String], running: &str, listeners: &[&dyn Listener]
         return Ok(0);
     }
     let into = if into.is_empty() { code::main_line(root)? } else { into.into() };
-    let mut gate = Integration { caller: &caller, into: &into, selected: None, listeners, out };
+    let mut gate = Integration { caller: &caller, into: &into, selected: None, branch: String::new(), listeners, out };
     match action {
         "--status" => status(&mut gate),
         "--drain" => drain(&mut gate),

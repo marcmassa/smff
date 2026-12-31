@@ -46,6 +46,7 @@ To verify all generated files are in sync with the manifest, run
 | `Stop`, `SubagentStop` | `on-run-end --hook-input` | End of a run: if the project declares `context_digest`, refresh stale context digests (`docs/context-digest.md`), then the project's `on_run_end` hooks |
 | `SessionStart`, `SessionEnd`, `SubagentStart`, `SubagentStop` | `on-agent --hook-input` | Only with the module `insight`, after the entries above: one line in the local activity log, with the type of the sub-agent and a short hash of each identifier |
 | `UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt` | `on-agent --hook-input` | The same, for the turns: the line has the session alone, never what was asked or answered. It costs each prompt about 40 ms |
+| `PostToolUse` (`Agent\|Task`) | `on-agent --hook-input` | Only with `insight`: the short title of the sub-agent, in a file beside the log and never in it (`docs/telemetry.md`, "Titles of sub-agents") |
 
 Verified 2026-12-14 against code.claude.com/docs/en/hooks: `Stop` and `SubagentStop` take no
 matcher, and exit 0 lets Claude stop. Only exit 2 or a JSON `decision: "block"` would keep it
@@ -57,6 +58,13 @@ which feature it works on. `on-agent` drops the rest of the input, answers nothi
 exits 0, because what `SessionStart` prints is added to the context and a `SubagentStop` that
 exits 2 keeps the sub-agent working. `SessionEnd` hooks have 1.5 seconds by default; the
 `timeout` of this one raises it to 5.
+
+Checked 2026-12-30 for the titles, in two ways. The same page says that `PostToolUse` of the tool `Agent` gives `session_id`,
+`tool_name`, `tool_input.description` and `tool_response.agentId`; `status` is `async_launched`, at once, for a sub-agent in the
+background, and `completed`, at its end, for one in the foreground. In real sessions of one computer the result of the tool had
+`agentId`, `description`, `isAsync` and `status`; only the names of the fields were looked at. The input of the hook itself was not
+recorded from a session. `Task` is the older name of the tool. Of all that, `on-agent` keeps the title and a short hash of the two
+identifiers; the instructions and the answer come in the same input and are dropped.
 
 ## Field mapping (`.agents/agentic.json` → Claude Code)
 

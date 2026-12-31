@@ -18,9 +18,12 @@ members = [
     "update",
     "changes",
     "look",
+    "map",
+    "chain",
     "orders",
     "create",
     "panel",
+    "past",
     "desk",
 ]
 

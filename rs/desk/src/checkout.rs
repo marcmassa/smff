@@ -16,7 +16,8 @@ fn home_of(file: &str) -> Option<String> {
     let mut here = file;
     while !base_name(here).is_empty() {
         here = here.rsplit_once('/')?.0;
-        if is_file(&join(here, CATALOGUE)) {
+        // Below no folder a name is of the one that this program runs in.
+        if !here.is_empty() && is_file(&join(here, CATALOGUE)) {
             return Some(here.into());
         }
     }

@@ -106,7 +106,6 @@ export const TEXT = {
   'detail.commit': ['Último commit', 'Last commit'],
   'detail.commit.where': ['{id} en {branch}, {when}', '{id} on {branch}, {when}'],
   'detail.commit.apart': ['{id}, {when}', '{id}, {when}'],
-  'detail.verification': ['Verificación completa', 'Full verification'],
   'detail.verification.took': [', tardó {time}', ', took {time}'],
   'detail.verification.open': ['empezó {when}', 'began {when}'],
   'detail.verification.none': ['Ninguna registrada en este proyecto.', 'None recorded in this project.'],

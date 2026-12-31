@@ -22,9 +22,10 @@ use crate::measures::measures;
 use crate::model::Model;
 use crate::moments::{moments, waiting};
 use crate::pages::Pages;
+use crate::project_map::Maps;
 use crate::projects::{One, Projects, Told};
 use crate::raw::Raw;
-use crate::swarm::{Daily, daily, settle, swarm};
+use crate::swarm::{daily, settle, swarm};
 use crate::sync::{guarded, locked};
 use crate::tests_run::last_runs;
 use crate::timeline::{overview, timeline};
@@ -49,20 +50,21 @@ fn projects(ones: &[One], put: impl Fn(&One, &mut Object) + Sync) -> String {
     format!("{{\"projects\": {}}}", rows(ones, put))
 }
 
-fn rows(ones: &[One], put: impl Fn(&One, &mut Object) + Sync) -> String {
-    let each = crate::sync::each(ones, |one| {
-        let mut said = String::new();
-        let mut object = Object::new(&mut said);
-        put(one, &mut object);
-        object.end();
-        said
-    });
-    format!("[{}]", each.join(", "))
+fn rows<T: Sync>(ones: &[T], put: impl Fn(&T, &mut Object) + Sync) -> String {
+    format!("[{}]", crate::sync::each(ones, |one| written(|object| put(one, object))).join(", "))
+}
+
+fn written(put: impl FnOnce(&mut Object)) -> String {
+    let mut said = String::new();
+    let mut object = Object::new(&mut said);
+    put(&mut object);
+    object.end();
+    said
 }
 
 /// A project that could not be read, or is being read.
-fn put_bare(one: &One, why: Option<&str>, object: &mut Object) {
-    let why = why.or(one.why.as_deref()).map(|why| Problem { code: "broken".into(), r#where: one.root.clone(), why: why.into() });
+fn put_bare(one: &One, why: Option<&String>, object: &mut Object) {
+    let why = why.or(one.why.as_ref()).map(|why| Problem { code: "broken".into(), r#where: one.root.clone(), why: why.clone() });
     object.put("root", &one.root).put("name", &one.name).put("problems", why.as_slice());
 }
 
@@ -74,12 +76,11 @@ fn put_late(one: &One, object: &mut Object) {
     }
 }
 
-/// The names of what `work` gives of a project, or why it could not be: a fault in one hides no other.
-fn put_each<T>(one: &One, object: &mut Object, work: impl FnOnce(&Raw) -> T, put: impl FnOnce(&T, &Raw, &mut Object)) {
-    match one.read.as_ref().map(|read| (guarded(|| work(&read.raw)), read)) {
-        Some((Ok(said), read)) => put(&said, &read.raw, object),
-        Some((Err(why), _)) => put_bare(one, Some(&why), object),
-        None => put_bare(one, None, object),
+/// What `put` writes of a project, or why it could not: a fault in one hides no other.
+fn put_each(one: &One, object: &mut Object, put: impl FnOnce(&Raw, &mut Object)) {
+    let said = one.read.as_ref().map(|read| guarded(|| put(&read.raw, object)));
+    if said != Some(Ok(())) {
+        put_bare(one, said.and_then(Result::err).as_ref(), object);
     }
     put_late(one, object);
 }
@@ -94,18 +95,15 @@ fn put_measured(raw: &Raw, object: &mut Object) {
         }
     }
     let log = if raw.git == Some(true) { raw.log.as_ref() } else { Some(&raw.root) };
-    object.put("root", &raw.root).put("log", &log).put("measures", &measures(&model, &moments(&model), now()));
-    object.put("failing", &failing);
+    let measured = measures(&model, &moments(&model), now());
+    object.put("root", &raw.root).put("log", &log).put("measures", &measured).put("failing", &failing);
 }
 
 fn told(raw: &Raw, with_measures: bool) -> Told {
     let model = Model::new(raw);
     let moments = moments(&model);
     let marks = if with_measures {
-        let mut measured = String::new();
-        let mut object = Object::new(&mut measured);
-        put_measured(raw, &mut object);
-        object.end();
+        let measured = written(|object| put_measured(raw, object));
         crate::values::dict!("measures" => i64::from(crc32(measured.as_bytes())))
     } else {
         Value::Dict(Vec::new())
@@ -180,6 +178,7 @@ pub struct Answers {
     home: Option<String>,
     reports: Mutex<reports::Reports>,
     help: Arc<Help>,
+    maps: Arc<Maps>,
     updates: updates::Given,
     creation: Creation,
     actions: actions::Actions,
@@ -209,10 +208,10 @@ impl Answers {
             "/order" if self.pages.has("orders") => &["project", "id"],
             "/agents" => &["day"],
             "/report" => &["id"],
-            "/tip" | "/update" => &["project"],
+            "/map" | "/tip" | "/update" => &["project"],
             "/plan" => &["project", "put", "take"],
             "/difference" => &["project", "file"],
-            "/spec" => &["project", "feature"],
+            "/chain" | "/spec" => &["project", "feature"],
             _ => return None,
         })
     }
@@ -226,6 +225,7 @@ impl Answers {
             digests: Mutex::default(),
             commits: Mutex::default(),
             help: Arc::default(),
+            maps: Arc::default(),
             updates: updates::Given::default(),
             creation: Creation::default(),
             actions: actions::Actions::default(),
@@ -239,6 +239,11 @@ impl Answers {
         if value(0).is_some_and(|root| root.starts_with('/') && !responds(root)) {
             return wrong("slow");
         }
+        let root = value(0).unwrap_or_default();
+        let of_one = address != "/create" && self.names(address).is_some_and(|names| names.first() == Some(&"project"));
+        if of_one && !self.projects.roots()?.iter().any(|one| one == root) {
+            return Ok(None);
+        }
         match address {
             "/data" => Ok(Some(self.data()?)),
             "/action" => self.actions.one(value(0)),
@@ -248,14 +253,16 @@ impl Answers {
             "/measures" if self.pages.has("measures") => self.measures().map(Some),
             "/modules" => self.modules().map(Some),
             "/orders" if self.pages.has("orders") => self.orders().map(Some),
-            "/order" if self.pages.has("orders") => self.order(value(0), value(1)),
+            "/order" if self.pages.has("orders") => self.order(root, value(1)),
             "/agents" => self.agents(value(0)).map(Some),
+            "/map" => self.maps.answer(root, &self.projects.roots()?).map(Some),
+            "/chain" => self.chain(root, value(1)),
             "/report" => self.report(value(0)),
-            "/update" => self.update(value(0)),
-            "/tip" => self.tip(value(0)),
-            "/plan" => self.plan(value(0), value(1), value(2)),
-            "/difference" => self.difference(value(0), value(1)),
-            "/spec" => self.spec(value(0), value(1)),
+            "/update" => self.update(root).map(Some),
+            "/tip" => self.tip(root).map(Some),
+            "/plan" => self.plan(root, value(1), value(2)),
+            "/difference" => self.difference(root, value(1)),
+            "/spec" => self.spec(root, value(1)),
             _ => Ok(None),
         }
     }
@@ -294,47 +301,37 @@ impl Answers {
     fn data(&self) -> Found<String> {
         let (ones, all) = self.seen()?;
         let framework = self.projects.framework();
-        let places: HashMap<&str, usize> = ones.iter().enumerate().map(|(place, one)| (&*one.root, place)).collect();
-        let data = rows(&ones, |one, object| match places.get(&*one.root).and_then(|&place| all[place].as_ref()) {
-            Some(Ok(seen)) => {
+        let data = rows(&Vec::from_iter(ones.iter().zip(&all)), |(one, seen), object| {
+            if let Some(Ok(seen)) = seen {
                 put_seen(one, seen, framework.get(&one.root), object);
-                put_late(one, object);
-            }
-            failed => {
-                put_bare(one, failed.and_then(|seen| seen.as_ref().err()).map(String::as_str), object);
-                put_late(one, object);
+            } else {
+                put_bare(one, seen.as_ref().and_then(|seen| seen.as_ref().err()), object);
                 object.put("reports", &[] as &[Report]);
             }
+            put_late(one, object);
         });
-        let mut said = String::new();
-        let mut object = Object::new(&mut said);
-        object.put("projects", &Written(&data)).put("listed", &crate::list::listed()?);
-        self.actions.told().put(&mut object);
-        object.end();
-        Ok(said)
+        let listed = crate::list::listed()?;
+        Ok(written(|object| {
+            object.put("projects", &Written(&data)).put("listed", &listed);
+            self.actions.told().put(object);
+        }))
     }
 
     /// What happened in each project. It is long and seldom changes: `past` of `/data` is another when it does.
     fn line(&self) -> Found<String> {
         let ones = self.projects.each(false)?;
         Ok(projects(&ones, |one, object| {
-            put_each(
-                one,
-                object,
-                |raw| timeline(&Model::new(raw)).to_json(),
-                |said, raw, object| {
-                    object.put("root", &raw.root).put("timeline", &Written(said));
-                },
-            );
+            put_each(one, object, |raw, object| {
+                let said = timeline(&Model::new(raw)).to_json();
+                object.put("root", &raw.root).put("timeline", &Written(&said));
+            });
         }))
     }
 
     /// Asked as the line: `marks.measures` of `/data` is another when they change.
     fn measures(&self) -> Found<String> {
         let ones = self.projects.each(false)?;
-        Ok(projects(&ones, |one, object| {
-            put_each(one, object, |_| (), |(), raw, object| put_measured(raw, object));
-        }))
+        Ok(projects(&ones, |one, object| put_each(one, object, put_measured)))
     }
 
     fn modules(&self) -> Found<String> {
@@ -342,29 +339,19 @@ impl Answers {
         // when there is no runtime installation beside the binary.
         let home = self.home.as_deref().unwrap_or(crate::checkout::folder());
         let ((core, sized), modules) = (drawn(home)?, catalogue(home)?);
-        let mut each = Vec::new();
-        for root in self.projects.roots()? {
-            let mut said = String::new();
-            let mut object = Object::new(&mut said);
-            let has = responds(&root).then(|| present(&root, &modules)).flatten();
-            let (needs, can) = crate::module_choices::of(&root, &modules, has.as_ref());
-            object.put("root", &root).put("has", &has).put("needs", &needs).put("can", &can);
-            object.end();
-            each.push(said);
-        }
-        let mut said = String::new();
-        let mut object = Object::new(&mut said);
-        object.put("core", &core).put("modules", &sized).put("projects", &Written(&format!("[{}]", each.join(", "))));
-        object.end();
-        Ok(said)
+        let each = rows(&self.projects.roots()?, |root, object| {
+            let has = responds(root).then(|| present(root, &modules)).flatten();
+            let (needs, can) = crate::module_choices::of(root, &modules, has.as_ref());
+            object.put("root", root).put("has", &has).put("needs", &needs).put("can", &can);
+        });
+        Ok(written(|object| {
+            object.put("core", &core).put("modules", &sized).put("projects", &Written(&each));
+        }))
     }
 
     /// The sub-agents and the sessions of a day. An error for a day that is none.
     fn agents(&self, day: Option<&str>) -> Found<String> {
-        let day = match day.map(asked).transpose() {
-            Err(why) => return wrong(why),
-            Ok(day) => day,
-        };
+        let day = day.map(asked).transpose().or_else(wrong)?;
         let ones = self.projects.each(false)?;
         let read: Vec<_> = ones.iter().filter_map(|one| Some((&*one.root, &*one.read.as_ref()?.raw))).collect();
         let paths = self.order_paths(&ones);
@@ -373,21 +360,34 @@ impl Answers {
             (ordered::worked(&orders, raw), orders)
         });
         let raws: Vec<_> = read.iter().zip(&joined).map(|((root, _), (raw, _))| (*root, raw)).collect();
-        let told: HashMap<&str, (Daily, &Orders)> = raws
-            .iter()
-            .map(|(root, _)| *root)
-            .zip(daily(&raws, day, now()).into_iter().zip(joined.iter().map(|(_, orders)| orders)))
-            .collect();
+        let told = daily(&raws, day, now()).into_iter().zip(&joined);
+        let told: HashMap<_, _> = raws.iter().map(|(root, _)| *root).zip(told).collect();
+        let whole = ones.iter().filter_map(|one| Some((one.root.clone(), one.read.as_ref()?.raw.clone())));
+        let whole = Arc::new(whole.collect());
         Ok(projects(&ones, |one, object| {
             object.put("root", &one.root);
             match told.get(&*one.root) {
-                Some((said, orders)) => {
+                Some((said, (_, orders))) => {
                     orders.put_problems(object);
-                    object.put("agents", &ordered::agents(orders, &said.agents)).put("days", &said.days)
+                    let given = self.maps.given(&whole, &one.root, &said.agents);
+                    object.put("agents", &ordered::agents(orders, &said.agents, &given)).put("days", &said.days)
                 }
                 None => object.put("agents", &[] as &[Worked]).put("days", &[] as &[usize]),
             };
         }))
+    }
+
+    /// The steps of a feature, as the last answer of `/data` read its project.
+    fn chain(&self, root: &str, key: Option<&str>) -> Found<Option<String>> {
+        let Some((key, read)) = key.zip(self.last_read(root)?) else { return Ok(None) };
+        self.maps.chain(root, key, read.raw)
+    }
+
+    fn last_read(&self, root: &str) -> Found<Option<crate::projects::Read>> {
+        if self.projects.known(root).is_none() {
+            self.seen()?;
+        }
+        Ok(self.projects.known(root))
     }
 
     fn report(&self, number: Option<&str>) -> Found<Option<String>> {
@@ -402,12 +402,10 @@ impl Answers {
         };
         Ok(found.and_then(|found| {
             let text = report(&found.path)?;
-            let mut said = String::new();
-            let mut object = Object::new(&mut said);
-            found.put(&mut object);
-            object.put("text", &text).put("answer", &answer(&found.path));
-            object.end();
-            Some(said)
+            Some(written(|object| {
+                found.put(object);
+                object.put("text", &text).put("answer", &answer(&found.path));
+            }))
         }))
     }
 
@@ -418,14 +416,8 @@ impl Answers {
     }
 
     /// The texts of a feature, as they are now, of a project of the list.
-    fn spec(&self, root: Option<&str>, key: Option<&str>) -> Found<Option<String>> {
-        let Some((root, key)) = root.zip(key) else { return Ok(None) };
-        if self.projects.known(root).is_none() {
-            self.seen()?;
-        }
-        let read =
-            self.projects.known(root).filter(|_| self.projects.roots().is_ok_and(|roots| roots.iter().any(|one| one == root)));
-        let Some(said) = read.and_then(|read| spec(&read.raw, key)) else { return Ok(None) };
+    fn spec(&self, root: &str, key: Option<&str>) -> Found<Option<String>> {
+        let Some(said) = self.last_read(root)?.zip(key).and_then(|(read, key)| spec(&read.raw, key)) else { return Ok(None) };
         let d = &said.decision;
         if d.can == Some("approve")
             && let Some(pair) = d.digest.clone().zip(d.tasks.clone())

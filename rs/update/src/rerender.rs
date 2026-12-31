@@ -4,7 +4,7 @@ use crate::data::*;
 use std::os::unix::fs::MetadataExt;
 
 use kernel::inventory;
-use render::door::{self, Lock};
+use render::door::{self, Coming, Lock};
 
 use crate::apply::missing_folders;
 use crate::journal::{Change, Journal, Stage};
@@ -29,8 +29,8 @@ fn is_note(name: &str) -> bool {
 }
 
 /// What the render of a CLI leaves in each file that it writes or takes away.
-fn would(root: &Path, cli: &str) -> Found<BTreeMap<String, State>> {
-    let found = door::would(root, cli).map_err(|error| cannot(cli, &error.to_string()))?;
+fn would(root: &Path, cli: &str, coming: Option<&Coming>) -> Found<BTreeMap<String, State>> {
+    let found = door::would(root, cli, coming).map_err(|error| cannot(cli, &error.to_string()))?;
     Ok(found.into_iter().map(|(name, content)| (name, content.map(|content| sha256(&content)))).collect())
 }
 
@@ -57,12 +57,12 @@ fn reach(root: &Path, cli: &str, would: &BTreeMap<String, State>) -> Found<BTree
 }
 
 impl Chosen {
-    /// It writes nothing. What cannot be rendered now stops the update before any change.
-    pub fn look(root: &Path) -> Found<Self> {
+    /// It writes nothing. What cannot be rendered now stops the update before any change. `coming`: what the update brings.
+    pub fn look(root: &Path, coming: &Coming) -> Found<Self> {
         let clis: Vec<String> = rendered::rendered(root).into_iter().map(String::from).collect();
         let (record, mut edited, mut before) = (rendered::record(root), BTreeMap::new(), BTreeMap::new());
         for cli in &clis {
-            let would = would(root, cli)?;
+            let would = would(root, cli, Some(coming))?;
             let mut now = reach(root, cli, &would)?;
             let marked = rendered::by_mark(root, cli);
             for name in &marked {
@@ -74,9 +74,8 @@ impl Chosen {
                 let changes = would.get(name).is_some_and(|after| after.as_ref() != Some(state));
                 let strange = match known.map(|known| known.get(name)) {
                     // One that no render of now makes, and has its mark, may be of anybody.
-                    Some(None) => changes || marked.contains(name) && !would.contains_key(name),
+                    None | Some(None) => changes || marked.contains(name) && !would.contains_key(name),
                     Some(Some(digest)) => digest != state,
-                    None => changes,
                 };
                 // A role of SMFF that leaves is as its inventory says.
                 if strange && !name.starts_with(ROLES) {
@@ -159,7 +158,7 @@ impl Render<'_> {
 
     /// Just before the render of a CLI: what it may touch is still what was seen, and there is a copy of it. Its journal says so before.
     fn prepare(&self, root: &Path, cli: &str, journal: &mut Journal, wrote: &mut BTreeMap<String, State>) -> Found<()> {
-        let would = would(root, cli)?;
+        let would = would(root, cli, None)?;
         let updated: BTreeSet<&str> = journal.actions.iter().map(|one| one.path.as_str()).collect();
         // The journal keeps its own until this one is whole: what fails here is given back by it.
         let mut snapshot = journal.snapshot.clone().unwrap_or_default();
@@ -172,6 +171,10 @@ impl Render<'_> {
             };
             if !is_note(&name) && seen.is_some_and(|seen| *seen != state) {
                 return refuse!("{name} changed after planning");
+            }
+            let is_replaced = state.is_some() && would.get(&name).is_some_and(|after| *after != state);
+            if seen.is_none() && is_replaced && !is_note(&name) && !name.starts_with(ROLES) && !updated.contains(name.as_str()) {
+                return refuse!("the plan did not say that {name} would be replaced: move it to another place");
             }
             if copied.is_none() {
                 match &state {

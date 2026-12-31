@@ -111,6 +111,37 @@ test('r7 another program, or an update that was cut, is 2 before any check runs'
   }
 }, 60_000)
 
+test('r1 r2 a phase that passes is recorded once, and none passes without a check or without running them', async () => {
+  const root = project(), told = () => existsSync(join(root, '.harness/activity.jsonl')) ? read(root, '.harness/activity.jsonl').trim().split('\n').map((line) => JSON.parse(line)).filter((one) => one.event === 'phase checked') : []
+  const said = () => told().map((one) => `${one.phase} ${one.result}`)
+  await step(root, '--no-brief')
+  tick(root, 'T2')
+  await step(root, '--no-brief', '--no-checks')
+  await step(root, '--no-brief')
+  expect(said()).toEqual(['2 build', '3 done', '3 done'])
+  checks(root, { unit: 'exit 0' })
+  await step(root, '--no-brief')
+  await step(root, '--no-brief')
+  expect(said().slice(3)).toEqual(['2 pass', '3 done', '3 done'])
+  expect(told()[3]).toMatchObject({ v: 1, feature: 'F-1', phases: 3, result: 'pass' })
+  checks(root, { unit: 'exit 1' })
+  await step(root, '--no-brief')
+  checks(root, { unit: 'exit 0' })
+  await step(root, '--no-brief')
+  expect(said().slice(6)).toEqual(['2 checks_failed', '2 pass', '3 done'])
+}, 60_000)
+
+test('r2 a phase that was built beside another one gets its pass too', async () => {
+  const root = project()
+  checks(root, { unit: 'exit 0' })
+  put(root, TASKS, '## Phase 1\n- [ ] **T1** — One\n\n## Phase 2\n- [ ] **T2** — Two\n')
+  await step(root, '--no-brief')
+  tick(root, 'T1', 'T2')
+  await step(root, '--no-brief')
+  const lines = read(root, '.harness/activity.jsonl').trim().split('\n').map((line) => JSON.parse(line))
+  expect(lines.filter((one) => one.result === 'pass').map((one) => one.phase)).toEqual([1, 2])
+}, 60_000)
+
 test('r7 none is chosen among several, a blocked one is not built, and cut records are named', async () => {
   const root = project(), say = async (name, ...more) => { const { code, out, err } = await ask(root, name, ...more); return [code, out, err] }
   for (const name of ['next-phase', 'phase-brief']) {

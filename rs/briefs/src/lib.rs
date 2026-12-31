@@ -15,6 +15,7 @@ mod brief;
 mod copy;
 mod digest;
 mod next;
+mod passed;
 mod phase;
 mod project;
 mod records;

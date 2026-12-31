@@ -30,7 +30,7 @@
         "docs/telemetry.md",
         "docs/context-digest.md"
       ],
-      "settings": ["telemetry", "context_digest.enabled", "activity.enabled", "checks.test_reports"],
+      "settings": ["telemetry", "context_digest.enabled", "activity.enabled", "activity.titles", "checks.test_reports"],
       "commands": ["digest", "report"],
       "listeners": ["telemetry", "activity"]
     },

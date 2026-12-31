@@ -134,14 +134,10 @@ impl Tip {
 }
 
 impl Answers {
-    pub(super) fn tip(&self, root: Option<&str>) -> Found<Option<String>> {
-        let Some(root) = root else { return Ok(None) };
-        if !self.projects.roots()?.iter().any(|listed| listed == root) {
-            return Ok(None);
-        }
+    pub(super) fn tip(&self, root: &str) -> Found<String> {
         let tip = Tip::read(root, self.home.as_deref());
         locked(&self.commits).insert(root.into(), tip.commit.clone());
-        Ok(Some(tip.to_json()))
+        Ok(tip.to_json())
     }
 
     /// The commit last shown for this project, for the later confirmation check.

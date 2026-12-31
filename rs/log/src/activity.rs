@@ -12,7 +12,7 @@ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
 
 use base::error::{Found, Trouble, wrong};
 use base::files::real;
-use base::json::{Json, Value};
+use base::json::{Json, Value, parse_bytes};
 use base::text::{from_os, from_system, path};
 use kernel::events::{Fields, Kind, Listener};
 use kernel::{git_state, optional};
@@ -23,7 +23,7 @@ use crate::turn::Turn;
 
 const FORMAT: i64 = 1;
 /// Bytes of each file.
-const LIMIT: u64 = 2_000_000;
+pub const LIMIT: u64 = 2_000_000;
 /// The time that the cutting of a file can take on a slow disk. With less left it does not begin, for it is never left half done.
 const CUT: Duration = Duration::from_millis(250);
 
@@ -68,7 +68,7 @@ impl Listener for Activity<'_> {
             }
         }
         let file = folder(root, self.turn)?.join(if tests { "tests.jsonl" } else { "activity.jsonl" });
-        append(&file, Value::Dict(line).to_json() + "\n", self.turn)
+        append(&file, Value::Dict(line).to_json() + "\n", self.turn, None)
     }
 }
 
@@ -79,11 +79,16 @@ fn enabled(root: &Path) -> Found<bool> {
     if looked.is_err_and(|error| error.raw_os_error() == Some(Errno::LOOP.raw_os_error())) {
         return Ok(true);
     }
-    Ok(match optional::manifest(root)?.get("activity") {
+    Ok(on(optional::manifest(root)?.get("activity")))
+}
+
+/// What the setting `activity` says.
+pub fn on(activity: Option<&Value>) -> bool {
+    match activity {
         None => true,
         Some(setting @ Value::Dict(_)) => setting.get("enabled").is_none_or(Value::is_true),
         Some(setting) => setting.is_true(),
-    })
+    }
 }
 
 /// `telemetry.agent`, after what `on-agent` puts in `HARNESS_AGENT` when it is not there, not even empty.
@@ -112,7 +117,7 @@ fn now() -> String {
 
 /// Where the log of the repository of `root` is. `git_state::common_folder` asks the same, but its Git has no limit and would stay
 /// behind when the time is over.
-fn folder(root: &Path, turn: &Turn) -> Found<PathBuf> {
+pub fn folder(root: &Path, turn: &Turn) -> Found<PathBuf> {
     let mut git = Command::new("git");
     git.args(["--literal-pathspecs", "-C"]).arg(root).args(["rev-parse", "--git-common-dir"]);
     for (name, _) in env::vars_os().filter(|(name, _)| name.as_bytes().starts_with(b"GIT_")) {
@@ -143,16 +148,30 @@ fn options() -> OpenOptions {
     options
 }
 
-/// Leaves the newest lines, up to half of the limit. In the same file, because another program can have it open.
-fn halve(place: &Path) -> Found<u64> {
+/// Whether a line is from before a moment or from after now, or does not say when it is from. With the date of a clock that was
+/// ahead it would stay too long, and those behind it.
+fn old(line: &[u8], since: &str, now: &str) -> bool {
+    parse_bytes(line).is_none_or(|line| line.get("at").and_then(Value::text).is_none_or(|at| at < since || at > now))
+}
+
+/// Whether the first line is old. It is the oldest one, as each is added at the end.
+fn begins_old(log: &File, since: &str, now: &str) -> Found<bool> {
+    let mut first = [0; 4096];
+    let size = log.read_at(&mut first, 0)?;
+    Ok(size > 0 && first[..size].split(|byte| *byte == b'\n').next().is_none_or(|line| old(line, since, now)))
+}
+
+/// Leaves the lines after the first one from `start`, but the old ones. In the same file, because another program can have it open.
+fn shorten(place: &Path, start: u64, since: Option<&str>, now: &str) -> Found<u64> {
     let mut log = options().write(true).open(place)?;
-    let size = log.seek(SeekFrom::End(0))?;
-    log.seek(SeekFrom::Start(size.saturating_sub(LIMIT / 2)))?;
+    log.seek(SeekFrom::Start(start))?;
     let mut last = Vec::new();
     log.read_to_end(&mut last)?;
     let kept = last.iter().position(|byte| *byte == b'\n').map_or(&[][..], |end| &last[end + 1..]);
+    let lines = kept.split_inclusive(|byte| *byte == b'\n');
+    let kept = lines.filter(|line| since.is_none_or(|since| !old(line, since, now))).collect::<Vec<_>>().concat();
     log.seek(SeekFrom::Start(0))?;
-    log.write_all(kept)?;
+    log.write_all(&kept)?;
     log.set_len(kept.len() as u64)?;
     Ok(kept.len() as u64)
 }
@@ -165,8 +184,9 @@ fn take_back(log: &File, size: u64, written: u64) -> Found<()> {
     Ok(())
 }
 
-/// Adds a line with one write, under the lock of the file. A folder that is a link would take it to another place.
-fn append(place: &Path, mut line: String, turn: &Turn) -> Found<()> {
+/// Adds a line with one write, under the lock of the file, and takes away the lines from before `since`. A folder that is a link would
+/// take it to another place.
+pub fn append(place: &Path, mut line: String, turn: &Turn, since: Option<&str>) -> Found<()> {
     let folder = place.parent().unwrap_or(place);
     if folder.is_symlink() {
         return wrong("the folder of the log is a link");
@@ -181,15 +201,17 @@ fn append(place: &Path, mut line: String, turn: &Turn) -> Found<()> {
     }
     lock(&log, turn)?;
     let full = |size: u64| size + line.len() as u64 >= LIMIT;
-    if full(log.metadata()?.len()) && Instant::now() + CUT > turn.until {
+    let now = now(); // under the lock: no line of another program is from later
+    let aged = since.map_or(Ok(false), |since| begins_old(&log, since, &now))?;
+    if (aged || full(log.metadata()?.len())) && Instant::now() + CUT > turn.until {
         return wrong("there is no time to cut the log");
     }
     let Some(_writing) = turn.may_write() else {
         return Err(Trouble::Late("the time is over".into()));
     };
     let mut size = log.metadata()?.len();
-    if full(size) {
-        size = halve(place)?;
+    if aged || full(size) {
+        size = shorten(place, if full(size) { size.saturating_sub(LIMIT / 2) } else { 0 }, since, &now)?;
     }
     if size > 0 {
         let mut last = [0];
@@ -208,4 +230,4 @@ fn append(place: &Path, mut line: String, turn: &Turn) -> Found<()> {
 
 #[cfg(test)]
 #[path = "../tests/unit/activity.rs"]
-mod tests;
+pub mod tests;

@@ -1,6 +1,6 @@
 // The charts: bars that lie, for names, and that stand, for a time. One axis from zero, and each value by pointer and by keyboard:
 // a chart is one stop of Tab, and the arrows go along its bars.
-import { el, icon, sum } from './draw.js';
+import { byId, el, heed, icon, seek, sum } from './draw.js';
 import { dateOf } from './text.js';
 
 const DAY = 86400;
@@ -63,10 +63,10 @@ export function standing(id, name, all) {
 
 /* The value of a bar */
 
-const bar = () => held && document.querySelector(`[data-chart="${held.id}"] [data-at="${held.at}"]`);
+const bar = () => held && seek(`[data-chart="${held.id}"] [data-at="${held.at}"]`);
 
 function tell(node) {
-  const tip = document.getElementById('tip');
+  const tip = byId('tip');
   if (tip.of === node && !tip.hidden) return;
   tip.hidden = !node;
   tip.of = node;
@@ -90,11 +90,11 @@ function hold(chart_, at) {
 }
 
 export function values() {
-  document.addEventListener('pointermove', (event) => tell(event.target.closest?.('[data-tip]')));
-  document.addEventListener('scroll', () => held || tell(null), { passive: true });
-  document.addEventListener('focusin', ({ target }) => hold(target.matches('[data-chart]:focus-visible') ? target : null, 0));
-  document.addEventListener('focusout', () => hold(null));
-  document.addEventListener('keydown', (event) => {
+  heed('pointermove', (event) => tell(event.target.closest?.('[data-tip]')));
+  heed('scroll', () => held || tell(null), { passive: true });
+  heed('focusin', ({ target }) => hold(target.matches('[data-chart]:focus-visible') ? target : null, 0));
+  heed('focusout', () => hold(null));
+  heed('keydown', (event) => {
     const step = { ArrowRight: 1, ArrowDown: 1, ArrowLeft: -1, ArrowUp: -1, Home: -Infinity, End: Infinity }[event.key];
     if (event.key === 'Escape') tell(null);
     if (!step || !event.target.dataset?.chart || event.metaKey || event.ctrlKey || event.altKey) return;

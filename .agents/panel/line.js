@@ -1,5 +1,6 @@
 // The view Line: each piece of work in its station, from the idea to main, now or at a past moment, and what happened up to then.
-import { dotted, el, icon, press, rich, svg } from './draw.js';
+import * as chain from './chain.js';
+import { dotted, el, enter, happened, icon, press, rich, svg } from './draw.js';
 import { axis, GOING, KINDS, percent, pieces, placed, plain } from './place.js';
 import { clockwork, page } from './play.js';
 import { STAGES } from './projects.js';
@@ -15,16 +16,44 @@ const EVENTS = { 'spec started': 'doc', 'approval recorded': 'person', 'feature 
   'review started': 'eye', 'review recorded': 'eye', 'faults finished': 'warn', 'merge finished': 'cross', 'action finished': 'person' };
 const STATUS = { pending: 'pending', spec_ready: 'approval', in_progress: 'building', done: 'main', blocked: 'blocked' };
 
+const APART = ['faults finished', 'work stopped', 'action finished']; // what no step of a chain says
+
 const whole = new Set(); // lists that the person opened
 const past = new Map(); // folder -> { mark, timeline }
 let made = {}; // what is worked out of an answer
 let drawn = 0;
 const time = clockwork('line', () => made);
 export const { acts, stop } = time;
+Object.assign(acts, chain.acts);
 acts['line-more'] = ({ list }) => { if (!whole.delete(list)) whole.add(list); };
+const pick = acts['line-pick'];
+/** Another piece begins without a step open. */
+acts['line-pick'] = (given) => {
+  chain.choose();
+  pick(given);
+  if (time.picked) asks(page.last());
+};
+/** From another view: the chain of a feature, now, with a step open or none. */
+acts['line-open'] = ({ root, feature, step }) => {
+  if (!time.has({ root })) time.chosen.clear();
+  stop();
+  [time.at, time.picked] = [null, `${root}\n${feature}`];
+  chain.choose(step);
+  chain.arrive();
+  enter('line');
+};
+
+/** The chain of the feature that is open first, and those of the features under way. */
+function asks({ projects }) {
+  const [root, key] = (time.picked || '').split('\n');
+  const project = projects.find((one) => one.root === root);
+  const item = project?.features.find((one) => one.key === key);
+  chain.follow(projects.filter((one) => one.moments), item && [project, item]);
+}
 
 /** Asks for what happened, only when some project says that it is another. */
 export async function history(data) {
+  asks(data);
   if (data.projects.every((one) => !one.moments || past.get(one.root)?.mark === one.past)) return;
   const said = await page.get('/line');
   for (const { root, timeline } of said?.projects || []) {
@@ -35,15 +64,18 @@ export async function history(data) {
 
 function model(data, now) {
   const key = [...time.chosen].join('\n');
-  if (made.data === data && made.key === key) return;
+  if (made.data === data && made.key === key && made.turn === chain.turn) return;
   const all = data.projects.filter((one) => one.moments);
   const shown = all.filter(time.has);
-  const told = shown.map((project) => [project, past.get(project.root)?.timeline || []]);
-  const work = told.flatMap(([project, timeline]) => pieces(project, timeline, now));
+  const told = shown.map((project) => {
+    const held = chain.held(project); // what went into the branch of a feature is of that feature
+    return [project, (past.get(project.root)?.timeline || []).map((one) => (one.event === 'merge' && held.has(one.branch) ? { ...one, kind: 'feature', features: [held.get(one.branch)] } : one)), held];
+  });
+  const work = told.flatMap(([project, timeline, held]) => pieces(project, timeline, now, held));
   const feed = told.flatMap(([project, timeline]) => timeline.map((one, index) => ({ ...one, project, id: `${project.root}\n${index}` }))).sort((one, other) => one.at - other.at);
   const starts = work.flatMap((one) => one.path.map(({ from }) => from));
   const scale = axis([...feed.map((one) => one.at), ...starts, now].filter((one) => one !== null && one <= now), GAP);
-  made = { ...scale, data, key, all, shown, work, feed, events: feed.map((one) => one.at), live: true };
+  made = { ...scale, data, key, turn: chain.turn, all, shown, work, feed, events: feed.map((one) => one.at), live: true };
   made.strip = strip(feed, scale);
 }
 
@@ -59,18 +91,18 @@ function strip(feed, { points, x }) {
     names.push(svg('text', { x: place(one), y: 62, class: [names.length % 2 && 'odd', (names.length % 4 || last > 0.6) && 'few'].filter(Boolean).join(' ') }, name));
   }
   const mark = (one, kind, y, width, height) => svg('rect', { class: kind, x: place(one.at), y, width, height });
-  return svg('svg', { 'aria-hidden': 'true', 'data-key': `strip-${drawn++}` }, names, feed.map((one) => (one.event === 'merge' ? svg('circle', { class: one.kind, cx: place(one.at), cy: ROWS[one.kind], r: 3.5 })
+  return svg('svg', { 'data-key': `strip-${drawn++}` }, names, feed.map((one) => (one.event === 'merge' ? svg('circle', { class: one.kind, cx: place(one.at), cy: ROWS[one.kind], r: 3.5 })
     : one.event !== 'verification' ? mark(one, 'tick', 42, 1.5, 4) : one.result === 'pass' ? mark(one, 'good', 41, 3, 5) : mark(one, 'bad', 47, 3, 5))));
 }
 
-export function tasks(item) {
+function tasks(item) {
   const [done, all] = (item?.phases || []).reduce((sum, one) => [sum[0] + one.done, sum[1] + one.tasks], [0, 0]);
   return all > 0 && [el('small', say('tasks', { done, all })), el('i.progress', { look: { '--x': done / all } })];
 }
 
 function piece([one, { source, blocked, stage }]) {
   const card = GOING.includes(stage);
-  const words = [say(`kind.${one.kind}`), blocked && say('stage.blocked'), stage === 'ready' && say('stage.ready'), source === 'deduced' && say('source.deduced')].filter(Boolean).join(', ');
+  const words = dotted(say(`kind.${one.kind}`), blocked && say('stage.blocked'), stage === 'ready' && say('stage.ready'), source === 'deduced' && say('source.deduced'));
   return el('li', { 'data-key': one.id, 'data-fly': one.id }, time.pick(one.id, { class: `piece${card ? ' card' : ''}${source === 'deduced' ? ' deduced' : ''}`,
     title: dotted(one.name, one.title, words) },
   icon(KINDS[one.kind], one.kind), el('span', el('b', card ? one.title : one.name || one.title), card && el('small', one.name || say(`kind.${one.kind}`)),
@@ -114,21 +146,22 @@ function told(one) {
     reason: say(`reason.${one.reason || 'other'}`) }) : one.event; // a later version can add one
 }
 
-function feed() {
-  const seen = made.feed.filter((one) => time.at === null || one.at <= time.at).slice(-FEED).reverse();
-  return [el('h2', say('feed')), seen.length ? el('ol.feed', seen.map((one) => {
+/** What happened; with `only`, those that it lets through, or nothing. */
+function feed(title = say('feed'), only = null) {
+  const seen = made.feed.filter((one) => (time.at === null || one.at <= time.at) && (!only || only(one))).slice(-FEED).reverse();
+  if (only && !seen.length) return null;
+  return [el('h2', title), seen.length ? el('ol.feed', seen.map((one) => {
     const good = one.result === 'pass';
-    const about = one.event === 'merge' ? [say(`kind.${one.kind}`), one.source && say('source.deduced')].filter(Boolean).join(', ') : one.features.map((key) => one.project.features.find((item) => item.key === key)?.title || key).join(', ');
-    return el('li', { 'data-key': one.id }, one.event === 'merge' ? icon(KINDS[one.kind], one.kind) : one.event === 'verification' ? icon(good ? 'check' : 'cross', good ? 'good' : 'bad') : icon(EVENTS[one.event] || 'work'),
-      el('div', el('b', told(one)), el('small', dotted(about, made.shown.length > 1 && one.project.name, momentOf(one.at)))));
+    const about = one.event === 'merge' ? dotted(say(`kind.${one.kind}`), one.source && say('source.deduced')) : one.features.map((key) => one.project.features.find((item) => item.key === key)?.title || key).join(', ');
+    return happened(one.id, one.event === 'merge' ? icon(KINDS[one.kind], one.kind) : one.event === 'verification' ? icon(good ? 'check' : 'cross', good ? 'good' : 'bad') : icon(EVENTS[one.event] || 'work'),
+      told(one), dotted(!only && about, !only && made.shown.length > 1 && one.project.name, momentOf(one.at)));
   })) : el('p', say('source.null'))];
 }
 
 const detail = (one) => [time.back('feed'), el('h2', { tabindex: -1 }, opens(one.project, { feature: one.item?.key }, one.title)),
   el('p', dotted(say(`kind.${one.kind}`), one.name, one.project.name)),
-  el('ol.feed', one.path.map((step) => el('li', icon(STAGES.find(([name]) => name === step.stage)[1]), el('div', el('b', say(`stage.${step.stage}`)),
-    el('small', step.from === null ? say('source.null') : [momentOf(step.from), ' · ', say(`source.${step.source}`)]))))),
-  one.kind === 'feature' && el('p', tasks(one.item))];
+  el('ol.feed', one.path.map((step) => happened(step.stage, icon(STAGES.find(([name]) => name === step.stage)[1]), say(`stage.${step.stage}`),
+    step.from === null ? say('source.null') : [momentOf(step.from), ' · ', say(`source.${step.source}`)])))];
 
 export function line(data, now) {
   model(data, now);
@@ -139,14 +172,15 @@ export function line(data, now) {
   const blocked = known.filter(([, where]) => where.blocked && GOING.includes(where.stage)).length;
   const lost = found.length - known.length;
   const number = (stage) => features.filter((one) => one === stage).length;
-  const pick = work.find((one) => one.id === time.picked);
+  const picked = work.find((one) => one.id === time.picked);
+  const open = picked?.kind === 'feature' && picked;
   const when = time.at === null ? say('now') : momentOf(time.at);
   return [el('div.time', el('div.top-line',
     el('h1.say', rich([say('line.say', { when, going: features.filter((one) => GOING.includes(one)).length, blocked: blocked ? count('line.blocked', blocked) : '', main: number('main') }),
       number('approval') ? count('line.approval', number('approval')) : '', number('ready') ? count('line.ready', number('ready')) : '',
-      lost ? say('line.lost', { n: lost }) : ''].join(''))), time.chips(all),
-    el('ul.legend', Object.keys(KINDS).map((kind) => el('li', icon(KINDS[kind], kind), say(`kind.${kind}`), ' ', el('b', known.filter(([one]) => one.kind === kind).length))))),
-  el('div.ground', { 'data-ground': 'line' }, el('ol.stations', STATIONS.map((one) => station(one, found))), !all.length && el('p', say('line.none')), unplaced(found.filter(([, where]) => !where.stage))),
+      lost ? say('line.lost', { n: lost }) : ''].join(''))), time.chips(all)),
   made.feed.length > 0 && time.bar(say('line.history'), when, time.at === null ? 1 : x(time.at), drawing.isConnected ? svg('svg', { 'data-key': drawing.dataset.key, 'data-kept': 'yes' }) : drawing),
-  el('aside.aside', pick ? detail(pick) : feed()))];
+  !open && el('ul.legend', Object.keys(KINDS).map((kind) => el('li', icon(KINDS[kind], kind), say(`kind.${kind}`), ' ', el('b', known.filter(([one]) => one.kind === kind).length)))),
+  el('div.ground', { 'data-ground': 'line' }, open ? chain.chain(open, time, now) : [el('ol.stations', STATIONS.map((one) => station(one, found))), !all.length && el('p', say('line.none')), unplaced(found.filter(([, where]) => !where.stage))]),
+  el('aside.aside', open ? chain.beside(open, time, now, feed(say('chain.also'), (one) => APART.includes(one.event) && one.project.root === open.project.root && one.features.includes(open.item.key))) : picked ? detail(picked) : feed()))];
 }

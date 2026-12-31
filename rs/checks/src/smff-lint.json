@@ -1,0 +1,10 @@
+{
+  "id": "cargo-lint-on-edit",
+  "when": ["edit"],
+  "paths": ["rs/**/*.rs", "rs/Cargo.toml", "rs/**/Cargo.toml", "rs/Cargo.lock", "rs/*clippy.toml", "rs/**/*clippy.toml"],
+  "command": [
+    "cargo", "clippy", "--quiet", "--locked", "--offline", "--manifest-path", "rs/Cargo.toml",
+    "{owners:cargo}", "--all-targets", "--no-deps", "--", "-D", "warnings", "-F", "unsafe-code"
+  ],
+  "required": false
+}

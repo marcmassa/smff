@@ -10,7 +10,7 @@ use std::time::{Duration, Instant};
 use crate::answers::Answers;
 use crate::clock::now;
 use crate::http::{Asked, Request, SECRET, date, post, read, reason, split, value};
-use crate::json::{Json, Object, Value};
+use crate::json::{Json, Value};
 use crate::projects::Projects;
 use crate::sync::{guarded, locked};
 use crate::trouble::{Found, words, wrong};
@@ -320,13 +320,7 @@ fn data(answers: &Answers, path: &str, values: &[Option<String>]) -> Answer {
     match answers.answer(path, values) {
         Ok(Some(said)) => Answer(200, JSON, said.into_bytes()),
         Ok(None) => Answer::only(404),
-        Err(trouble) => {
-            let mut said = String::new();
-            let mut object = Object::new(&mut said);
-            object.put("why", trouble.said());
-            object.end();
-            Answer(400, JSON, said.into_bytes())
-        }
+        Err(trouble) => Answer(400, JSON, crate::values::dict!("why" => trouble.said()).to_json().into_bytes()),
     }
 }
 

@@ -7,6 +7,29 @@ beforeAll(() => { ready() }, 280_000)
 const CHECK = { id: 'x', command: ['true', 'é☃🐚', '\t"\\\n'], paths: ['a.txt'] }
 const checks = (at, ...more) => at.smff('project-checks', ...more)
 
+beside('clippy_on_edit_is_local_to_the_smff_checkout', async () => {
+  await using at = world()
+  at.setup([])
+  const file = 'rs/sample/src/lib.rs'
+  at.write(file, 'pub fn run() {}')
+  at.write('rs/Cargo.toml', '[workspace]')
+  at.write('../tools/cargo', '#!/bin/sh\necho "$*" >> called\n', 0o755)
+  const edit = (name) => at.smff('on-edit', '--hook-input', '--reply-json', {
+    input: JSON.stringify({ tool_input: { file_path: at.path(name) } }),
+  })
+  await edit('readme.md')
+  expect(at.has('called')).toBe(false)
+  expect((await edit('rs/Cargo.toml')).out).toBe('{}\n')
+  expect(at.read('called')).toContain('clippy --quiet --locked --offline --manifest-path rs/Cargo.toml')
+  rmSync(at.path('called'))
+  await edit(file)
+  expect(at.has('called')).toBe(false)
+  at.write('.harness/installed.json', '{}')
+  at.write(file, 'pub fn changed() {}')
+  await edit(file)
+  expect(at.has('called')).toBe(false)
+})
+
 beside('a_kept_pass_that_is_wrong_cut_linked_or_too_large_is_no_pass', async () => {
   await using at = world()
   at.write('a.txt', 'a\n')

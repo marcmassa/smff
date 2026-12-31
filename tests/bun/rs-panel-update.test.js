@@ -1,8 +1,11 @@
 // FEAT-025, phase 43: a project is updated from the panel by the plan that was read, and undone. The checkout is a copy with a main line of its own.
 import { afterAll, beforeAll, expect, test } from 'bun:test'
-import { cpSync, appendFileSync, mkdirSync, readFileSync, writeFileSync } from 'node:fs'
+import { cpSync, appendFileSync, mkdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { SMFF, begin, end, git, open, person } from './rs-panel.js'
+import { digest } from './program.js'
+import { SMFF, begin, end, git, open, person, program } from './rs-panel.js'
+
+const INVENTORY = '.harness/installed.json', SCENARIOS = 'docs/team-policy/scenarios.json'
 
 beforeAll(begin, 280_000)
 afterAll(end)
@@ -31,9 +34,25 @@ test('r3 an update applies the plan that was read, and nothing when the project,
 
   mkdirSync(dirname(who.kept), { recursive: true })
   writeFileSync(who.kept, JSON.stringify({ version: 1, projects: [checkout, project] }))
-  const { send, act, yes, ended } = await open({ ...who, shop: checkout })
+  // The program is in the store and starts in the checkout, as from its launcher.
+  const { send, act, yes, ended } = await open({ env, home: checkout, shop: checkout }, undefined, join(env.SMFF_PROGRAMS, digest(readFileSync(program))))
   const look = async (what) => (await send(`/${what}?project=${encodeURIComponent(project)}`)).said
+  // What the main line never had is of a newer one, but for what only an export wrote.
+  const record = readFileSync(join(project, INVENTORY), 'utf8')
+  const installed = (name) => {
+    const said = JSON.parse(readFileSync(join(project, INVENTORY), 'utf8'))
+    mkdirSync(dirname(join(project, name)), { recursive: true })
+    writeFileSync(join(project, name), name)
+    said.files[name] = { ownership: 'framework', sha256: digest(name) }
+    writeFileSync(join(project, INVENTORY), JSON.stringify(said))
+  }
+  installed('docs/later.md')
+  expect(await look('plan')).toMatchObject({ why: 'ahead', plan: null })
+  rmSync(join(project, 'docs/later.md'))
+  writeFileSync(join(project, INVENTORY), record)
+  installed(SCENARIOS)
   const plan = await look('plan')
+  expect(plan.files.gone.map((one) => one.path)).toEqual([SCENARIOS])
   expect(plan).toMatchObject({ why: null, files: { change: [{ path: DOC }], different: [] } })
   expect(plan.plan).toMatch(/^[0-9a-f]{64}$/)
   const update = (from) => act('update', project, { release: from.release, plan: from.plan })

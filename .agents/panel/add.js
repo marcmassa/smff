@@ -2,9 +2,9 @@
 import { decide, go, ready, sheet, steps } from './act.js';
 import { called, listed as names, nameOf, others, page, theirs } from './act-known.js';
 import { because, chips, p, pill, plain, typed, warn } from './act-parts.js';
-import { chip, el, fold, icon, remark } from './draw.js';
+import { chip, el, fold, heed, icon, remark, seek, ticking } from './draw.js';
 import { plugged } from './play.js';
-import { clock, count, has, say } from './text.js';
+import { count, has, say } from './text.js';
 
 let text = ''; // that is written
 let asking = null; // { text, since }: the last look that was asked for
@@ -85,7 +85,7 @@ steps.add = (now) => {
     el('div.form', el('label', { for: 'folder' }, say('add.folder')), el('input', { id: 'folder', type: 'text', 'data-folder': 'yes', autocomplete: 'off', spellcheck: 'false', placeholder: '~/code/shop', 'aria-describedby': 'folder-how', value: text }),
       el('p.by', { id: 'folder-how' }, say('add.how')),
       chips(pill('add-look', { class: all.length ? 'pill' : 'pill main', 'aria-disabled': off }, say('add.look')), pill('add-search', { 'aria-disabled': off }, say('add.search')))),
-    el('section.part', { 'data-key': 'result' }, busy() ? el('h3', { role: 'status' }, say('live.reading'), ' ', el('time', { 'data-since': asking.since }, clock(now - asking.since)))
+    el('section.part', { 'data-key': 'result' }, busy() ? el('h3', { role: 'status' }, say('live.reading'), ' ', ticking(asking.since, now))
       : result ? answered(result) : [p('add.home.why'), chips(pill('add-home', {}, say('add.home')))])],
   all.length > 0 && pill('add-sure', { class: 'pill main' }, say('act.name.add'), all.length > 1 && ` (${all.length})`, '…')];
 };
@@ -149,17 +149,17 @@ export const acts = {
   },
   'add-see'({ root }) {
     sheet().close();
-    const row = document.querySelector(`[data-do=open][data-root="${CSS.escape(root)}"]`);
+    const row = seek(`[data-do=open][data-root="${CSS.escape(root)}"]`);
     if (row?.getAttribute('aria-expanded') === 'false') row.click();
     row?.focus();
   },
 };
 
 export function listen() {
-  document.addEventListener('input', ({ target }) => {
+  heed('input', ({ target }) => {
     if (!target.dataset?.folder) return;
     write(target.value);
     page.draw();
   });
-  document.addEventListener('keydown', ({ key, target, isComposing }) => key === 'Enter' && target.dataset?.folder && !isComposing && ask('folder'));
+  heed('keydown', ({ key, target, isComposing }) => key === 'Enter' && target.dataset?.folder && !isComposing && ask('folder'));
 }

@@ -429,7 +429,7 @@ pub fn select_reporting(
         }
         whole(args, Some(Trouble::Other(format!("cargo metadata: {error}"))))
     };
-    let data = match cargo::metadata(root) {
+    let data = match cargo::metadata(root, &args) {
         Ok(data) => data,
         Err(error) => return fallback(args, error),
     };

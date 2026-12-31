@@ -3,9 +3,9 @@
 use std::collections::HashSet;
 use std::ffi::OsString;
 
-use super::{Answers, Written};
+use super::{Answers, Written, rows, written};
 use crate::files::{is_folder, join, real, responds};
-use crate::json::{Json, Object, Value};
+use crate::json::{Json, Value};
 use crate::raw::Raw;
 use crate::trouble::Found;
 use crate::values::dict;
@@ -67,37 +67,25 @@ impl Answers {
                 (root, log.map(str::to_owned), known)
             })
             .collect();
-        let projects = crate::sync::each(&projects, |(root, log, known)| {
+        let projects = rows(&projects, |(root, log, known), object| {
             let mine = log.as_ref().map(|log| Orders::read(&paths, log)).unwrap_or_default();
             let folders = known.as_ref().map(|read| folders(&read.raw)).unwrap_or_default();
-            let mut row = String::new();
-            let mut object = Object::new(&mut row);
             object.put("root", root).put("folders", &folders).put("orders", &mine.rows);
-            mine.put_problems(&mut object);
-            object.end();
-            row
+            mine.put_problems(object);
         });
-        let mut answer = String::new();
-        let mut object = Object::new(&mut answer);
-        object.put("projects", &projects.iter().map(|row| Written(row)).collect::<Vec<_>>());
-        object.put("clis", &self.help.known(excluded)).put("minutes", &60_i64).put("longest", &1440_i64);
-        object.end();
-        Ok(answer)
+        Ok(written(|object| {
+            object.put("projects", &Written(&projects)).put("clis", &self.help.known(excluded));
+            object.put("minutes", &60_i64).put("longest", &1440_i64);
+        }))
     }
 
-    pub(super) fn order(&self, root: Option<&str>, id: Option<&str>) -> Found<Option<String>> {
-        let Some((root, id)) = root.zip(id) else { return Ok(None) };
-        let roots = self.projects.roots()?;
-        if !roots.iter().any(|one| one == root) {
-            return Ok(None);
-        }
-        let Some(known) = self.projects.known(root) else { return Ok(None) };
+    pub(super) fn order(&self, root: &str, id: Option<&str>) -> Found<Option<String>> {
+        let Some((id, known)) = id.zip(self.projects.known(root)) else { return Ok(None) };
         let Some(log) = place(&known.raw) else { return Ok(None) };
         if id.contains('\0') || id.chars().count() != 22 {
             return Ok(None);
         }
-        let excluded = self.projects.excluded(&roots);
-        let paths = excluded.paths(&[]);
+        let paths = self.projects.excluded(&self.projects.roots()?).paths(&[]);
         let said = one(&paths, log, id)?;
         Ok((said != Value::Null).then(|| said.to_json()))
     }
