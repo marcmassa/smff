@@ -4,9 +4,10 @@ bun_tests() {
 	command -v bun >/dev/null || { echo "bun is not on this machine: these tests need it (https://bun.sh)" >&2; exit 2; }
 	(cd "$ROOT_DIR" && bun test --timeout 60000 "${@/#/./tests/bun/}")
 }
-# The same, each file in a process of its own and four at once: for tests that wait for one command after another. What each one says comes
-# whole, when it ends.
+# The same, each file in a process of its own and up to four at once, on half of the cores as ./check.sh: for tests that wait for one
+# command after another. What each one says comes whole, when it ends.
 bun_beside() {
 	command -v bun >/dev/null || { echo "bun is not on this machine: these tests need it (https://bun.sh)" >&2; exit 2; }
-	(cd "$ROOT_DIR" && printf '%s\n' "$@" | xargs -P 4 -I '{}' bash -c 'said=$(bun test --timeout 60000 "./tests/bun/$1" 2>&1); code=$?; printf "%s\n" "$said"; exit $((code != 0))' - '{}')
+	local half=$(($(getconf _NPROCESSORS_ONLN) / 2))
+	(cd "$ROOT_DIR" && printf '%s\n' "$@" | xargs -P $((half < 1 ? 1 : half > 4 ? 4 : half)) -I '{}' bash -c 'said=$(bun test --timeout 60000 "./tests/bun/$1" 2>&1); code=$?; printf "%s\n" "$said"; exit $((code != 0))' - '{}')
 }
