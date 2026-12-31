@@ -45,7 +45,8 @@ fn folders() -> Found<Vec<PathBuf>> {
         }
         match fs::read_link(item.path().join("cwd")) {
             Ok(path) => paths.push(path),
-            Err(e) if e.kind() == ErrorKind::NotFound => (),
+            // One with more rights than ours hides it, as `systemd --user` always does: no agent, nor what it starts, is so.
+            Err(e) if matches!(e.kind(), ErrorKind::NotFound | ErrorKind::PermissionDenied) => (),
             Err(e) => return Err(e.into()),
         }
     }

@@ -84,7 +84,7 @@ export async function liveResources({ who, page }) {
   for (const theme of ['light', 'dark']) {
     await page.ask('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] })
     await until(() => page.see(`getComputedStyle(document.documentElement).colorScheme === '${theme}' || matchMedia('(prefers-color-scheme: ${theme})').matches`))
-    expect(await page.see(`[document.documentElement.scrollWidth, ...[...document.querySelectorAll('.room, .room .copy, .room .use')].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className)]`)).toEqual([360])
+    expect(await page.see(`[document.documentElement.scrollWidth - document.documentElement.clientWidth, ...[...document.querySelectorAll('.room, .room .copy, .room .use')].filter(el => el.scrollWidth > el.clientWidth + 1).map(el => el.className)]`)).toEqual([0])
   }
   await focused(page, '[data-do=room-stop]')
   await key(page)
@@ -204,7 +204,7 @@ export async function reviewCopies() {
   await page.shows('Subagentes por estado', '#view')
   await page.press('[data-do=room-open]')
   await page.shows('Otros archivos que Git ignora (1)', row(keep))
-  expect(await page.see('document.documentElement.scrollWidth')).toBe(360)
+  expect(await page.see('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBe(0)
   const examples = ['not listed', 'an order already runs in folder', 'confirm ignored files with --with-ignored', 'Permission denied (os error 13)']
   await page.see(`window.real = window.fetch; window.fetch = (path, options) => path.startsWith('/room?') ? Promise.resolve(Response.json({
     error: 'measurement interrupted', done: true, total: 0, sessions: [], age: null,
