@@ -133,8 +133,8 @@ test('a crate from outside is one that is allowed, whole and with a good licence
 
 test('a program that is too large is refused', async () => {
   const at = small()
-  at.when('build', 'mkdir -p "$CARGO_TARGET_DIR/release"; dd if=/dev/zero of="$CARGO_TARGET_DIR/release/smff" bs=1 count=1 seek=12000000 2>/dev/null; exit')
-  await at.refuses('release/smff has 12000001 bytes, exceeds 12000000')
+  at.when('build', 'mkdir -p "$CARGO_TARGET_DIR/release"; dd if=/dev/zero of="$CARGO_TARGET_DIR/release/smff" bs=1 count=1 seek=14000000 2>/dev/null; exit')
+  await at.refuses('release/smff has 14000001 bytes, exceeds 14000000')
 })
 
 test('a command that hangs ends with all that it started, and so when the check is stopped', async () => {

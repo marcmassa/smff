@@ -45,4 +45,5 @@ unused_dependencies = "allow"
 [profile.release]
 # A sixth less of the program, for twice the time of its build.
 codegen-units = 1
+opt-level = 2
 strip = true

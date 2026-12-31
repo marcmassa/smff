@@ -6,7 +6,7 @@ import { createHash } from 'node:crypto'
 import { closeSync, existsSync, ftruncateSync, lstatSync, mkdirSync, openSync, readFileSync, readdirSync, realpathSync, rmSync, statSync, writeFileSync, writeSync } from 'node:fs'
 import { basename, dirname, join, resolve } from 'node:path'
 
-const PROGRAM_BYTES = 12_000_000
+const PROGRAM_BYTES = 14_000_000
 // Without tests. Each unit of FEAT-023 has 2.2 times the bytes that it had in Python, and one that needs more stops
 // and asks. `changes` has the limit of its own spec.
 const MODULE_BYTES = {

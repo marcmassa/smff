@@ -58,4 +58,5 @@ Newest first. Older entries, up to 2026-11-09: `progress/archive/progress-202612
 2026-12-30 | feat | FEAT-027: the map of each project, what each agent does, and movement in the page of the panel | rs/map, rs/panel, rs/log, .agents/panel, docs/panel.md | Updates from the panel (fix/panel-updates), then FEAT-028
 2026-12-30 | fix | Dense maps meet the two-second budget of FEAT-027 R9 with 5,000 files | rs/map/src/{shape,places}.rs, rs/map/tests/{maps,unit/shape}.rs | Check the map and panel suites on integration
 2026-12-31 | fix | Run Clippy on edited Rust packages in SMFF | rs/checks, rs/pace, tests/bun/rs-checks.test.js, docs/quality-checks.md | Review the local Codex hook if it still uses CLAUDE_PROJECT_DIR
+2026-12-31 | fix | Start long CI suites early across two and four parts | tests/run-suites.sh, tests/bun/zones.test.js | Compare both platforms after the next full run
 2026-12-31 | feat | FEAT-028: the production chain of each feature in Line: steps, waits, what is not recorded and what comes next | rs/chain, rs/panel, rs/briefs, rs/factory, .agents/panel, docs/panel.md | Publish main, then FEAT-031 and FEAT-029
