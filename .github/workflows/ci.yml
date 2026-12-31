@@ -2,6 +2,8 @@ name: Framework validation
 
 on:
   push:
+    # Each of these has a pull request, which runs the same.
+    branches-ignore: ['publish/**']
   pull_request:
 
 permissions:
