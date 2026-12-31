@@ -124,13 +124,15 @@ const send = () => once(async (here) => {
   const [seen, before] = [({ command, text, open: there, why, tasks }) => JSON.stringify([command, text, there, why, tasks]), ready.filter((one) => !one.why)];
   const now = await confirmed(before);
   if (!here()) return null;
+  if (others[before[0]?.action]?.needs?.(before)) return show('sure');
   const codes = now.map((one) => one.code);
   ready = now;
   const changed = now.filter((one, at) => seen(one) !== seen(before[at]));
   if (changed.length) news = { changed };
   else {
     keep(codes);
-    now.forEach(({ code, action, root, command }) => sent.set(code, { id: code, action, project: root, command, state: 'waiting', sent: Math.floor(Date.now() / 1000), fresh: true }));
+    now.forEach(({ code, action, root, command, seen, given }) => sent.set(code, { id: code, action, project: root, command,
+      copy: given.copy && { path: given.copy, branch: seen.branch }, state: 'waiting', sent: Math.floor(Date.now() / 1000), fresh: true }));
     const { why } = await page.tell('/act', { codes });
     const may = !why || why === 'silent'; // without an answer, it may have arrived
     if (may && here()) {
@@ -189,7 +191,7 @@ async function follow(began) {
 
 const main = (act, ...said) => pill(act, { class: 'pill main', 'aria-disabled': sending || (step === 'sure' && waits()) || null }, said);
 
-const titled = (one, which) => `${nameless(kindOf(one))}: ${(ofFeature(one) && about(one)) || listed(which)}`;
+const titled = (one, which) => others[one.action]?.title?.(which) || `${nameless(kindOf(one))}: ${(ofFeature(one) && about(one)) || listed(which)}`;
 
 function card(root) {
   const runs = doing(root);
@@ -216,14 +218,14 @@ function ending(one, moment) {
   const [fine, over] = [good(one), !live(one)];
   const [seen, mute] = [looks.get(project), cut && !over];
   const [ours, now] = [decides(one), over && !decides(one) && !plans(one) && !['refused', 'pass'].includes(state) && !lasting().some((other) => other.project === project && other.since > began) && (seen ? truth(one, seen) : 'checking')];
-  return el('section.part', { 'data-key': id }, el('h3', named(project)),
+  return el('section.part', { 'data-key': id }, el('h3', others[action]?.label?.(sent.get(id)?.copy || one.result) || named(project)),
     el('p.strong', icon(mute ? 'unknown' : !over ? 'work' : well(one) ? 'check' : 'warn', mute ? null : state === 'running' ? 'turning' : well(one) ? 'good' : null), el('span', nameless(action), ': ',
       mute ? say(one.pid ? 'act.off.running' : 'act.off.waiting') : how(one),
       !mute && state === 'running' && began && [' ', ticking(began, Date.now() / 1000)])),
     over && why && el('p', because(why, action)), why === 'large' && typed(command.replace(/ --json$/, '')), state === 'refused' && opened(seen?.open),
     ours ? over && settled(one, moment) : state === 'pass' && !plans(one) && outcome(one), now && p(`act.now.${now}`),
     now && action === 'undo' && output?.includes('--overwrite-edits') && [p('act.overwrite'), typed(`${command} --overwrite-edits`)],
-    output && state !== 'pass' && [by('act.output'), pre(output)],
+    output && state !== 'pass' && !(others[action]?.label && one.result) && [by('act.output'), pre(output)],
     command && fold('command', say('act.whole'), typed(command)),
     over && step === 'went' && (ours ? onward(one) : el('div.chips', pill('act-project', { 'data-root': project, 'data-id': plans(one) ? id : null }, say(now === 'half' ? 'act.repair' : 'act.see')))));
 }
@@ -241,9 +243,11 @@ export const steps = {
   sure(now) {
     const [kind, all] = [kindOf(ready[0]), ready.filter((one) => one.command)];
     const sure = all.length;
+    const needs = others[kind]?.needs?.(all);
     return [titled(ready[0], ready.map((one) => one.root)), [news && el('div.asked', { role: 'status' }, because(news.changed ? 'again' : news),
       ready.length > 1 && news.changed?.map(({ root }) => el('p', named(root)))), sure > 0 && others[kind]?.first?.(), applies({ action: kind }) && meant(all.map((one) => one.seen.modules)), ready.map((one) => certain(one, named(one.root), looks.get(one.root)?.open, now))],
-      [pill(!decides(ready[0]) ? 'act-look' : ofFeature(ready[0]) || others[kind] ? others[kind]?.back || 'act-close' : 'act-tip-look', {}, say(sure ? 'act.no' : 'act.again')), sure > 0 && main('act-send', nameless(kind, sure))]];
+      [needs && el('p', { role: 'status' }, needs), pill(!decides(ready[0]) ? 'act-look' : ofFeature(ready[0]) || others[kind] ? others[kind]?.back || 'act-close' : 'act-tip-look', {}, say(sure ? 'act.no' : 'act.again')),
+        sure > 0 && (needs ? pill('act-send', { disabled: true, 'aria-disabled': true }, nameless(kind, sure)) : main('act-send', nameless(kind, sure)))]];
   },
   tips: (now) => tipping(roots, main, now),
   went(now) {

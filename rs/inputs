@@ -1,4 +1,5 @@
 .agents/panel
+.agents/room
 .agents/measures
 .agents/orders
 .agents/create

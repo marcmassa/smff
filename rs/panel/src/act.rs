@@ -45,6 +45,7 @@ impl Answers {
         let enabled = match name {
             name if super::orders_made::is_order(name) && !self.pages.has("orders") => false,
             name if super::create_made::is_create(name) && !self.pages.has("create") => false,
+            name if name.starts_with("room-") && !self.pages.has("room") => false,
             name => super::prepare::is_known(name),
         };
         if !enabled {

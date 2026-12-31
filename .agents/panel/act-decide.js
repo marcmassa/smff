@@ -139,8 +139,8 @@ export function confirming({ action, given, seen }, now) {
 /** What a person says yes or no to. */
 export function certain(one, name, opens, now) {
   const { root, action, given, seen, why, command, open: there, runs, minutes } = one;
-  if (!why && !command) return by('live.reading');
-  return el('section.part', { 'data-key': root }, el('h3', name), why ? [remark('stop', because(why, action)), opened(opens)] : [
+  return el('section.part', { 'data-key': given.copy || root }, el('h3', others[action]?.label?.(seen) || name),
+    !why && !command ? by('live.reading') : why ? [remark('stop', because(why, action)), opened(opens)] : [
     others[action] ? [others[action].sure(one), others[action].confirming(one)] : p(`act.sure.${action}`), action === 'modules' && p('act.sure.update'), !others[action] && decides(one) && confirming(one, now), given.file && el('p', el('code', seen.different.find(({ path }) => path === given.file)?.shown)), applies({ action }) && gist(seen),
     action === 'undo' && back(seen.last.modules), action === 'undo' && WROTE.map((key) => whole(key, seen.last[key])),
     runs && warn('act.runs'), opened(there),

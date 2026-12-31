@@ -73,6 +73,8 @@ suites rs-create test_rs_create test_rs_judge
 files rs-map rs/map/
 suites rs-map test_rs_panel test_rs_page test_rust_check test_rs_judge
 
+files rs-room rs/room/ .agents/room/ docs/room.md
+suites rs-room test_rs_orders test_rust_check test_rs_judge test_rs_panel test_rs_page
 files rs-chain rs/chain/
 suites rs-chain test_rs_panel test_rs_page test_rs_judge
 

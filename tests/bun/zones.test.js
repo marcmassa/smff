@@ -27,6 +27,21 @@ function ran(answer, code = 0, env = { SMFF_ZONES: 'abc' }) {
   return { at, code: done.exitCode, out, suites: [...out.matchAll(/\[PASS\] (\S+)/g)].map((one) => one[1]).join(' ') }
 }
 
+test('CI runs all page tests once on both platforms', () => {
+  const at = mkdtempSync(join(root, 'page-'))
+  mkdirSync(join(at, 'tests'))
+  writeFileSync(join(at, 'tests/test_rs_page.sh'), readFileSync(join(ROOT, 'tests/test_rs_page.sh')))
+  writeFileSync(join(at, 'tests/isolated.sh'), 'uname() { echo "$SYSTEM"; }\n')
+  writeFileSync(join(at, 'tests/bun.sh'), 'bun_tests() { printf "%s\\n" "$@"; }\n')
+  const pages = files.filter(name => /^tests\/bun\/rs-page(?:-.*)?\.test\.js$/.test(name)).map(name => name.split('/').pop()).sort()
+  expect(pages).toContain('rs-page-move.test.js')
+  for (const SYSTEM of ['Darwin', 'Linux']) {
+    const result = Bun.spawnSync(['bash', 'tests/test_rs_page.sh'], { cwd: at, env: { PATH: process.env.PATH, HOME: at, GITHUB_ACTIONS: 'true', SYSTEM } })
+    expect(result.exitCode).toBe(0)
+    expect(result.stdout.toString().trim().split('\n').sort()).toEqual(pages)
+  }
+})
+
 test('CI assigns every suite once per platform and starts the longest first', () => {
   const plan = runner.split('\ncpus=')[0]
   const longest = ['test_rust_code', 'test_rs_panel', 'test_rs_orders', 'test_rs_going'].sort()

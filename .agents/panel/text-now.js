@@ -3,6 +3,9 @@
 export const TEXT = {
   'view.line': ['Línea', 'Line'],
   'view.agents': ['Agentes', 'Agents'],
+  'agents.states': ['Subagentes por estado', 'Sub-agents by state'],
+  'agents.limit': ['{n} sin final registrado', '{n} with no recorded end'],
+  'agents.none': ['No hay subagentes en este estado.', 'No sub-agents in this state.'],
   'choose': ['Qué proyectos se ven', 'Which projects are shown'],
   'choose.now': ['trabajando ahora', 'working now'],
   'all': ['Todos', 'All'],
@@ -75,6 +78,7 @@ export const TEXT = {
   'work.order': ['trabaja en una orden', 'works on an order'],
   'session.unknown': ['no se sabe si la sesión trabaja', 'it is not known whether the session works'],
   'session.unstarted': ['su inicio no quedó registrado', 'its start was not recorded'],
+  'session.waits': ['espera a sus agentes', 'waits for its agents'],
   'work.session': ['trabaja contigo', 'works with you'],
   'work.spec': ['escribe la spec', 'writes the spec'],
   'work.build': ['construye', 'builds'],

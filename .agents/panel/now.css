@@ -1,6 +1,6 @@
 @import "/task.css";
 /* The line and the agents: what both share, the stations and the day */
-.time, .top-line, .below, .stations, .groups, .group { min-width: 0 }
+.time, .top-line, .below, .stations, .groups, .group, .aside, .piece > span:not(.heard) { min-width: 0 }
 .time { gap: 20px; align-items: start }
 .top-line { gap: 14px }
 .below, .groups { gap: 10px }
@@ -46,7 +46,6 @@
 .piece { gap: 4px; max-width: 100%; min-height: 28px; padding: 3px 7px; border-radius: 8px; border: 1px solid transparent; background: var(--panel); font-size: 12.5px }
 .piece > .icon { font-size: 12px }
 .piece b { display: block; font-weight: 550 }
-.piece > span:not(.heard) { min-width: 0 }
 .piece.deduced { border: 1px dashed var(--track) }
 .group li:has(.card) { width: 100%; max-width: 420px }
 .card { width: 100%; display: grid; grid: auto / auto minmax(0, 1fr); gap: 3px 8px; align-items: start; padding: 10px 12px }
@@ -90,7 +89,6 @@
 .strip :is(.feature, .amendment, .fix, .other, .good, .bad) { fill: var(--c) }
 
 /* Beside it */
-.aside { min-width: 0 }
 .aside h2, .unseen h2 { font-size: 17px; font-weight: 650; margin-bottom: 6px }
 .aside h3 { margin-top: 18px; font-weight: 600 }
 .aside p { margin-top: 6px }

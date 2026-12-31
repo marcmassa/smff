@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "feature_id": "FEAT-031",
+  "since": "17c8e6f4df8eb7e1cf86f365473b0bd65ca4d66c",
+  "review": {
+    "decision": "approved",
+    "reviewer": "a review sub-agent of Claude Code that did not build it (built by Codex)",
+    "evidence_ref": "progress/impl_room.md, Review; round 4 of 2026-12-31 on 03a6c69b",
+    "reason": "",
+    "branch": null,
+    "revision": "3f4170e57fa4fc1dcda91c0fea4f895d4f9184d6",
+    "code": "3e63f101bbbc3e1803ee2cfef89cb75bd7246cfed2026a40f9dc70ef904bfee7",
+    "only_records": false,
+    "at": "2026-12-31T10:49:56Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "1c80fd3cd50c9a04e2b79d2f66b3faabcd3fb945",
+      "into": "main",
+      "commits_after_it": 1
+    },
+    "checks": {
+      "commit": "1c80fd3cd50c9a04e2b79d2f66b3faabcd3fb945",
+      "at": "2026-12-31T11:01:05Z",
+      "full": false
+    },
+    "not_in_the_main_line": "the worktree talk (feat/live-talk); the worktree mac-try (no branch, at a7127cc78979); the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 5 more); the worktree smff-codex-ci-page (fix/ci-page-timeout); the worktree smff-codex-room-list (fix/room-list, not committed: .agents/room/room.css, .agents/room/room.js, .agents/room/text-room.js and 10 more); the worktree smff-codex-agent-cli (fix/agent-cli); the worktree review-update (no branch, at f2ca5965c7ce, not committed: rv/env.sh, rv/fix.patch, rv/setup.js and 161 more); the worktree passes (feat/suite-passes); the worktree codex-build (feat/build-live); the worktree codex-rust-review (spec/rust-base, not committed: specs/FEAT-021-rust-base/feat-015-amendment.md, specs/FEAT-021-rust-base/panel-rs-README.txt, specs/FEAT-023-rust-complete/map.md)",
+    "project_checks": 0,
+    "not_required": []
+  }
+}

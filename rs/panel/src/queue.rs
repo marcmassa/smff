@@ -209,6 +209,7 @@ impl Answers {
             let job = {
                 let mut book = locked(&queue.book);
                 let Some(row) = book.rows.iter_mut().find(|r| r.job.is_some()) else {
+                    room::resume();
                     book.working = false;
                     queue.finished.notify_all();
                     return;
@@ -232,6 +233,9 @@ impl Answers {
             set(&mut why, "state", "refused".said());
             why
         };
+        if name.starts_with("room-") {
+            room::pause(root);
+        }
         let said = self.in_turn(job).map_or_else(refused, |said| self.ended(job, said));
         if !matches!(name, "plan" | "modules-plan") {
             self.projects.changed(root);

@@ -54,6 +54,8 @@ jobs:
       - name: Validate framework
         env:
           HARNESS_CHECK_PART: ${{ matrix.part }}
+          # These computers have few cores and the check stops above half of them: one suite at a time stays below.
+          HARNESS_CHECK_JOBS: 1
         run: ./check.sh
       - name: Programs that crashed
         if: failure() && runner.os == 'macOS'

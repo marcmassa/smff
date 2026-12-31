@@ -21,6 +21,7 @@ members = [
     "map",
     "chain",
     "orders",
+    "room",
     "create",
     "panel",
     "past",

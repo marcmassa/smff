@@ -89,6 +89,14 @@ export function card(one, all, size, words, given) {
     size.shown.length > 0 && el('ul.tasks', { 'aria-label': say('duty.list') }, size.shown.map((task) => row(task)), size.left > 0 && el('li.rest', el('span', say('more', { n: size.left })))));
 }
 
+export function ties(items, tops, { lead }, kind) {
+  const from = lead + 31;
+  return svg(`svg.ties.${kind}`, {}, items.map(({ one, where, wide, past }, index) => {
+    const to = tops[index] + (kind === 'across' ? wide / 2 : past ? 22 : 34);
+    return one && svg('path', { 'data-key': one.id, class: `${lookOf(one.work)} is-${where.state}`, pathLength: 1, d: kind === 'across' ? `M117 ${from}C186 ${from} 162 ${to} 216 ${to}` : `M20 ${lead + 41}L20 ${to - 12}Q20 ${to} 32 ${to}` });
+  }));
+}
+
 const PHASES = 24; // in segments
 /** The phases of a feature, as a bar. */
 export function progress({ name, phases, done }) {

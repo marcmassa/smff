@@ -575,7 +575,7 @@
       "title": "What the agents take up, and how to free it",
       "description": "The view Agents says how many sub-agents there are in each state, what each session uses of the machine and what each working copy takes on disk, and lets the person free those that are not needed.",
       "type": "feature",
-      "status": "spec_ready",
+      "status": "done",
       "sdd": true,
       "priority": "P2",
       "agent": "implementer",
@@ -586,7 +586,8 @@
         "reviewer": "MarcMassa (project owner)",
         "evidence_ref": "conversation of 2026-12-30: «apruebo» to FEAT-031, its four recommendations and R14 of FEAT-029",
         "assurance": "declared-unmanaged-no-roles"
-      }
+      },
+      "proofs": 1
     }
   ]
 }

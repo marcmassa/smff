@@ -31,7 +31,7 @@ const DOCUMENTS: [&str; 3] = ["PROJECT.md", "README.md", "DESIGN.md"];
 const PAGES: &str = "docs/compatibility.md docs/maintenance.md docs/workflow-contract.md \
     docs/framework-map.md docs/framework-overview.md docs/framework-workflow.md \
     docs/framework-customization.md docs/quality-checks.md docs/check-plan.md docs/factory.md docs/telemetry.md \
-    docs/context-digest.md docs/panel.md docs/orders.md docs/create.md docs/changes.md .githooks/pre-commit \
+    docs/context-digest.md docs/panel.md docs/orders.md docs/create.md docs/room.md docs/changes.md .githooks/pre-commit \
     .githooks/README.md";
 
 const FEATURES: &str = r#"{

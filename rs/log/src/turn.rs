@@ -91,6 +91,18 @@ impl Turn {
         Ok(said)
     }
 
+    /// A snapshot must be complete, also when the program closes its output before it fails.
+    pub fn snapshot(&self, command: &mut Command) -> Option<Vec<u8>> {
+        let bytes = self.ask(command).ok()?;
+        while bytes.len() < ANSWER as usize && Instant::now() < self.until {
+            if let Some(status) = self.asked.lock().ok()?.child.as_mut()?.try_wait().ok()? {
+                return status.success().then_some(bytes);
+            }
+            thread::sleep(Duration::from_millis(1));
+        }
+        None
+    }
+
     /// Asked before the first byte is written, and kept until the last: the process waits for it, and then ends. None when the time is
     /// over, or for a second line.
     pub fn may_write(&self) -> Option<End> {

@@ -87,6 +87,11 @@ test('r1 r2 r3 r6 r7 by keyboard: a chain opens, says its steps, its waits and w
 
 test('r4 r5 from a phase to its pieces and to its agents, from a piece to the chain, and back', async () => {
   const page = await begun()
+  await page.press('#bar nav a[href$="/agents"]')
+  await page.press('[data-state=finished]')
+  await there(page, '[data-state=finished][aria-pressed=true]')
+  await page.press('#bar nav a[href$="/line"]')
+  await there(page, '.stations')
   expect(await text(page, '.stations')).not.toContain('feat/sample')
   await page.press(FEATURE)
   await page.press(step('phase-2'))
@@ -99,6 +104,7 @@ test('r4 r5 from a phase to its pieces and to its agents, from a piece to the ch
   await there(page, `${step('phase-2')}[aria-pressed="true"]`)
   await page.press('[data-do="agents-of"]')
   await there(page, '.only')
+  await there(page, '[data-state=""][aria-pressed=true]')
   expect(await text(page, '.cells')).toContain('F-1 phase 2: the web')
   expect(await text(page, '.cells')).not.toContain('phase 3')
   await page.press('.only [data-do="line-open"]')

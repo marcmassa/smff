@@ -1,7 +1,21 @@
 // The day of the agents: its lanes, the last 14 days, the same as a table, and which agents leave no record.
-import { byId, el, icon, press, svg, table as grid } from './draw.js';
+import { byId, dotted, el, icon, press, svg, table as grid } from './draw.js';
 import { lanes, percent } from './place.js';
-import { dateOf, length, momentOf, say, timeOf } from './text.js';
+import { count, dateOf, length, momentOf, say, timeOf } from './text.js';
+
+const same = ({ id }) => id.slice(0, id.lastIndexOf('\n'));
+/** One that was asked to go on has a card for each stretch, and is the same agent. */
+export function agentsCount(cards) {
+  const n = new Set(cards.map(same)).size;
+  return dotted(count('chain.agents', n), cards.length > n && say('agents.stretches', { n: cards.length }));
+}
+
+/** Of each agent only its last stretch, with how many it has and what they took. */
+export function joined({ work, over }) {
+  const all = Map.groupBy([...work, ...over.sort((one, other) => other[1].to - one[1].to)], ([one]) => same(one));
+  const last = [...all.values()].map((some) => [some[0][0], { ...some[0][1], stretches: some.length, spent: some.reduce((sum, [, { from, to }]) => sum + to - from, 0) }]);
+  return [last.slice(0, work.length), last.slice(work.length)];
+}
 
 /** A moment as the day of this machine, `2026-12-21`. */
 export const dayName = (seconds) => new Date(seconds * 1000).toLocaleDateString('sv');

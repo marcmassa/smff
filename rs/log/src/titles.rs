@@ -2,7 +2,6 @@
 //! its contract has no titles. Of what the hook tells, only the title stays, with the identifiers that the log has.
 use std::collections::BTreeMap;
 use std::path::Path;
-use std::time::{SystemTime, UNIX_EPOCH};
 
 use base::error::{Found, wrong};
 use base::files::{is_link, join, read_bytes, real};
@@ -10,13 +9,11 @@ use base::json::{Json, Value, parse_bytes};
 use base::text::word_of;
 use kernel::{git_state, optional};
 
-use crate::activity::{LIMIT, append, folder, on};
+use crate::activity::{KEPT, LIMIT, append, before, folder, on};
 use crate::agent_events::short;
 use crate::turn::Turn;
 
 const FILE: &str = "titles.jsonl";
-/// Seconds that a title is kept.
-const KEPT: i64 = 14 * 86_400;
 const LONGEST: usize = 120;
 
 /// The title of the event of the tool that starts a sub-agent, which was called `Task` before. None when it tells none.
@@ -63,10 +60,6 @@ fn told(line: &[u8], since: &str) -> Option<((String, String), String)> {
 
 fn wanted(activity: Option<&Value>) -> bool {
     on(activity) && activity.and_then(|said| said.get("titles")).is_none_or(Value::is_true)
-}
-
-fn before(seconds: i64) -> String {
-    git_state::moment(SystemTime::now().duration_since(UNIX_EPOCH).map_or(0, |since| since.as_secs() as i64) - seconds)
 }
 
 #[cfg(test)]

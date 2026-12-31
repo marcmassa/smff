@@ -26,7 +26,7 @@ const SAYS = {
 const NEW = { map: 'map.how map.open map.declared map.why.broken map.none', piece: 'map.users map.used map.inside detail.commit map.working', tasks: 'duty.list duty.now duty.todo duty.lost duty.open', title: 'duty.unknown', chain: 'chain.next chain.sum.0 chain.for.person source.null map.changes agents.only', session: 'duty.work goal' }
 const GONE = /^(decide\.(team|roles|people)|also\.team|lost\.team)/
 
-const files = ['panel', 'measures', 'orders', 'create'].flatMap((folder) => readdirSync(join(ROOT, '.agents', folder)).filter((name) => name.endsWith('.js')).map((name) => [name, readFileSync(join(ROOT, '.agents', folder, name), 'utf8')]))
+const files = ['panel', 'measures', 'orders', 'create', 'room'].flatMap((folder) => readdirSync(join(ROOT, '.agents', folder)).filter((name) => name.endsWith('.js')).map((name) => [name, readFileSync(join(ROOT, '.agents', folder, name), 'utf8')]))
 const texts = files.filter(([name]) => name.startsWith('text')).map(([, text]) => text).join('\n'), code = files.filter(([name]) => !/^text-/.test(name)).map(([, text]) => text).join('\n')
 const words = new Set([...texts.matchAll(/^ {2}'([\w.-]+)': \['[^\n]+', '[^\n]+'\]/gm)].map((found) => found[1]))
 const starts = [...code.matchAll(/`([\w.-]+)\$\{/g)].map((found) => found[1])
@@ -49,7 +49,8 @@ test('t52 nothing of the card of team is left, and a project with a policy is to
   expect(words.has('act.why.retired') && words.has('unready.team')).toBe(true)
 })
 
-test('r10 of FEAT-027 and r8 of FEAT-028: the files of the page stay within their size', () => {
-  const folder = join(ROOT, '.agents/panel')
-  expect(readdirSync(folder).reduce((sum, name) => sum + readFileSync(join(folder, name)).length, 0)).toBeLessThanOrEqual(380_297 + 30_000)
+test('R8 room and the panel stay within their sizes (FEAT-031, FEAT-028 R8, FEAT-027 R10)', () => {
+  const size = (folder) => readdirSync(folder).reduce((sum, name) => sum + readFileSync(join(folder, name)).length, 0)
+  expect(size(join(ROOT, '.agents/room'))).toBeLessThanOrEqual(25_000)
+  expect(size(join(ROOT, '.agents/panel'))).toBeLessThanOrEqual(410_289 + 2_500)
 })

@@ -98,6 +98,7 @@ esac
 case "${1:-help}" in
     on-agent)
         shift
+        export SMFF_HOOK_PARENT="$PPID"
         { : <&0; } && [ ! -t 0 ] || exec </dev/null
         exec 3<&0
         # The program has its own limit. What hangs all the same is stopped before the CLI has to do it. It has a group of its own, so
@@ -117,6 +118,11 @@ case "${1:-help}" in
         exit 0
         ;;
     proof-run|check-turn|check-worker) run_program "$@" ;;  # they name the project in their own way
+    room)
+        for word in "${@:2}"; do
+            case "$word" in --root|--root=*) run_program "$@" ;; esac
+        done
+        run_program room --root "$ROOT_DIR" "${@:2}" ;;
     spec-digest|workflow-digest)
         shift
         [[ "${1:-}" = -* ]] || set -- --spec-dir "$@"

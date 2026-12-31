@@ -7,7 +7,7 @@ use std::io::{self, Read};
 use std::os::fd::AsFd;
 use std::panic;
 use std::path::Path;
-use std::sync::mpsc::{RecvTimeoutError, sync_channel};
+use std::sync::mpsc::{RecvTimeoutError, Sender, channel, sync_channel};
 use std::thread;
 use std::time::{Duration, Instant};
 
@@ -18,6 +18,7 @@ use base::text::{path, utf8};
 use kernel::{events, optional};
 
 use crate::activity::Activity;
+use crate::processes::Start;
 use crate::titles;
 use crate::turn::{self, Turn};
 
@@ -41,31 +42,41 @@ const PART: usize = 1 << 20;
 
 pub fn run(args: &[String]) {
     let args = args.to_vec();
-    in_time(move |turn| {
+    let (tell, hear) = channel();
+    let until = in_time(move |turn| {
         let Some(given) = arguments(&args) else { return };
         let root = path(&given.root);
         // Without the module nobody waits for the input.
         if optional::installed(&root, "insight") == Ok(true) {
-            record(&root, &given.agent, turn);
+            record(&root, &given.agent, turn, &tell);
         }
     });
+    // A turn allows one write. Only what's left of the same deadline goes to the process.
+    if let Ok(start) = hear.recv_timeout(until.saturating_duration_since(Instant::now()))
+        && Instant::now() < until
+    {
+        turn::run(until, move |turn| {
+            start.keep(turn);
+        });
+    }
 }
 
 /// A panic says nothing either.
-fn in_time(work: impl FnOnce(&Turn) + Send + 'static) {
-    let began = Instant::now();
+fn in_time(work: impl FnOnce(&Turn) + Send + 'static) -> Instant {
+    let until = Instant::now() + WHOLE;
     panic::set_hook(Box::new(|_| {}));
-    turn::run(began + WHOLE, work);
+    turn::run(until, work);
+    until
 }
 
-fn record(root: &Path, agent: &str, turn: &Turn) -> Option<()> {
+fn record(root: &Path, agent: &str, turn: &Turn, tell: &Sender<Start>) -> Option<()> {
     let given = parse_bytes(&input()?)?;
     if given.get("hook_event_name")?.text()? == "PostToolUse" {
         // Not an event of the log: it goes to no listener, so neither the log nor telemetry can have it.
         return titles::keep(root, titles::title(&given)?, turn).ok();
     }
     let (event, log) = line(&given)?;
-    events::emit(root, event, None, Some(&log), &[&Activity { agent: Some(agent), turn }]);
+    events::emit(root, event, None, Some(&log), &[&Activity { hook: Some((agent, tell)), turn }]);
     Some(())
 }
 

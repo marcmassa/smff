@@ -5,6 +5,14 @@ use std::path::PathBuf;
 /// A turn that somebody has, in a folder of its own.
 struct Place(PathBuf);
 
+// Other tests can be spawning commands with their own inheritable turns.
+const HAS_TURN: &str = r#"has_turn() {
+    for file in /dev/fd/[0-9]*; do
+        [[ -f $file ]] && grep -qsF "${PWD##*/}" "$file" && return 0
+    done
+    return 1
+}"#;
+
 impl Place {
     fn new(name: &str) -> Self {
         let folder = std::env::temp_dir().canonicalize().unwrap().join(format!("panel-{name}-{}", std::process::id()));
@@ -21,7 +29,8 @@ impl Place {
         static ONE: std::sync::Mutex<()> = std::sync::Mutex::new(());
         let _one = ONE.lock().unwrap_or_else(std::sync::PoisonError::into_inner);
         let command = ["/bin/bash", "-c", script].map(String::from);
-        let mut order = dict!("running" => dict!("id" => "a", "what" => "digest", "action" => "start"), "command" => &command[..],
+        let id = self.0.file_name().unwrap().to_str();
+        let mut order = dict!("running" => dict!("id" => id, "what" => "digest", "action" => "start"), "command" => &command[..],
             "folder" => self.0.to_str(), "text" => "", "seconds" => 20_i64, "grace" => 20_i64, "whys" => dict!("3" => "changed"));
         for (name, value) in more.dict().unwrap_or_default() {
             set(&mut order, name, value.clone());
@@ -76,7 +85,7 @@ fn it_says_how_it_ended_and_remembers_it_before_the_turn_is_free() {
 fn the_command_keeps_the_turn_and_what_it_leaves_is_ended() {
     let place = Place::new("left");
     let turn = place.turn();
-    let said = place.run("sleep 30 & echo $! > child; grep -s digest /dev/fd/{3..200} | grep -q . && echo kept", dict!());
+    let said = place.run(&format!("{HAS_TURN}\nsleep 30 & echo $! > child; has_turn && echo kept"), dict!());
     assert_eq!((text(&said, "state"), text(&said, "output")), (Some("pass"), Some("kept\n")));
     assert!(is_gone(place.pid()));
     drop(turn);
@@ -114,11 +123,12 @@ fn an_output_is_cut_and_keeps_its_end() {
 fn a_verification_goes_on_alone_and_never_has_the_turn() {
     let place = Place::new("alone");
     let log = place.0.join("repeat.log");
-    let script = "grep -s digest /dev/fd/{3..200} | grep -q . && exit 7; echo $$ > child; exec sleep 30";
-    let said = place.run(script, dict!("log" => log.to_str()));
+    let script = format!("{HAS_TURN}\nhas_turn && exit 7; echo $$ > child; exec sleep 30");
+    let said = place.run(&script, dict!("log" => log.to_str()));
+    assert_eq!(text(&said, "state"), Some("pass"), "{said:?}");
     let is_alive = rustix::process::test_kill_process(place.pid()).is_ok();
     let _ = rustix::process::kill_process(place.pid(), Signal::KILL);
-    assert_eq!((text(&said, "state"), is_alive), (Some("pass"), true));
+    assert!(is_alive);
     assert_eq!(text(&place.run("exit 7", dict!("log" => log.to_str())), "state"), Some("fail"));
 }
 

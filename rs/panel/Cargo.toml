@@ -13,6 +13,7 @@ look = { path = "../look" }
 chain = { path = "../chain" }
 map = { path = "../map" }
 orders = { path = "../orders" }
+room = { path = "../room" }
 past = { path = "../past" }
 create = { path = "../create" }
 update = { path = "../update" }
