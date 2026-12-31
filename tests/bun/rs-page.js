@@ -46,6 +46,7 @@ export async function begin() {
   place = realpathSync(mkdtempSync(join(tmpdir(), 'page-')))
   browser = Bun.spawn([chrome, '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${place}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
     '--disable-component-update', '--disable-sync', '--disable-extensions', '--disable-gpu', '--renderer-process-limit=1', '--no-startup-window', '--use-mock-keychain', '--password-store=basic', '--lang=en', '--accept-lang=en', '--window-size=1280,900', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
+    '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', // a mouse, also where the machine has none
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], { env: process.env, stdout: 'ignore', stderr: 'ignore' })
   const port = join(place, 'DevToolsActivePort')
   const [number, path] = await until(() => { const said = existsSync(port) ? readFileSync(port, 'utf8').trim().split('\n') : []; return said.length === 2 && said }, 30)

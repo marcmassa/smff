@@ -55,11 +55,10 @@ test('what comes to the bar with the first data moves no tab: a press never fall
   for (const width of [780, 1000, 1280]) {
     const page = await visit('about:blank')
     await page.ask('Emulation.setDeviceMetricsOverride', { width, height: 780, deviceScaleFactor: 1, mobile: false })
-    await page.ask('Page.addScriptToEvaluateOnNewDocument', { source: `window.places = new Set(); window.bars = new Set(); (function each() {
-      const tabs = document.querySelector('#bar nav')
+    await page.ask('Page.addScriptToEvaluateOnNewDocument', { source: `window.places = new Set(); window.bars = new Set(); new MutationObserver(() => {
+      const tabs = document.querySelector('#bar nav') // each change, for the data can be here before the first frame
       if (tabs) { places.add(tabs.getBoundingClientRect().x); bars.add(document.querySelector('#bar').children.length) }
-      requestAnimationFrame(each)
-    })()` })
+    }).observe(document, { childList: true, subtree: true })` })
     await page.ask('Page.navigate', { url: `${panel.address}/#${panel.key}` })
     await page.shows('shop', '#view .project')
     await until(() => page.see('bars.size > 1'))
