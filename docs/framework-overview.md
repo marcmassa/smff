@@ -132,3 +132,24 @@ folders above: mode 700.
 The launcher looks at all this each time, and with any doubt runs nothing and exits 2. If the program or its receipt changed, look at the file
 that it names, delete it and build or take it again. If a file of `.agents/program/` is not as it was installed, solve that
 first with `update-plan`: to build again does not repair them.
+
+### Keeping old programs
+
+A normal build can reclaim unused programs after it installs the new one. By default it keeps everything.
+If the panel lists **every project sharing this store**, the owner can declare that for one build
+with `SMFF_PANEL_COMPLETE=1 bash rs/build.sh`. Leave it unset if any installation might be missing.
+The panel cannot discover separate projects that were never registered.
+
+The builder includes this checkout and discovers linked worktrees and local branch tips from Git.
+It reads the program sources on disk and in those tips, including copies an update can restore.
+A confirmed absence of a source file does not prevent checking backups. Unreadable records, a
+missing panel list, an unfinished update, a concurrent installation, Git errors or an inconclusive
+`lsof` check stop cleanup. Only a verified executable for this platform and its matching receipts, all over 14 days
+old and unused, can go. A program with no receipt stays. Packing and building a historical digest
+never run cleanup.
+
+The builder moves the candidates to `.retiring` inside the store and checks the inventory and open
+files again. If something changed it puts them back without replacing newer files. If a build was
+interrupted and this folder remains, cleanup stops. Inspect it with all builds stopped. Copy missing
+files back under the same names without overwriting existing ones, executables first, then receipts.
+Keep conflicting copies aside until you have checked which one is needed.

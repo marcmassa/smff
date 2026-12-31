@@ -2,7 +2,7 @@
 
 What Claude Code and Codex did in the repository of SMFF from 2026-12-21 to
 2026-12-28, in totals only. One person directed both. **It is not a team pilot**,
-the readiness command does not read it, and it does not count as a real pilot.
+and it does not count as a real pilot.
 
 It is unfinished: the comparison with the small-team pilot, and what is decided
 about each open defect, wait for the last sitting of that pilot.
@@ -79,7 +79,7 @@ began, and two ended without an event in it.
 
 ## Contexts not tried
 
-The readiness command names them as `limits`:
+The release has to name them as limits:
 
 - `team`: several people, with two or more CLIs.
 - `one-cli-team`: several people with one CLI.

@@ -264,5 +264,8 @@ if [ -z "$wanted" ]; then
     printf '%s\n' "$source_id" > .agents/program/source
     # An edit since the copy is newer than this, and `program` says so.
     touch -r "$work/files" .agents/program/source
+    if [ -x "$work/target/release/old-programs" ]; then
+        "$work/target/release/old-programs" "$store" "$target" "$stage" || echo 'Skipped cleanup of old programs.' >&2
+    fi
 fi
 echo "Built smff $source_id"

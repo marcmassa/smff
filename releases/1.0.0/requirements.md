@@ -1,51 +1,56 @@
 # R1 to R32 of FEAT-010 against real tests
 
-Written on 2026-12-28 for T30, by who built part of the release code, and corrected
-after a first review by another agent. It does not replace the independent review
-of T30, and it has to be repeated for what changes until the candidate.
+Draft of 2026-12-31 for T30, by an agent. It takes the place of the table of 2026-12-28, whose tests in Python were deleted. It is not the
+independent review of T30, and has to be repeated for what changes until the candidate.
 
-Each test named here exists and passed that day on one computer: macOS, Python
-3.13. That is a local result, not CI. A test shows what it looks at; whether it is
-enough for the requirement is for a person.
+**What it is measured against.** The text of `requirements.md` as [amendment-1.0.md](../../specs/FEAT-010-hybrid-team-stable-release/amendment-1.0.md)
+left it on 2026-12-31.
 
-- **Full**: a local test looks at what the text asks.
-- **With a policy**: as full, but only a project that declares `team_policy` has
-  that gate. A fresh export and this repository do not declare it.
-- **Partial**: a test looks at a part of the text, and the last column says what is left.
-- **Weak**: there are tests, and what the text asks for was not seen where it counts.
+**The names.** Each test named here exists: a script took every file and name of the table and looked for a test with exactly that title,
+switched on, in that file. None was missing on 2026-12-31. **For this table only `rs-flow` and `docs` were run**, and passed. The last whole run that was
+seen is that of GitHub Actions 52967158195, green on Ubuntu and macOS on 2026-12-31, for `a0a60eb2`: an older commit, so not the candidate.
+
+- **Full**: a test looks at what the text asks.
+- **Partial**: a test looks at a part, and the last column says what is left.
+- **Weak**: there are tests near it, and none looks at what the text asks for.
 - **Missing**: the evidence that the text asks for does not exist yet.
+- **Retired**: the amendment took it out.
 
-| R | State | Tests, in `tests/<file>.py` | What is manual, remote or not shown |
+Files without a folder are in `tests/bun/` and end in `.test.js`.
+
+| R | State | Tests | What is manual or not shown |
 |---|---|---|---|
-| R1 | **Partial** | `test_m1_bootstrap`: `test_profile_fresh_partial_initialized_and_path_quoting` | The test runs `profile` in the three states and looks for one or two sentences of each. It does not look at every section, so "a complete report" is not shown. |
-| R2 | Full | `test_m1_bootstrap`: `test_detection_failure_is_not_silent_empty_stack` | It looks at the one suite that detects a stack, not at each test. |
-| R3 | Full | `test_m1_quality`: `test_missing_required_and_optional_tools`, `test_syntax_error_is_mandatory_failure`, `test_child_exit_code_blocks_but_other_checks_still_run`, `test_gateway_propagates_failure` | - |
-| R4 | **Partial** | `test_m1_quality`: `test_unittest_folder_does_not_require_pytest`, `test_missing_required_and_optional_tools` | The tests look at PASS, FAIL and SKIP, at required and optional, and at one reason for a SKIP. They do not look at each selected check with its reason. |
-| R5 | Full | `test_m1_bootstrap`: `test_export_init_render_check_clean_lifecycle`<br>`test_m5_e2e`: `test_install_render_check_remove_and_restore` | The two renders are compared for the files of one CLI (Cursor), not of the six. |
-| R6 | **Missing** | `test_m1_ci_contract`: `test_four_supported_combinations_and_read_only_permissions`<br>`test_token_limit`: `test_real_commit_invokes_hook_and_deleted_files_are_skipped` | Remote. The test reads the text of `ci.yml`. The four combinations were green on 2026-11-11, at another commit; the candidate has no run. |
-| R7 | Full | `test_team_policy`: `test_agent_cannot_approve_scope_merge_or_publication`, `test_real_scenarios_are_accepted_and_synthetic_missing_reviews_fail` | Manual too: a person accepted the six scenarios, a declared approval. |
-| R8 | With a policy | `test_evidence_gate`: `test_recorded_lightweight_route_closes`, `test_missing_scope_blocks_start`, `test_missing_acceptance_evidence_blocks_review`, `test_author_role_cannot_close_own_work`<br>`test_team_policy`: `test_lightweight_missing_fields_risk_or_self_review_rejected` | The second file takes the risk rationale away. See the note on `team_policy`. |
-| R9 | Full | `test_workflow_state`: `test_full_sdd_requires_approval_before_implementation`<br>`test_proofs_start`: `test_r1_a_start_needs_the_approval_of_a_person` | With a policy and without one. |
-| R10 | With a policy | `test_team_policy`: `test_exception_must_be_complete_and_human_authorized`<br>`test_workflow_state`: `test_changed_task_text_needs_scope_change`, `test_agent_cannot_authorize_scope_change_or_approval` | See the note on `team_policy`. |
-| R11 | Full | `test_workflow_state`: `test_illegal_transitions_do_not_change_state`<br>`test_workflow_commands`: `test_rejected_transition_exits_nonzero_without_rendering`, `test_unmanaged_illegal_transition_rejected` | - |
-| R12 | Full | `test_workflow_commands`: `test_r10_only_the_text_that_was_read_is_approved_with_a_policy_and_without_one`<br>`test_workflow_state`: `test_digest_is_deterministic_and_unambiguous`, `test_digest_has_no_normalization`, `test_approval_requires_reviewer_and_evidence` | The first one looks at the digest that is saved with the approval. |
-| R13 | Full | `test_workflow_state`: `test_changed_requirements_or_design_require_reapproval`, `test_stale_approval_blocks_check_and_completion`<br>`test_workflow_commands`: `test_unmanaged_start_binds_the_spec_and_edits_are_caught` | - |
-| R14 | Full | `test_workflow_state`: `test_checkbox_changes_preserve_approval`, `test_task_digest_ignores_only_markers` | - |
-| R15 | **Weak** | `test_trusted_verify`: `test_closure_is_verified_against_its_recorded_revision`, `test_code_changed_after_closure_evidence_rejected`, `test_each_missing_or_wrong_context_fails_closed`<br>`test_review_attestation`: `test_local_validation_is_pending_never_provider_verified`<br>`test_github_api`: `test_never_checks_out_or_runs_pull_request_code` | Remote. The accepted review is of a false client. With real data, only refusals and one `not-required` were seen ([trusted-review.md](trusted-review.md)). D-001 is open. |
-| R16 | **Weak** | `test_evidence_gate`: `test_missing_requirement_blocks`, `test_symbol_must_exist`, `test_manual_evidence_accepted_with_human_reviewer` | Only with `team_policy`. Without one, no gate asks for evidence of each requirement: `trace` writes a table and stops nothing. It is so for this repository. |
-| R17 | Full | `test_evidence_gate`: `test_unfinished_task_blocks`, `test_failed_check_blocks`, `test_missing_review_blocks`, `test_new_commit_makes_evidence_stale`<br>`test_workflow_commands`: `test_unmanaged_completion_still_requires_finished_tasks`<br>`test_proofs_end`: `test_r13_everything_that_is_missing_is_said_at_once_with_its_way_out`, `test_r10_one_of_before_is_not_nor_a_pass_that_failed_later`, `test_r11_code_after_the_review_is_not_closed` | With a policy (the first file) and without one (the other two). |
-| R18 | With a policy | `test_ownership`: `test_record_names_feature_owner_workspace_dependencies_revision_and_handoff` | Not used by several people. |
-| R19 | With a policy | `test_ownership`: `test_a_second_claim_is_rejected_and_the_owner_stays`, `test_two_features_in_progress_need_separate_branches`, `test_dependency_cycle_is_detected_at_start_and_at_merge_time` | Two clones without a connection can claim the same feature: it is seen when the branches meet. |
-| R20 | With a policy | `test_ownership`: `test_handoff_requires_every_field_and_is_written_once`, `test_next_participant_resumes_from_the_handoff` | The tests look at the five fields and at who goes on. That the next action can be executed is manual. No real handoff yet: the pilot has to do one. |
-| R21 | With a policy | `test_ownership`: `test_abandoned_work_is_reassigned_only_by_a_human_and_history_is_kept` | Not used by several people. |
-| R22 | Full | `test_team_policy`: `test_external_source_cannot_redefine_trust`<br>`test_ownership`: `test_external_instructions_in_a_handoff_are_data` | The tests look at the order of trust and the gates. That the instructions are clear is manual. |
-| R23 | Full | `test_inventory`: `test_release_and_format_versions_are_declared_with_ranges`, `test_unknown_manifest_format_is_refused_before_rendering`, `test_inventory_from_a_newer_framework_is_refused`<br>`test_workflow_state`: `test_unknown_format_version_refused_with_migration_hint` | - |
-| R24 | Full | `test_update`: `test_plan_classifies_every_path_and_changes_nothing`, `test_local_changes_deletions_and_foreign_files_are_conflicts` | - |
-| R25 | Full | `test_update`: `test_conflicts_are_left_alone_and_the_incoming_copy_is_saved`, `test_restore_returns_the_project_to_its_previous_bytes`, `test_interrupted_update_is_detected_and_recoverable` | The pilot updated 22 times. No real project has used `update-restore`. |
-| R26 | **Partial** | `test_install_settings`: `test_r9_a_team_keeps_every_byte_with_and_without_a_record`, `test_r9_clean_deletes_what_a_render_wrote_and_the_folders_that_this_leaves_empty`, `test_r9_a_generated_file_that_someone_edited_is_not_deleted_and_stops_being_ours`<br>`test_update`: `test_apply_updates_owned_files_and_preserves_everything_else`, `test_symlinks_are_never_followed`<br>`test_capability_matrix`: `test_claude_code_permissions_are_instruction_only`<br>`test_m5_e2e`: `test_install_render_check_remove_and_restore` | Generation, cleanup, update and removal leave the files of others in the same folders. As for protection, SMFF has no rule that blocks edits by path in a tool folder, and the last but one file looks at an empty `deny`, for one CLI only. |
-| R27 | **Weak** | `test_capability_matrix`: `test_matrix_covers_exactly_the_adapters_the_renderer_knows`, `test_generated_files_match_the_declared_outputs`, `test_every_evidence_reference_exists`<br>`test_m5_e2e`: `test_native_cli_validation_is_reported_as_not_performed` | The evidence is that the files are written as declared. No adapter was checked with its own CLI, and the matrix says so. |
-| R28 | **Not met today** | `test_docs_contract`: `test_relative_links_resolve`, `test_contributing_covers_the_required_topics`, `test_every_documented_bootstrap_command_exists` | The tests look at links, topics and names of commands, not at what is true. `README.md` says that team ownership and handoffs are not done, and they are. Manual: the documents have to be read before the release. |
-| R29 | Full | `test_token_limit`: `test_exact_boundary_and_one_byte_over`, `test_feature_records_in_index_only_at_project_root`, `test_feature_records_keep_the_byte_limit`<br>`test_m1_token_revisions`: `test_revision_attributes_not_working_tree`, `test_unchanged_legacy_large_file_is_not_scanned`<br>`test_docs_contract`: `test_no_tracked_authored_file_exceeds_the_limit` | An exception: the limit of `feature_list.json` is for each feature, not for the file, which has more than 20,000 bytes today. |
-| R30 | **Missing** | `test_release`: `test_missing_or_invalid_fields_are_rejected`, `test_a_context_that_is_not_required_is_a_limit_and_never_a_gap`<br>`test_release_refusals`: `test_a_pilot_that_does_not_count` | The tests use fixtures to check required fields, refusals and the list of uncovered contexts. They cannot establish that the work or review took place. The real small-team pilot still lacks a reviewed report. |
-| R31 | **Weak** | `test_release`: `test_complete_evidence_is_ready_and_nothing_is_published`, `test_another_framework_version_of_the_root_that_is_judged_is_refused`<br>`test_release_refusals`: `test_a_pilot_that_does_not_count`, `test_ci_that_does_not_count`, `test_defects_that_block`, `test_a_milestone_task_that_is_open_or_absent` | `ready` was only seen with invented evidence. For the milestones it reads the ticks of T1 to T27, not their evidence. `ci.json` is written by a person and nothing compares it with the run. Nothing notices a defect that was deleted from its register. |
-| R32 | **Partial** | `test_release`: `test_complete_evidence_is_ready_and_nothing_is_published` | The test sees that no tag is made and what the report says. That no package is published and nothing is announced is not tested: no command of SMFF does it. Manual: the yes of the maintainer to the exact commit. |
+| R1 | Retired | - | `profile` is gone |
+| R2 | Partial | `setup-first`: `r3 detect says what there is, by both of its names, and writes nothing` | A detection that fails would break this test. No test makes one fail on purpose |
+| R3 | Full | `check`: `r3 a fault in each section: all of them are said, each with its line, and it is a failure`<br>`check`: `r7 what fails and what cannot run are the same: the run fails, the pass goes, and the feature does not close` | - |
+| R4 | Partial | `check`: `r3 a whole run says each section, is a proof, and a feature closes with it`<br>`rs-pace`: `a_phase_needs_its_parts_and_says_what_was_not_run` | They see PASS, FAIL and SKIP, required and optional, and some reasons. Not each check of `check.sh` with its reason |
+| R5 | Partial | `setup-first`: `r3 after an apply check.sh passes, and no text names a role that the project lacks`<br>`setup`: `r3 each CLI gets its files, and the same again changes nothing`<br>`setup-yours`: `s4 clean takes away the other CLIs, and what was changed stays and is told`<br>`update`: `c8 an export keeps the README, adds to .gitignore, and with anything else in the way writes nothing` | Each step is looked at, for the six CLIs. No test takes one project through all of them, from the export to the cleanup |
+| R6 | Partial | `zones`: `CI assigns every suite once per platform and starts the longest first`<br>`token-limit`: `a real commit is stopped, and what is deleted is not counted` | Remote: the candidate has no run. No test reads the systems of `ci.yml` |
+| R7 | Retired | - | - |
+| R8 | Retired | - | - |
+| R9 | Full | `rs-flow`: `a_start_without_any_approval: it is refused, and nothing is written`<br>`rs-flow`: `spec_changed_after_approval: it neither starts nor closes until it is approved again`<br>`rs-briefs-phases`: `r7 what nobody approved, or was changed after it, is not built, and the brief says it`<br>`rs-panel-decide`: `r3 a person approves what was read and begins it, in a project of ${name}` | A name is declared, not authenticated |
+| R10 | Full | `rs-flow`: `a_waived_review_without_a_reason: it is refused and records nothing`<br>`changes-next`: `r11_waived_and_only_records`<br>`rs-flow-asked`: `an_order_never_decides_and_is_told_before_anything_is_read` | That it was a person is declared, not proved |
+| R11 | Full | `rs-flow`: `a_change_of_state_that_skips_a_step: it is refused, and nothing is written`<br>`rs-flow`: `a_start_without_any_approval: it is refused, and nothing is written`<br>`rs-flow`: `closing_needs_each_proof: with one of them missing it is not closed` | - |
+| R12 | Full | `rs-flow-asked`: `only_the_text_that_was_read_is_approved`<br>`rs/kernel/tests/unit/approval.rs`: `r3_framed_bytes_and_task_marks` | - |
+| R13 | Full | `rs-flow`: `spec_changed_after_approval: it neither starts nor closes until it is approved again`<br>`rs-briefs-phases`: `r7 what nobody approved, or was changed after it, is not built, and the brief says it` | - |
+| R14 | Full | `rs-briefs-phases`: `r7 what nobody approved, or was changed after it, is not built, and the brief says it`<br>`rs/kernel/tests/unit/approval.rs`: `r3_framed_bytes_and_task_marks` | - |
+| R15 | Retired | - | - |
+| R16 | Full | `rs-briefs-review`: `b7 only the tests that the feature added count, before and after its merge`<br>`rs-briefs-review`: `b6 a row whose test is not there any more, is off or is only a text is without a test, and stays` | It says what is missing and stops nothing. Whether a test is good is for the reviewer |
+| R17 | Full | `rs-flow`: `closing_needs_each_proof: with one of them missing it is not closed`<br>`rs/kernel/tests/unit/spec_text.rs`: `r3_boxes_and_quotes`<br>`check`: `r7 what fails and what cannot run are the same: the run fails, the pass goes, and the feature does not close`<br>`rs-proofs`: `a_delivery_stays_when_main_changes_later_and_new_work_asks_again` | The rule of unfinished tasks is tested alone. That the transition uses it was seen by hand |
+| R18 | Retired | - | - |
+| R19 | Retired | - | - |
+| R20 | Retired | - | The pilot still has to do a handoff (R30) |
+| R21 | Retired | - | - |
+| R22 | Weak | `rs-flow-asked`: `a_check_or_a_hook_that_an_order_starts_decides_nothing_either` | The text is in `docs/workflow-contract.md`, "Who is believed". No test reads it. Manual |
+| R23 | Full | `entry`: `r3 unknown formats stop before a write, while readers can still inspect the project`<br>`entry`: `r3 version counts inventory states and distinguishes a missing, newer or linked inventory`<br>`update`: `c2 what cannot be known stops the plan` | - |
+| R24 | Full | `update`: `c1 c2 a plan tells apart what was changed, is not of SMFF or is a link, and writes nothing` | - |
+| R25 | Full | `update-undo`: `c2 c3 c4 an update that is not the one that was read, that cannot begin, or that is not alone changes nothing`<br>`update-undo`: `r11 c6 what the person changed after an update stops its undoing, and is copied when they ask for it`<br>`going`: `r9 r11 it goes with a feature in progress, which is approved, merged and closed here; both doors take it back, and it goes again`<br>`rs/update/tests/unit/write.rs`: `r10_an_update_that_is_killed_at_any_write_can_be_undone_and_done_again` | The pilot updated 22 times and has no recorded `update-restore` |
+| R26 | Full | `setup`: `s3 a generated file with an edit is moved aside, and not lost`<br>`setup`: `s5 a command that left the manifest loses its file, and one of the team does not`<br>`setup-yours`: `s4 clean takes away the other CLIs, and what was changed stays and is told`<br>`update`: `c1 c2 a plan tells apart what was changed, is not of SMFF or is a link, and writes nothing`<br>`update-render`: `c1 update-remove takes away only what SMFF put and nobody changed, says what stays, and is undone` | - |
+| R27 | Weak | `setup`: `r3 each CLI gets its files, and the same again changes nothing` | No test reads `docs/compatibility.md` any more: it is kept by hand. It was read against what the six renders write on 2026-12-31, and one row was corrected. It has to be read again for the candidate |
+| R28 | Partial | `docs`: `each command that a document names exists`<br>`docs`: `each file that a document names is there` | They look at names and links, not at what is true. Six untrue texts that were known were corrected on 2026-12-31. Manual: the documents have to be read before the release |
+| R29 | Full | `token-limit`: `20,000 bytes pass and one more does not`<br>`token-limit`: `and no feature goes over the limit, nor hides behind a broken list`<br>`rs-hooks`: `R8 a link becomes an authored file in the index and in CI, with committed attributes only`<br>`rs-hooks`: `R8 generated outputs and individual records are exempt, repeated fields and oversized records are not` | An exception: `feature_list.json` is counted by feature |
+| R30 | Missing | - | The report has 4 of 6 exercises and three measures without a figure. [last-sitting.md](last-sitting.md) completes it. Manual: a person who took part reviews it |
+| R31 | Missing | - | The list is written in `docs/maintenance.md`, and no line of it is checked for a candidate. Manual, all of it |
+| R32 | Missing | - | Manual: the yes of the owner to the exact commit. No command of the help of SMFF tags or publishes, and no test looks at it |
+
+**Count:** 14 full, 5 partial, 2 weak, 3 missing, 8 retired.

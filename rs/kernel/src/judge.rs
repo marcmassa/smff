@@ -1,4 +1,4 @@
-//! Evidence required before consulting or changing a kept result.
+//! Evidence for reusing a result.
 use std::collections::BTreeSet;
 use std::path::{Path, PathBuf};
 
@@ -15,16 +15,14 @@ use crate::look;
 use crate::python::named;
 use crate::safe_fs::{self, Name, resolved};
 
-/// A Python record with no kind inherits the kind of its commit. If Git ignores the whole
-/// installation there, that means Installation. An unknown kind cannot justify reuse.
+/// Legacy records inherit the commit kind. Unknown kinds prevent reuse.
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Kind {
     Commit,
     Installation,
 }
 
-/// The project owns the records, even when a separate start supplied the candidate's program.
-/// Readers take their project from this value so a successful check cannot authorize a different root.
+/// Bind records to one project even when the candidate starts elsewhere.
 #[derive(Clone, Debug)]
 pub struct Judge {
     root: PathBuf,
@@ -38,7 +36,7 @@ impl Judge {
         &self.root
     }
 
-    /// The project whose installation judges, which can be another worktree. A later look at the evidence asks there.
+    /// Recheck the installation in its original worktree.
     pub fn home(&self) -> &Path {
         &self.home
     }
@@ -51,8 +49,7 @@ impl Judge {
         self.kind
     }
 
-    /// The same evidence for another worktree, which can have no `source` or that of its branch: the installation of `root` judges
-    /// there. Refuse one that is gone, that the repository does not list, or with a cut update. Its root is where a link leads.
+    /// Keep the original installation for a registered worktree after checking its update state.
     pub fn for_worktree(&self, worktree: &Path) -> Found<Judge> {
         let (here, there) = (resolved(&self.root)?, resolved(worktree)?);
         let refused = |why: &str| wrong(format!("{} is no worktree of {}: {why}", named(worktree), named(&self.root)));
@@ -61,13 +58,12 @@ impl Judge {
         }
         whole(&there)?;
         if here != there {
-            // The project can be a folder of its repository, and one that lost its .git be inside of the main one.
+            // Compare subdirectories too. A nested tree can lose its `.git`.
             let ([top, common, _], [other, its, own]) = (git_state::places(&here)?, git_state::places(&there)?);
             let part = here.strip_prefix(&top).ok();
             if its != common || part != there.strip_prefix(&other).ok() {
                 return refused("it is of another repository, or another folder of this one");
             }
-            // One that lies has a .git of its own.
             if part.is_none() || !git_state::kept(&other, &common, &own)? {
                 return refused("its repository does not keep it");
             }
@@ -76,25 +72,20 @@ impl Judge {
     }
 }
 
-/// Refuse a cut update or a missing, unknown or mismatched source digest before doing any work.
-/// The diagnostic must identify the project and the program it needs, with the recovery command.
+/// Reject incomplete updates and mismatched builds before using any records.
 pub fn of(root: &Path, running: &str) -> Found<Judge> {
     whole(root)?;
     let start = Start::of(root)?;
     if !start.checkout {
         inventory::load(root, root)?;
     }
-    // A build without its source has an empty one.
     if running != start.source {
         return start.refuse(root, &format!("this one is {}", quoted(running)));
     }
     Ok(Judge { root: root.into(), home: root.into(), kind: start.kind(root)?, program: start.source })
 }
 
-/// Bind the records of project to the program named by the candidate's isolated start directory.
-/// answered is the complete stdout of a successful program --version there. Refuse an incomplete
-/// start, a cut update or anything except its exact version line, even if the caller's digest matches.
-/// It does not look at the program that runs: only `factory` calls it.
+/// `factory` checks the isolated program’s complete `--version` output, even when its own digest matches.
 pub fn of_candidate(project: &Path, start: &Path, answered: &[u8], kind: Kind) -> Found<Judge> {
     whole(project)?;
     whole(start)?;
@@ -117,13 +108,11 @@ pub fn of_candidate(project: &Path, start: &Path, answered: &[u8], kind: Kind) -
 
 const SOURCE: &str = ".agents/program/source";
 const CHECKOUT: &str = "rs/smff/Cargo.toml";
-/// What starts the program, with the inventory and each `.sh` of `.agents/lib/` that it names.
 const STARTS: [&str; 4] = ["check.sh", ".agents/bootstrap.sh", ".agents/program/run.sh", SOURCE];
 
-/// Refuses an update that was cut, or that nobody can know about. `update` writes its journal before the first change, so
-/// a folder without one changed nothing. One that was undone gets another name. The gates ask it, and so does what renders.
+/// The journal precedes the first change. Restored backups carry a separate suffix.
 pub fn whole(root: &Path) -> Found<()> {
-    // Only .harness may be a link, as for all that use it.
+    // Only .harness itself may be a symlink.
     let harness = resolved(&root.join(".harness"))?;
     if look::entry(&harness)?.is_none() {
         return Ok(());
@@ -156,7 +145,6 @@ pub fn whole(root: &Path) -> Found<()> {
 struct Start {
     source: String,
     uncommitted: bool,
-    /// Of SMFF, which has the crate `smff` and no inventory.
     checkout: bool,
     inventory: Option<Value>,
 }
@@ -176,7 +164,7 @@ impl Start {
         if source.len() != 64 || !source.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f')) {
             return refused("has no source digest");
         }
-        // As the launcher: one that an update left as a conflict, or that somebody edited, is not what the project asks for.
+        // Reject local edits and unresolved updates as the launcher does.
         let installed = inventory.as_ref().and_then(|record| record.get("files")?.get(SOURCE)?.get("sha256")?.text());
         if !checkout && installed != Some(&sha256(&said)) {
             return refused("is not the one that SMFF installed");
@@ -217,7 +205,7 @@ impl Start {
         Ok(())
     }
 
-    /// Installation: Git follows nothing of what starts the program, and ignores all that is here.
+    /// Only a fully ignored installation can judge independently of the commit.
     fn kind(&self, root: &Path) -> Found<Kind> {
         if git_state::outside(root)? {
             return Ok(Kind::Commit);
@@ -240,7 +228,7 @@ impl Start {
     }
 }
 
-/// A file, or the first folder above it that is a link: Git sees nothing beyond one. None when it is not there.
+/// Git sees the first symlink along a path.
 fn first_link(root: &Path, file: &str) -> Found<Option<String>> {
     for (at, _) in file.match_indices('/').chain([(file.len(), "")]) {
         match look::entry(&root.join(path(&file[..at])))? {

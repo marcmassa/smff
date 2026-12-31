@@ -1,8 +1,4 @@
-//! What every unit of SMFF shares: the files that a command writes, the records, the modules, what is installed, the events
-//! and Git.
-//!
-//! The Python finds its own checkout by the place of its file. A program has no such place, so who calls says it: `root` is
-//! the project, and `framework` the folder whose `.agents/schemas/` is read, which for a project is the project itself.
+//! `root` locates project data. `framework` supplies the schemas.
 
 pub mod approval;
 pub mod candidate;

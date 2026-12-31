@@ -11,7 +11,7 @@
 The canonical manifest, deterministic adapters, SDD documents, and lifecycle
 hooks already exist. The review found a broken profile command, an error hidden
 by a test, permissive quality checks, and documentation promising enforcement
-that is not implemented. Team approval, ownership, and release evidence need
+that is not implemented. Approval, review and release evidence need
 explicit contracts. The staged-file token hook is completed maintenance and
 is a regression dependency, not unfinished work in this initiative.
 
@@ -21,13 +21,13 @@ and real pilot evidence before calling the product stable.
 
 ## Scope boundaries
 
-- Keep the framework local-first, Git-based and CLI-agnostic, in Bash,
-  standard-library Python and Rust with approved crates. A project needs Bash,
-  Git and Python 3.10 or later; what is written in Rust also needs its program,
-  and without it no gate stops working. No hosted orchestration service or
-  agent identity provider.
+- Keep the framework local-first, Git-based and CLI-agnostic, in Bash and Rust
+  with approved crates. A project needs Bash, Git 2.38 or later and the program
+  of SMFF, which each computer has once. Without the program every command and
+  every check stops with exit 2 and says how to get it. No hosted
+  orchestration service or agent identity provider.
 - Automate evidence completeness; humans assess its adequacy.
-- Preserve five adapter entry points without claiming identical capabilities.
+- Preserve the six adapter entry points without claiming identical capabilities.
 - Do not modify an adopted project's workflow or discard template scaffolds
   merely to initialize this framework's own development repository.
 - FEAT-009 is retired: `.agents/INSTALL.md` installs SMFF for any CLI. Native
@@ -37,9 +37,9 @@ and real pilot evidence before calling the product stable.
 
 ## M1 — Reliable base
 
-### R1 — Profile reliability (Event)
-WHEN profile runs against supported fresh, partial, and initialized fixtures,
-the bootstrap SHALL return a complete report with exit status zero.
+### R1 — Profile reliability (Retired)
+Retired. `profile` answers "was retired". `init` alone says the state of the
+setup, and `brief` that of the work.
 
 ### R2 — Detection errors remain visible (Unwanted)
 IF stack detection in a test raises an unexpected error, THEN the test SHALL
@@ -59,26 +59,29 @@ validated, and cleaned in an isolated fixture, the integration suite SHALL
 verify preserved user files and deterministic framework output.
 
 ### R6 — CI baseline (Ubiquitous)
-The CI configuration SHALL execute the mandatory suite on Ubuntu and macOS
-with Python 3.10 and 3.13, including the staged-file token hook tests.
+The CI configuration SHALL execute every registered suite once on Ubuntu and
+once on macOS, with Rust and bun, including the tests of the hook that limits
+the size of a staged file.
 
 ## M2 — Human/AI operating contract
 
-### R7 — Explicit authority (Ubiquitous)
-The team policy SHALL define human ownership and authorization for scope,
-spec approval, implementation, technical review, merge, and publication.
+### R7 — Explicit authority (Retired)
+Retired. An active `team_policy` is refused by the gates and by the update.
+What only a person decides is in `AGENTS.md` §3 and in `CONTRIBUTING.md`,
+"Releases".
 
-### R8 — Proportionate workflow (State)
-WHILE a work item is classified as lightweight, the workflow SHALL require a
-recorded scope, risk rationale, acceptance evidence, and a closing review.
+### R8 — Proportionate workflow (Retired)
+Retired. There are no light records. A feature with `"sdd": false` has no spec,
+and ends with the same proofs.
 
 ### R9 — Full SDD protection (State)
-WHILE a work item is classified as full SDD, the workflow SHALL require
-approval of requirements and design before implementation.
+WHILE a feature does not have `"sdd": false` and the gate `approval` is on, as
+it is by default, the workflow SHALL require the recorded approval of its
+requirements and design by a person before implementation.
 
-### R10 — Exceptions are accountable (Event)
-WHEN an exception or scope change is accepted, the workflow SHALL record
-its reason, human authorizer, affected controls, and reapproval decision.
+### R10 — A waived review is accountable (Event)
+WHEN a person waives a review, the workflow SHALL record who waived it, the
+reason and where they said it.
 
 ## M3 — Verifiable SDD
 
@@ -98,47 +101,45 @@ validation SHALL fail until a new approval is recorded.
 WHEN only task completion markers change, approval validation SHALL preserve
 the existing requirements/design approval.
 
-### R15 — Approval trust boundary (State)
-WHERE repository-backed approval is required, the closing gate SHALL require
-a trusted CI verification result tied to the reviewed revision rather than
-accepting a self-declared local identity as authenticated human approval.
+### R15 — Approval trust boundary (Retired)
+Retired. `trusted-review.yml` and its code are deleted. A name is declared, not
+authenticated. Who needs proof uses a rule of the server that asks for an
+approved pull request.
 
-### R16 — Evidence completeness (State)
-WHILE a full SDD feature is being completed, its evidence validator SHALL
-require an existing automated test reference or reviewed manual evidence for
-every declared requirement identifier.
+### R16 — A requirement without a test is named (Event)
+WHEN `trace` runs for a feature, it SHALL name each declared requirement
+without a test found by name or a reference written by hand.
 
 ### R17 — Closing gate (Event)
-WHEN completion is requested, the workflow SHALL reject unfinished required
-tasks, failed mandatory checks, stale evidence, or missing required review.
+WHEN completion is requested, the workflow SHALL refuse a feature with an
+unfinished task or without the proof of any gate that is on: a whole run of the
+checks that passed on the code of the main line, a review approved or waived
+for the code that was delivered, and the main line having received it.
 
 ## M4 — Shared work and recovery
 
-### R18 — Work ownership (Ubiquitous)
-Each active work record SHALL identify its feature, owner, branch or worktree,
-dependencies, revision, and latest handoff.
+### R18 — Work ownership (Retired)
+Retired. `progress/work/` is no longer written, and a record there is refused.
 
-### R19 — Conflicting work claims (Unwanted)
-IF a work claim conflicts with an active claim under the configured policy,
-THEN the workflow SHALL reject it without silently replacing the existing owner.
+### R19 — Conflicting work claims (Retired)
+Retired. There are no claims. One branch for each feature.
 
-### R20 — Handoff completeness (Event)
-WHEN work is handed off, the record SHALL include objective, changes, check
-results, pending decisions, and an executable next action.
+### R20 — Handoff completeness (Retired)
+Retired. `workflow-handoff` was retired. `docs/workflow-contract.md` says to
+write `progress/current.md`.
 
-### R21 — Controlled recovery (Event)
-WHEN an abandoned claim is reassigned, the workflow SHALL preserve the prior
-claim and record the human-authorized reassignment.
+### R21 — Controlled recovery (Retired)
+Retired. No claims, so nothing to reassign.
 
-### R22 — Trust labels (Ubiquitous)
-The team instructions SHALL distinguish project policy, approved specs,
-external source data, and unapproved agent proposals.
+### R22 — Who is believed (Ubiquitous)
+The workflow contract SHALL distinguish the policy of the project, approved
+specs, data from outside and proposals of agents.
 
 ## M5 — Distribution and maintenance
 
 ### R23 — Versioned formats (Ubiquitous)
-The framework SHALL declare its release version, manifest format version,
-work-record format version, and supported compatibility ranges.
+The framework SHALL declare its release version, the format versions of the
+manifest and of the inventory, and the ranges that it supports.
 
 ### R24 — Safe updates (Event)
 WHEN a framework update is planned, the updater SHALL produce a non-mutating
@@ -149,17 +150,19 @@ WHEN a reviewed update plan is applied, the updater SHALL preserve user-owned
 and modified files through conflict handling and a recoverable backup.
 
 ### R26 — Narrow ownership (Ubiquitous)
-Generation, protection, cleanup, and removal SHALL target inventory-owned paths
-rather than treating complete tool configuration directories as framework-owned.
+Generation, update, cleanup and removal SHALL target the files that SMFF
+recorded as its own rather than treating complete tool configuration
+directories as framework-owned.
 
 ### R27 — Honest adapter capabilities (Ubiquitous)
-The compatibility matrix SHALL identify instructions, commands, enforceable
-controls, unsupported behavior, and validation evidence for each adapter.
+The compatibility page SHALL state for each adapter its instructions, commands,
+enforcement level, unsupported behavior, and what was not tried with the CLI
+itself.
 
 ### R28 — Maintainable documentation (Ubiquitous)
 The documentation SHALL provide a short navigation entry, contributor setup,
-human/AI policy, maintenance instructions, migration/rollback procedures, and
-release ownership without claiming unverified guarantees.
+the workflow contract, maintenance instructions, the procedures to update and
+go back, and who owns a release, without claiming unverified guarantees.
 
 ### R29 — File size regression (Unwanted)
 IF a newly changed authored text file exceeds 20,000 bytes, THEN repository
@@ -169,21 +172,22 @@ pre-commit hook.
 ## M6 — Demonstrated stable release
 
 ### R30 — Real pilot evidence (State)
-WHILE stable release readiness is evaluated, the release checklist SHALL
-require a reviewed report from one real small-team pilot, covering installation,
-review, handoff, update, and recovery with baseline measurements and unresolved
-issues, and a published list of the contexts that no real pilot covered, such as
-a team of several people.
+WHILE a stable version is prepared, the list of `docs/maintenance.md` SHALL
+require a report, reviewed by a person who took part, of one real small-team
+pilot, covering installation, one approved change, review, a handoff written in
+`progress/current.md`, update and recovery, with its measures and open issues,
+and a published list of the contexts that no real pilot covered.
 
 ### R31 — Stable readiness (Event)
-WHEN version 1.0 is proposed, the release validator SHALL reject readiness
-without all milestone evidence, green mandatory CI, a resolved compatibility
-matrix, reviewed pilot reports, and zero unresolved release-blocking defects.
+WHEN version 1.0 is proposed, the maintenance page SHALL give the list that the
+owner goes through by hand on one commit: whole verification, macOS and Linux,
+the program for each kind of computer, install, update and way back, the
+compatibility page, the tests of each requirement, the pilot, what nobody
+tried, and no open defect that stops the release.
 
 ### R32 — Publication authority (Event)
-WHEN release readiness succeeds, the workflow SHALL leave public tagging,
-package/marketplace publication, and announcements pending explicit maintainer
-authorization for the concrete release artifacts.
+WHEN the owner has gone through the list, the public tag, any package and any
+announcement SHALL wait for their explicit yes to the exact commit.
 
 ## Acceptance and verification map
 
@@ -191,21 +195,4 @@ Tests below are planned, not claimed as existing. Automated checks establish
 structure and reproducibility; human review establishes policy adequacy and
 pilot authenticity. Evidence for a non-software requirement is still explicit.
 
-| Requirements | Planned verification | Acceptance |
-|---|---|---|
-| R1 | test_bootstrap_profile.py | Three lifecycle states, valid reports |
-| R2 | test_stack_detection_errors.py | Injected failure cannot become SKIP |
-| R3–R4 | test_quality_gate.py | Required missing/failing tools block; optional skip is explicit |
-| R5 | test_framework_lifecycle.py | Clean-room lifecycle and preservation |
-| R6 | test_ci_contract.py + real CI runs | Four OS/Python combinations green |
-| R7–R10 | test_team_policy.py + human scenario review | Authority and exception scenarios accepted |
-| R11–R14 | test_workflow_state.py | Illegal transitions and stale approvals rejected |
-| R15 | test_review_attestation.py + repository configuration review | Untrusted self-approval rejected in repository mode |
-| R16–R17 | test_evidence_gate.py | Missing, failing, or stale evidence blocks closure |
-| R18–R21 | test_work_claims.py | Conflict, transfer, and recovery scenarios |
-| R22 | test_team_policy.py + external-data scenario review | Unapproved source data cannot redefine policy |
-| R23 | test_format_versions.py | Legacy fixture migration and unknown-version rejection |
-| R24–R26 | test_framework_update.py | Dry run, conflict, interrupted apply, restore, foreign-file preservation |
-| R27–R28 | test_documentation_contract.py + maintainer review | Claims link to capability evidence |
-| R29 | test_token_limit.py + CI changed-file test | Same bytes/exemptions; no repository-wide grandfathered scan |
-| R30–R32 | test_release_readiness.py + reviewed pilot/release records | Missing evidence blocks 1.0; no automatic publication |
+The tests of each requirement are in `releases/1.0.0/requirements.md`.

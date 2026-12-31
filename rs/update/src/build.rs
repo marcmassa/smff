@@ -68,7 +68,7 @@ const STATE: [(&str, &str); 6] = [
     ),
     ("progress/backlog.md", "# Backlog\n\nPrioritized list of pending features for the project. Empty until the first one.\n"),
     ("progress/decisions.md", "# Decisions\n\nAppend-only log of architectural decisions.\n"),
-    ("progress/handoff.md", "# Handoff\n\nNotes for the next session. Empty until the first handoff.\n"),
+    ("progress/handoff.md", "# Handoff\n\nThe handoff is `progress/current.md`: what is done, what is not, and the next step.\n"),
 ];
 
 /// Written once at the install; from then on they are of the project.

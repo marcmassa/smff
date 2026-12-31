@@ -1,5 +1,6 @@
 [package]
 name = "smff"
+default-run = "smff"
 version.workspace = true
 edition.workspace = true
 

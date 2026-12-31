@@ -190,3 +190,20 @@ Seen once on a slow Mac of GitHub: `test_panel_newer`, a line of the activity lo
 ## 2026-12-31 — The tabs of the panel moved when its first data came
 - The whole verification of main failed in one test of the page: with a loaded machine, a press on Line fell on Agents. The bar put the tabs in the middle of what was free, which changed with the first data.
 - They have a fixed place now, at every width; a test in `rs-page-move.test.js` watches it. The talk tests passed six runs in a row under load; before, half of the runs failed.
+## 2026-12-31 — Read a project map once per agents response
+- Reuse the map result across assignments for the same root within a response. The next request still checks Git.
+- Three Bun map cases passed. With 30 synthetic projects and the page open, the median of five warm /agents requests fell from 4974 to 180 ms.
+## 2026-12-31 — Leave room for kernel changes within the current cap
+- Share the lock file open and retry, check a single module selection and reuse the missing file list. Trim redundant comments.
+- Kernel sources total 143676 bytes (6324 free). All 65 Rust tests, formatting and Clippy passed, including new checks for symlinks, partial installations and configuration changes.
+## 2026-12-31 — The state of main in Projects
+- The panel took a merge that was refused as the state of main, and did not count one verified by zones. It says now «passed, for what changed», and a refused merge stays with its branch. Verify stays offered until a whole pass.
+- The suites that run files side by side take half of the cores: on a machine of GitHub with four, they went over the limit of the checks.
+## 2026-12-31 — Unused programs
+- With SMFF_PANEL_COMPLETE=1 the owner declares a complete panel for one build. The builder discovers linked copies and protects the program of every local branch tip, backup and live process.
+- Sixteen Rust tests, seven Bun build tests, Clippy and an isolated live-process check passed. No real store was cleaned.
+- Independent review caught numbered rollback copies and concurrent publication. Reversible retirement rechecks both.
+## 2026-12-31 — FEAT-010 says what SMFF is now
+- The owner approved the amendment: 13 requirements change, 8 are retired, 11 stay. No readiness command: the owner goes through the list of docs/maintenance.md. D-001 is closed as no longer applicable.
+- Three rules of the workflow got the test that they lacked. The version number becomes 1.0.0 after FEAT-030 and FEAT-032, before the last sitting of the pilot.
+- The message of the merge d15a5a1d also names the cleanup of old programs: it did not enter there, but in the merge after this note.

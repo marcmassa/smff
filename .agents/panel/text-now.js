@@ -40,6 +40,7 @@ export const TEXT = {
   'event.phase checked': ['Se comprueba una fase', 'A phase is checked'],
   'event.review recorded': ['Una revisión queda registrada', 'A review is recorded'],
   'event.verification.pass': ['Verificación completa correcta', 'Full verification passed'],
+  'event.verification.zones': ['Verificación correcta de lo que cambió', 'What changed passed its verification'],
   'event.verification.fail': ['La verificación completa falla', 'Full verification failed'],
   'event.spec started': ['Se empieza a escribir la spec', 'Its spec begins to be written'],
   'event.approval recorded': ['Una persona aprueba la spec', 'A person approves the spec'],

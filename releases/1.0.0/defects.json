@@ -3,7 +3,8 @@
     "id": "D-001",
     "summary": "trusted-review.yml ended in startup_failure on three pull request runs on 2026-11-16 between 17:24 and 17:37 UTC, with an unchanged workflow file",
     "category": "incorrect-gating",
-    "status": "open",
-    "observed": "Runs 43918035681, 43919940399, 43920222020: no job started and no check appeared on the pull request. It ran successfully on pull requests 6 to 9 before, and again on pull request 12 (run 43928758743, 18:26 UTC), with the same workflow file throughout. During the failures the default branch was at b7f2be6 and macOS runners were queueing for more than 15 minutes; GitHub reported no incident. Cause not determined: the reason is not exposed through the API. Left open for the maintainer to decide, since it stopped reproducing without a known fix."
+    "status": "closed",
+    "observed": "Runs 43918035681, 43919940399, 43920222020: no job started and no check appeared on the pull request. It ran successfully on pull requests 6 to 9 before, and again on pull request 12 (run 43928758743, 18:26 UTC), with the same workflow file throughout. During the failures the default branch was at b7f2be6 and macOS runners were queueing for more than 15 minutes; GitHub reported no incident. Cause not determined: the reason is not exposed through the API. Left open for the maintainer to decide, since it stopped reproducing without a known fix.",
+    "disposition": "No longer applicable: the workflow was removed. The owner decided it on 2026-12-31. The cause was never found, so this is not a fix. trusted-review.yml was part of the module team, which was retired (FEAT-025, D1), and left .github/workflows in commit 3009badf on 2026-12-30. If ci.yml ever ends in startup_failure, that is a new defect."
   }
 ]

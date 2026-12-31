@@ -2,7 +2,7 @@
 
 ## Supported versions
 
-Security fixes for SMFF are applied on the current main line of this repository. This project does not publish numbered releases.
+Security fixes for SMFF are applied on the current main line of this repository. There is no published stable version yet, and no older version gets fixes.
 
 ## Reporting a vulnerability
 

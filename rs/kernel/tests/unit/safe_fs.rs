@@ -80,6 +80,17 @@ fn r3_link_after_lookup_never_redirects() {
 }
 
 #[test]
+fn r3_lock_and_append_refuse_a_symlink_in_the_last_component() {
+    let dir = Tree::new("lock-link");
+    let name = Name::new("entry").unwrap();
+    fs::write(dir.0.join("original"), "unchanged").unwrap();
+    symlink("original", dir.0.join("entry")).unwrap();
+    assert!(locked(&dir.0, &name, Duration::ZERO, || Ok(())).is_err());
+    assert!(append(&dir.0, &name, "new line").is_err());
+    assert_eq!(fs::read_to_string(dir.0.join("original")).unwrap(), "unchanged");
+}
+
+#[test]
 fn r3_lock_is_reentrant_in_one_thread_only() {
     let dir = Tree::new("lock");
     let root = &dir.0;

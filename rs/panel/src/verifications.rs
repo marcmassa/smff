@@ -44,7 +44,7 @@ fn commit_of(value: Option<&Value>) -> Option<Id> {
     value.and_then(Value::text).filter(|said| is_commit(said)).map(Id::from)
 }
 
-/// What the full verification has left. Our record has the last result of each commit, and the log the ones before.
+/// What the verification has left; `zones` passed only for what a merge changed. Our record has the last result of each commit, and the log the ones before.
 pub fn read(
     place: &str,
     told: &[Arc<Event>],
@@ -57,7 +57,7 @@ pub fn read(
         notes.attempt("verifications", &file, load(&file, &home)).unwrap_or(Value::Null)
     });
     let moment = |said: &Value, name: &str| said.get(name).and_then(Value::text).and_then(crate::clock::moment);
-    let passed = |said: Option<&str>| said.filter(|said| matches!(*said, "pass" | "fail")).map(str::to_string);
+    let passed = |said: Option<&str>| said.filter(|said| matches!(*said, "pass" | "fail" | "zones")).map(str::to_string);
     let mut results: Vec<Verified> = results
         .dict()
         .unwrap_or_default()

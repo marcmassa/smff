@@ -1,7 +1,8 @@
 // FEAT-025: the page of the panel, with its real files in a real browser: what a person sees before a yes, and what that yes sends.
 // Without a Chrome these are skipped, and rs-page.js says so. No agent CLI is started: PATH has only a stand-in.
 import { afterAll, beforeAll, expect, test as always } from 'bun:test'
-import { cpSync, appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import { cpSync, appendFileSync, chmodSync, existsSync, mkdirSync, readFileSync, realpathSync, renameSync, symlinkSync, writeFileSync } from 'node:fs'
+import { createHash } from 'node:crypto'
 import { dirname, join } from 'node:path'
 import { begin as launch, chrome, end as leave, visit } from './rs-page.js'
 import { SMFF, begin, end, git, open, person, until } from './rs-panel.js'
@@ -84,6 +85,20 @@ test('a project that cannot be read says why, and shows no number as if it were 
   expect(await page.see(`[...document.querySelectorAll(${JSON.stringify(`${row(gone)} dd, ${row(gone)} .fact, ${row(who.api)} dd`)})].map((one) => one.innerText)`)).toEqual([])
   expect(page.faults).toEqual([])
 }, 60_000)
+
+test('main passed for what a merge changed, and a merge that was refused is not its state', async () => {
+  const who = person('zones')
+  git(who, who.shop, 'branch', '-M', 'main'); git(who, who.shop, 'add', '-A'); git(who, who.shop, 'commit', '-qm', 'one')
+  const root = realpathSync(who.shop), when = (minute) => `2026-12-30T10:${minute}:00+00:00`
+  const place = join(who.home, '.cache/harness-verify', `shop-${createHash('sha256').update(root).digest('hex').slice(0, 10)}`)
+  mkdirSync(place, { recursive: true })
+  writeFileSync(join(place, 'verified.json'), JSON.stringify({
+    [git(who, who.shop, 'rev-parse', 'HEAD')]: { result: 'zones', started: when('10'), finished: when('20') }, ['c'.repeat(40)]: { result: 'fail', started: when('30'), finished: when('40') },
+  }))
+  const panel = await open(who), page = await visit(at(panel))
+  await page.shows('passed, for what changed', '#view .project')
+  expect(await page.text('#view .project')).not.toContain('failed')
+})
 
 test('an approval shows its command, its folder and who signs, and only one yes sends it, once', async () => {
   const who = person('approve'), panel = await open(who), page = await visit(at(panel))

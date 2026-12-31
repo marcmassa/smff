@@ -104,6 +104,8 @@ test('r3 r6 r7 what each sub-agent was given, now and in the past, and nothing t
   const { send } = await open(who)
   const all = async () => Object.fromEntries((await send('/agents')).said.projects.find(({ root }) => root === shop).agents.filter(({ kind }) => kind === 'agent').map((one) => [one.id[0], one]))
   const { b, c, d, e, g } = await all()
+  const reads = () => who.count('rev-parse --absolute-git-dir --revs-only --quiet HEAD')
+  expect(reads()).toBe(1)
   expect(b).toMatchObject({
     feature: 'F-1', given: null, pieces: [{ id: 'core', name: 'core' }], pieces_source: 'deduced',
     tasks: { phase: 1, of: 2, title: 'Phase 1 — The core', source: 'deduced', list: [{ text: 'Reads a_b (R1)', done: true, at: marked }, { text: 'Tests', done: true, at: null }] },
@@ -119,6 +121,7 @@ test('r3 r6 r7 what each sub-agent was given, now and in the past, and nothing t
   appendFileSync(join(log, 'activity.jsonl'), agent(now - 80, 'f'))
   await send('/data')
   const then = await all()
+  expect(reads()).toBe(2)
   expect(then.b.pieces.map(({ id }) => id)).toEqual(['web', 'core'])
   expect(then.d.given).toBe(null)
 }, 60_000)

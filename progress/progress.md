@@ -72,4 +72,8 @@ Newest first. Older entries, up to 2026-11-09: `progress/archive/progress-202612
 2026-12-31 | spec | FEAT-030 revised to 18 requirements, 24 tasks and 85,000 optional module bytes | specs/FEAT-030-chain-actions, feature_list.json, progress | Claude reviews the reduced scope
 2026-12-31 | fix | Skip FIFO inputs before the hook starts Rust | .agents/bootstrap.sh, tests/bun/rs-on-agent.test.js | Claude reviews fix/hook-hang
 2026-12-31 | fix | Accept spaces in folder arguments attached to panel options | rs/panel/src/arguments.rs, rs/panel/tests/unit/arguments.rs | Review fix/first-install
+2026-12-31 | perf | one map lookup per root per agents response | rs/panel/src/given.rs, tests/bun/rs-panel-map.test.js | Claude reviews fix/panel-weight
+2026-12-31 | refactor | share lock opening and module checks | rs/kernel | Claude reviews fix/kernel-room
 2026-12-31 | feat | FEAT-029: to work with an agent from the panel, live, with Claude Code and Codex | rs/talk, rs/held, rs/panel, .agents/talk, .agents/panel, docs/talk.md | FEAT-030, that Codex builds
+2026-12-31 | fix | The state of main in Projects counts merges verified by zones and leaves out refused ones | rs/panel, .agents/panel, tests/bun/rs-page.test.js, tests/bun.sh | Join and publish
+2026-12-31 | fix | Reclaim verified programs older than 14 days only with a complete owner inventory | rs/build.sh, rs/smff, tests/bun/rs-build.test.js, docs/framework-overview.md | Review fix/old-programs

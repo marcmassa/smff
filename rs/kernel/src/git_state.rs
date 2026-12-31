@@ -1,7 +1,4 @@
-//! What the records ask Git, and what the worktrees of a repository share.
-//!
-//! Its Git is that of the Python, for the project of the person: with its filters and its settings. Without them, a repository with
-//! Git LFS would have changes that nobody made. `base::git` is for one that nobody has to trust.
+//! Keep project filters and settings so Git LFS stays clean. Use `base::git` for untrusted repositories.
 use std::collections::HashSet;
 use std::io::BufRead;
 use std::os::unix::process::ExitStatusExt;
@@ -22,9 +19,8 @@ use crate::git_run::failed;
 use crate::look;
 use crate::python::{named, os_error};
 
-/// `verify` leaves it in the tree where it checks a commit.
 pub const VERIFICATION_MARK: &str = ".harness/verification-tree";
-/// What Git gives a hook, which would take a command to another repository.
+/// Hook variables can redirect commands to another repository.
 pub const GIT_LOCATION: [&str; 9] = [
     "GIT_DIR",
     "GIT_WORK_TREE",
@@ -41,10 +37,10 @@ pub fn is_object_id(said: &str) -> bool {
     matches!(said.len(), 40 | 64) && said.bytes().all(|byte| matches!(byte, b'0'..=b'9' | b'a'..=b'f'))
 }
 
-/// `MOMENT`: seconds since 1970, in UTC, as `2026-12-28T09:30:00Z`.
+/// UTC seconds to ISO 8601.
 pub fn moment(at: i64) -> String {
     let (day, second) = (at.div_euclid(86_400) + 719_468, at.rem_euclid(86_400));
-    // The days of a date, by the algorithm of Howard Hinnant: its year begins in March.
+    // Howard Hinnant’s civil calendar starts in March.
     let (age, of_age) = (day.div_euclid(146_097), day.rem_euclid(146_097));
     let year = (of_age - of_age / 1460 + of_age / 36_524 - of_age / 146_096) / 365;
     let of_year = of_age - (365 * year + year / 4 - year / 100);
@@ -71,7 +67,7 @@ pub fn require_repository(root: &Path) -> Found<()> {
     Ok(())
 }
 
-/// A clone with `--depth` lacks commits, and Git does not say it.
+/// Shallow clones silently omit history.
 fn whole_history(root: &Path) -> Found<()> {
     let said = git(root, &["rev-parse", "--is-shallow-repository"], None)?;
     if said.out != b"false\n" {
@@ -80,15 +76,14 @@ fn whole_history(root: &Path) -> Found<()> {
     Ok(())
 }
 
-/// Before a command: the history as it was made. In Git 2.39 this setting of a project wins over `--no-replace-objects`.
+/// In Git 2.39 this project setting overrides `--no-replace-objects`.
 pub const MADE: [&str; 2] = ["-c", "core.useReplaceRefs=false"];
 
-/// A commit that is not here is an error and no answer. The Python says that it is none.
 pub fn is_ancestor(root: &Path, ancestor: &str, descendant: &str) -> Found<bool> {
     let ask = |args: &[&str]| git(root, &[&MADE[..], args, &[ancestor, descendant]].concat(), None);
     let mut ended = ask(&["merge-base", "--is-ancestor"])?;
     if ended.code == 1 && !ended.errors.is_empty() {
-        // An older Git says no too if it cannot read a parent.
+        // Older Git can also refuse an unreadable parent.
         ended.code = ask(&["rev-list", "--quiet"])?.code.max(1);
     }
     match ended.code {
@@ -98,7 +93,7 @@ pub fn is_ancestor(root: &Path, ancestor: &str, descendant: &str) -> Found<bool>
     }
 }
 
-/// Whether HEAD has a commit, and an error if its history is cut. For a new repository Git ends as for an object or a reference that it cannot read.
+/// Distinguish an unborn HEAD from unreadable or incomplete history.
 pub(crate) fn has_commit(root: &Path) -> Found<bool> {
     if git(root, &["rev-parse", "--verify", "-q", "HEAD^{commit}"], None)?.well() {
         return whole_history(root).map(|()| true);
@@ -113,7 +108,7 @@ pub(crate) fn has_commit(root: &Path) -> Found<bool> {
     wrong(format!("cannot read the commit of HEAD in {}", named(root)))
 }
 
-/// Whether nothing above is a repository. Git ends alike for one that it may not use.
+/// Git can report an unusable repository as absent.
 pub(crate) fn outside(root: &Path) -> Found<bool> {
     for folder in resolve(root).ancestors() {
         if look::entry(&folder.join(".git"))?.is_some() {
@@ -123,7 +118,7 @@ pub(crate) fn outside(root: &Path) -> Found<bool> {
     Ok(true)
 }
 
-/// The settings of some repositories that run a program or bring other settings, each as `name\nvalue`.
+/// Settings that can run programs or include files, as `name\nvalue`.
 pub fn runs(roots: &[&Path]) -> Found<Vec<String>> {
     let mut seen = HashSet::new();
     let mut settings = Vec::new();
@@ -132,7 +127,7 @@ pub fn runs(roots: &[&Path]) -> Found<Vec<String>> {
             continue;
         }
         let list = git(root, &["config", "--list", "-z"], None)?;
-        // Git can leave out a file that it may not read, and end well.
+        // Git can silently skip unreadable files.
         if !list.well() || !list.errors.is_empty() {
             return failed("cannot read the settings of Git", &list);
         }
@@ -150,7 +145,7 @@ fn resolve(folder: &Path) -> PathBuf {
     path(&real(&from_os(folder.as_os_str())))
 }
 
-/// The Git folder that every worktree shares; None without a repository. One that Git cannot use is an error.
+/// None only outside a repository.
 pub fn common_folder(root: &Path) -> Found<Option<PathBuf>> {
     let ended = git(root, &["rev-parse", "--git-common-dir"], None)?;
     let said = ended.text();
@@ -161,11 +156,11 @@ pub fn common_folder(root: &Path) -> Found<Option<PathBuf>> {
     if outside(root)? { Ok(None) } else { failed("cannot know the repository", &ended) }
 }
 
-/// The top of a worktree, the folder that all of them share and its own one, each as `resolve` gives it.
+/// Resolved worktree root, common Git directory and worktree Git directory.
 pub(crate) fn places(root: &Path) -> Found<[PathBuf; 3]> {
     let ended = git(root, &["rev-parse", "--show-toplevel", "--git-common-dir", "--absolute-git-dir"], None)?;
     let said = ended.text();
-    // With another line, one of the names has it, and nobody knows which. One by one, each is whole.
+    // Newlines in paths require separate queries.
     if let ([top, common, own, ""], true) = (said.split('\n').collect::<Vec<_>>().as_slice(), ended.well())
         && !common.is_empty()
     {
@@ -180,8 +175,7 @@ pub(crate) fn places(root: &Path) -> Found<[PathBuf; 3]> {
     }
 }
 
-/// Whether `top` is a worktree of the repository of `common`, by what the repository says and not only by the `.git` that is there.
-/// `folder`: the Git folder of its own.
+/// Check the repository’s worktree list. A local `.git` can lie.
 pub(crate) fn kept(top: &Path, common: &Path, folder: &Path) -> Found<bool> {
     if folder == common {
         return Ok(repository(top, Some(common))? == top);
@@ -192,7 +186,7 @@ pub(crate) fn kept(top: &Path, common: &Path, folder: &Path) -> Found<bool> {
     Ok(folder.parent() == Some(&common.join("worktrees")) && back.parent().is_some_and(|back| resolve(back) == top))
 }
 
-/// The main worktree of a repository. With `common`, `root` is not looked at.
+/// `common` takes precedence over `root`.
 pub fn repository(root: &Path, common: Option<&Path>) -> Found<PathBuf> {
     let folder = match common {
         Some(common) => common.to_owned(),
@@ -223,7 +217,6 @@ fn encoded(bytes: &[u8]) -> Found<&[u8]> {
     Ok(bytes)
 }
 
-/// Where its commits are verified, unless `HARNESS_VERIFY_DIR` says another place.
 pub fn verification_place(root: &Path, common: Option<&Path>) -> Found<PathBuf> {
     let cache = std::env::var_os("XDG_CACHE_HOME").filter(|s| !s.is_empty()).map(PathBuf::from);
     let Some(cache) = cache.or_else(|| Some(std::env::home_dir().filter(|s| !s.as_os_str().is_empty())?.join(".cache"))) else {
@@ -232,7 +225,7 @@ pub fn verification_place(root: &Path, common: Option<&Path>) -> Found<PathBuf> 
     let identity = repository(root, common)?;
     let digest = sha256(encoded(identity.as_os_str().as_encoded_bytes())?);
     let name = identity.file_name().unwrap_or_default().to_string_lossy();
-    // As `Path` of Python writes it, for it is compared with what the Python kept.
+    // Match the path spelling in legacy records.
     let cache: PathBuf = cache.components().filter(|part| *part != Component::CurDir).collect();
     Ok(cache.join("harness-verify").join(format!("{name}-{}", &digest[..10])))
 }
@@ -241,7 +234,7 @@ pub fn in_verification_tree(root: &Path) -> Found<bool> {
     Ok(look::seen(&root.join(VERIFICATION_MARK))?.is_some_and(|mark| mark.is_file()))
 }
 
-/// When a process of this computer began, as a `moment`; None when there is none. An error when `ps` does not answer.
+/// Return None for a missing process. Propagate `ps` failures.
 pub fn process_start(pid: i64) -> Found<Option<String>> {
     let said = Command::new("ps")
         .args(["-o", "lstart=", "-p", &pid.to_string()])
@@ -291,7 +284,7 @@ pub fn path_history(root: &Path, relative: &str) -> Found<Vec<String>> {
     Ok(result.text().split_whitespace().map(str::to_owned).collect())
 }
 
-/// Each of them with the bytes of the path; one that deleted it is left out.
+/// Skip deletions and return the bytes at each remaining commit.
 pub fn historical_versions(root: &Path, relative: &str) -> Found<Vec<(String, Vec<u8>)>> {
     let commits = path_history(root, relative)?;
     if commits.is_empty() {
@@ -324,12 +317,12 @@ pub fn historical_versions(root: &Path, relative: &str) -> Found<Vec<(String, Ve
                 };
                 let (said, rest) = data.split_at_checked(n).ok_or_else(cut)?;
                 data = rest.strip_prefix(b"\n").ok_or_else(cut)?;
-                // The path can have been a folder.
+                // The path may have been a directory.
                 if *kind == b"blob" {
                     versions.push((commit, said.to_vec()));
                 }
             }
-            // So is one that the commit has, and this clone does not.
+            // A missing object may belong to a partial clone.
             _ if header.ends_with(b" missing\n") => {
                 if tree_entry(root, &commit, relative)?.is_some_and(|entry| entry.kind != "commit") {
                     return wrong(format!("cannot read {relative} at {commit}: its object is not here"));

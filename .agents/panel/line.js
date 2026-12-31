@@ -92,7 +92,7 @@ function strip(feed, { points, x }) {
   }
   const mark = (one, kind, y, width, height) => svg('rect', { class: kind, x: place(one.at), y, width, height });
   return svg('svg', { 'data-key': `strip-${drawn++}` }, names, feed.map((one) => (one.event === 'merge' ? svg('circle', { class: one.kind, cx: place(one.at), cy: ROWS[one.kind], r: 3.5 })
-    : one.event !== 'verification' ? mark(one, 'tick', 42, 1.5, 4) : one.result === 'pass' ? mark(one, 'good', 41, 3, 5) : mark(one, 'bad', 47, 3, 5))));
+    : one.event !== 'verification' ? mark(one, 'tick', 42, 1.5, 4) : one.result !== 'fail' ? mark(one, 'good', 41, 3, 5) : mark(one, 'bad', 47, 3, 5))));
 }
 
 function tasks(item) {
@@ -151,7 +151,7 @@ function feed(title = say('feed'), only = null) {
   const seen = made.feed.filter((one) => (time.at === null || one.at <= time.at) && (!only || only(one))).slice(-FEED).reverse();
   if (only && !seen.length) return null;
   return [el('h2', title), seen.length ? el('ol.feed', seen.map((one) => {
-    const good = one.result === 'pass';
+    const good = one.result !== 'fail';
     const about = one.event === 'merge' ? dotted(say(`kind.${one.kind}`), one.source && say('source.deduced')) : one.features.map((key) => one.project.features.find((item) => item.key === key)?.title || key).join(', ');
     return happened(one.id, one.event === 'merge' ? icon(KINDS[one.kind], one.kind) : one.event === 'verification' ? icon(good ? 'check' : 'cross', good ? 'good' : 'bad') : icon(EVENTS[one.event] || 'work'),
       told(one), dotted(!only && about, !only && made.shown.length > 1 && one.project.name, momentOf(one.at)));

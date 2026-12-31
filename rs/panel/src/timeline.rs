@@ -225,8 +225,12 @@ fn checked(model: &Model, now: i64) -> Checked {
         some.map(|one| Verifying::Open(one.clone(), feature(one.commit.as_ref(), one.branch.as_ref()), (now - one.from).max(0)))
             .collect()
     };
+    // A merge that was refused is of its branch: the main line did not change.
+    let main = said.results.iter().rev().find(|one| one.branch.is_some() && one.branch.as_deref() == model.raw.main.as_deref());
     Checked {
-        last: said.results.last().map(|one| Verifying::Ended(one.clone(), feature(Some(&one.commit), one.branch.as_ref()))),
+        last: main
+            .or(said.results.last())
+            .map(|one| Verifying::Ended(one.clone(), feature(Some(&one.commit), one.branch.as_ref()))),
         running: open(Some(true)),
         interrupted: open(Some(false)),
         unknown: open(None),
