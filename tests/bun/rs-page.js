@@ -45,7 +45,7 @@ export function devtools(wire, timeout = 30_000) {
 export async function begin() {
   place = realpathSync(mkdtempSync(join(tmpdir(), 'page-')))
   browser = Bun.spawn([chrome, '--headless=new', '--remote-debugging-port=0', `--user-data-dir=${place}`, '--no-first-run', '--no-default-browser-check', '--disable-background-networking',
-    '--disable-component-update', '--disable-sync', '--disable-extensions', '--disable-gpu', '--renderer-process-limit=1', '--no-startup-window', '--use-mock-keychain', '--password-store=basic', '--lang=en', '--accept-lang=en', '--window-size=1280,900', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
+    '--disable-component-update', '--disable-sync', '--disable-extensions', '--disable-component-extensions-with-background-pages', '--disable-gpu', '--renderer-process-limit=1', '--no-startup-window', '--use-mock-keychain', '--password-store=basic', '--lang=en', '--accept-lang=en', '--window-size=1280,900', '--disable-backgrounding-occluded-windows', '--disable-renderer-backgrounding',
     '--blink-settings=primaryHoverType=2,availableHoverTypes=2,primaryPointerType=4,availablePointerTypes=4', // a mouse, also where the machine has none
     '--host-resolver-rules=MAP * ~NOTFOUND, EXCLUDE 127.0.0.1'], { env: process.env, stdout: 'ignore', stderr: 'ignore' })
   const port = join(place, 'DevToolsActivePort')
@@ -102,8 +102,9 @@ export async function visit(address) {
     const find = `document.querySelector(${JSON.stringify(where)})`
     await until(() => see(`Boolean(${find}?.checkVisibility())`))
     const place = () => see(`(() => { const one = ${find}; one.scrollIntoView({ block: 'center', behavior: 'instant' }); const { x, y, width, height } = one.getBoundingClientRect(); return [x + width / 2, y + height / 2] })()`)
-    let [x, y] = await place()
-    await until(async () => { const was = [x, y]; await Bun.sleep(50); [x, y] = await place(); return was[0] === x && was[1] === y })
+    let [x, y] = await place(), still = 0
+    // The page can go down by itself to what arrives: it is pressed once it has been still for a while, and is what is there.
+    await until(async () => { const was = [x, y]; await Bun.sleep(50); [x, y] = await place(); still = was[0] === x && was[1] === y ? still + 1 : 0; return still > 2 && see(`(() => { const one = ${find}, on = document.elementFromPoint(${x}, ${y}); return Boolean(on && (one.contains(on) || on.contains(one))) })()`) })
     for (let count = 1; count <= times; count++) {
       for (const type of ['mousePressed', 'mouseReleased']) await ask('Input.dispatchMouseEvent', { type, x, y, button: 'left', clickCount: count })
     }
