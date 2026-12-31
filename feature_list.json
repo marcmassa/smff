@@ -556,18 +556,19 @@
       "title": "To work with an agent from the panel, live",
       "description": "A talk with an agent CLI in the panel: what it does is seen as it happens, the person answers, corrects and stops it, and it asks before each command that its permission does not cover.",
       "type": "feature",
-      "status": "spec_ready",
+      "status": "done",
       "sdd": true,
       "priority": "P1",
       "agent": "implementer",
       "sprint": "S28",
       "spec_approval": {
-        "spec_digest": "20e1f657989afe45bf1f6ed33931ac340625be41642839732937e2ffb66445a2",
+        "spec_digest": "ec8a51395d22532d8798036e2973e3cbe8cfaf21211e5a308cf38b51c319ed3d",
         "task_digest": "f20c270b684020c8dd3bb21bdcd0ab4f139c8ad9152138f88225ca6bb916f9c7",
         "reviewer": "MarcMassa (project owner)",
-        "evidence_ref": "conversation of 2026-12-30: «apruebo» to FEAT-031, its four recommendations and R14 of FEAT-029",
+        "evidence_ref": "conversation of 2026-12-31: «apruebo» to talk 160,000 bytes, its page 70,000, the panel page 416,789, and the paragraph of the design on the folder of Codex without the rules of the person",
         "assurance": "declared-unmanaged-no-roles"
-      }
+      },
+      "proofs": 1
     },
     {
       "id": "FEAT-031",
@@ -588,6 +589,25 @@
         "assurance": "declared-unmanaged-no-roles"
       },
       "proofs": 1
+    },
+    {
+      "id": "FEAT-030",
+      "name": "chain-actions",
+      "title": "Do each step from the feature chain",
+      "description": "Work from Line in the local panel, from an approved spec through phase talks, changes, independent review, verification and local integration to the remaining closure commands.",
+      "type": "feature",
+      "status": "spec_ready",
+      "sdd": true,
+      "priority": "P1",
+      "agent": "implementer",
+      "sprint": "S29",
+      "spec_approval": {
+        "spec_digest": "e2f4c737d593dd74dee9bde1669431eb47d8d68374c1fde979cac3e2b563937f",
+        "task_digest": "4129e13eb1bbbeffb12ba52a984a5883a487ab0bf14b4ed62a34d721fa79b57b",
+        "reviewer": "MarcMassa (project owner)",
+        "evidence_ref": "conversation of 2026-12-31: approved with the four recommendations and its size limits",
+        "assurance": "declared-unmanaged-no-roles"
+      }
     }
   ]
 }

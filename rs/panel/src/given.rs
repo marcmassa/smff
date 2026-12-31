@@ -88,8 +88,8 @@ impl Maps {
         let (titles, named) = (titles(log), Named::new(&log.features));
         let (mut specs, mut changed): (Of<Option<Spec>>, Of<BTreeSet<String>>) = Default::default();
         let title = |one: &Worked| match &one.kind {
-            Kind::Agent { id, .. } => titles.get(&(one.session.clone(), id.clone())).cloned(),
-            Kind::Session { .. } => None,
+            Kind::Agent { id, .. } => titles.get(&(one.cli.clone(), one.session.clone(), id.clone())).cloned(),
+            _ => None,
         };
         let told: Vec<_> = agents.iter().map(title).collect();
         let phases = agents.iter().zip(&told).map(|(one, title)| phase(one, title.as_deref(), log, &named));
@@ -157,7 +157,7 @@ fn places(graph: &map::Graph, ids: &BTreeSet<&str>) -> Vec<Place> {
 }
 
 /// Only of a project that has `insight`: what one that took it away left behind is not shown.
-fn titles(raw: &Raw) -> std::collections::BTreeMap<(String, String), String> {
+fn titles(raw: &Raw) -> std::collections::BTreeMap<(String, String, String), String> {
     let manifest = load(&join(&raw.root, MANIFEST), &[real(&raw.root)]).ok();
     let has = crate::catalogue::of_program(&raw.root, Some("insight")) == Some(true);
     raw.log.as_ref().filter(|_| has).map(|log| activity::titles(log, manifest.as_ref())).unwrap_or_default()
@@ -230,7 +230,11 @@ type Phase = Option<(usize, bool)>;
 fn alone(agents: &[Worked], phases: Vec<Phase>) -> Vec<Phase> {
     let meet = |one: &Worked, other: &Worked| {
         let before = |one: &Worked, other: &Worked| other.span.to.is_none_or(|to| one.span.from < to);
-        one.session == other.session && one.feature() == other.feature() && before(one, other) && before(other, one)
+        one.cli == other.cli
+            && one.session == other.session
+            && one.feature() == other.feature()
+            && before(one, other)
+            && before(other, one)
     };
     let shared = |place: usize, phase: usize| {
         let mut others = agents.iter().zip(&phases).enumerate().filter(|(other, _)| *other != place);

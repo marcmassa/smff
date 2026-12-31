@@ -1,4 +1,4 @@
-//! The guard: a second process, which ends an order when who follows it is killed, or is suspended when the CLI must end.
+//! The guard: a second process, which ends an order or a talk when who follows it is killed, or is suspended when the CLI must end.
 //!
 //! It is told what runs by a socket, and the end of that socket is the death of the other one. A pipe has one byte: who reads it writes
 //! the end, so none is written twice.
@@ -6,7 +6,6 @@ use std::fs::File;
 use std::io::{ErrorKind, PipeReader, Read, Write, pipe};
 use std::os::fd::{AsFd, AsRawFd, BorrowedFd, OwnedFd};
 use std::os::unix::net::UnixStream;
-use std::path::{Path, PathBuf};
 use std::process::{Child, Command, Stdio};
 use std::time::Duration;
 
@@ -20,11 +19,10 @@ use rustix::process::setsid;
 use rustix::stdio::{dup2_stderr, dup2_stdin, dup2_stdout};
 use rustix::time::{ClockId, clock_gettime};
 
-use crate::end::{Ended, Outcome, Why, finish};
-use crate::place::{Id, Orders};
+use crate::place::{Id, Kind, Place};
 use crate::processes::{CLEAN, LAST, Tree};
-use crate::record::{Record, dict, named, number, of, or_null, seconds, word};
-use crate::steps::GUARD;
+use crate::record::{dict, named, number, of, seconds, word};
+use crate::steps::{GUARD, listen};
 use crate::sys;
 use crate::turn::Turn;
 
@@ -86,6 +84,29 @@ pub fn noted(pid: i32, start: i64) -> Value {
     dict([("pid", Value::Int(pid.into())), ("since", word(git_state::moment(start)))])
 }
 
+/// The CLI in a record, as it was noted.
+pub fn child(said: &Value) -> (Option<i32>, Option<i64>) {
+    (said.get("pid").and_then(number), of(said, "since").text().and_then(seconds))
+}
+
+/// Why the guard ends what it watches.
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum Cause {
+    /// Who followed it was killed.
+    Cut,
+    Limit,
+    Panel,
+}
+
+/// What the guard has to end.
+pub struct Over {
+    pub cause: Cause,
+    /// Whether the end is for the guard to write.
+    pub mine: bool,
+    pub child: Option<(i32, i64)>,
+    pub tree: Tree,
+}
+
 fn taken(token: &mut impl Read) -> bool {
     matches!(token.read(&mut [0]), Ok(1))
 }
@@ -100,12 +121,12 @@ pub struct Guard {
 
 impl Guard {
     /// Once this gives one, the guard is there, and it has the turn and what it must know. `limit`: by `clock`.
-    pub fn begin(
-        orders: &Orders,
+    /// `more`: what this needs to write the end.
+    pub fn begin<K: Kind>(
+        place: &Place<K>,
         id: &Id,
-        record: &Record,
-        root: &Path,
         limit: f64,
+        more: Value,
         turn: &Turn,
         panel: Option<&OwnedFd>,
     ) -> Found<Self> {
@@ -115,18 +136,17 @@ impl Guard {
         drop(once);
         let given = sys(dup(&token))?; // open for what is started now, and only for that
         let mut command = Command::new(std::env::current_exe()?);
-        command.args(["order", GUARD, id.as_str()]).stdin(OwnedFd::from(hear)).stdout(turn.as_fd().try_clone_to_owned()?);
+        command.args([K::NAME, GUARD, id.as_str()]).stdin(OwnedFd::from(hear)).stdout(turn.as_fd().try_clone_to_owned()?);
         command.stderr(panel.map_or_else(|| Ok(Stdio::null()), |panel| panel.try_clone().map(Stdio::from))?);
         let mut child = command.spawn()?;
         drop(command); // it has the other end of the socket
         let plan = dict([
-            ("common", named(orders.common())),
+            ("common", named(place.common())),
             ("id", word(id.as_str())),
-            ("root", named(root)),
             ("limit", Value::Float(limit)),
             ("token", Value::Int(given.as_raw_fd().into())),
             ("panel", Value::Bool(panel.is_some())),
-            ("record", record.value().clone()),
+            ("more", more),
         ]);
         let mut begin = || -> std::io::Result<()> {
             tell.set_write_timeout(Some(WAIT))?;
@@ -211,37 +231,31 @@ impl Told {
     }
 }
 
-struct Plan {
-    orders: Orders,
+struct Plan<K> {
+    place: Place<K>,
     id: Id,
-    root: PathBuf,
     limit: f64,
     token: File,
     panel: bool,
-    record: Record,
 }
 
-impl Plan {
+impl<K: Kind> Plan<K> {
     fn read(said: &Value) -> Found<Self> {
         let text = |name: &str| of(said, name).text().unwrap_or_default();
-        let (Some(Value::Float(limit)), Some(Value::Int(token)), Some(record)) =
-            (said.get("limit"), said.get("token"), said.get("record"))
-        else {
+        let (Some(Value::Float(limit)), Some(Value::Int(token))) = (said.get("limit"), said.get("token")) else {
             return wrong("the guard was not told what to do");
         };
         Ok(Self {
-            orders: Orders::required(&path(text("common")))?,
-            id: Id::new(text("id"))?,
-            root: path(text("root")),
+            place: Place::required(&path(text("common")))?,
+            id: Id::of::<K>(text("id"))?,
             limit: *limit,
             token: File::open(format!("/dev/fd/{token}"))?,
             panel: of(said, "panel").is_true(),
-            record: Record::new(record.clone())?,
         })
     }
 
     fn tree(&self, told: &Told) -> Tree {
-        let mut tree = Tree::new(None, &self.id, self.orders.common().into());
+        let mut tree = Tree::new(None, &self.id, self.place.common());
         tree.child = told.child;
         tree.seen = told.seen.iter().copied().collect();
         tree
@@ -249,14 +263,15 @@ impl Plan {
 }
 
 /// The step that is the guard. Its input is where it is told, its output the turn, and its errors the pipe of the panel.
-pub fn guard() -> Found<u8> {
+/// `finish`: ends all, writes it by the place, the name and `more`, and says whether nothing is left.
+pub fn guard<K: Kind>(finish: impl FnOnce(Place<K>, &Id, &Value, Over) -> Found<bool>) -> Found<u8> {
     let hear = std::io::stdin().as_fd().try_clone_to_owned()?;
     let turn = Turn::given(std::io::stdout().as_fd().try_clone_to_owned()?);
     let panel = std::io::stderr().as_fd().try_clone_to_owned()?;
     let nothing = File::options().read(true).write(true).open("/dev/null")?;
     sys(dup2_stdin(&nothing).and_then(|()| dup2_stdout(&nothing)).and_then(|()| dup2_stderr(&nothing)))?;
     sys(setsid())?;
-    let _signals = crate::steps::listen()?; // they are for who follows the order
+    let _signals = listen()?; // they are for who follows it
 
     let mut rest = Vec::new();
     let mut lines = |hear: &OwnedFd| -> Option<Vec<Value>> {
@@ -267,10 +282,10 @@ pub fn guard() -> Found<u8> {
         }
         Some(found)
     };
-    let mut plan = loop {
+    let (mut plan, more) = loop {
         let Some(said) = lines(&hear) else { return Ok(2) };
         if let Some(said) = said.first() {
-            break Plan::read(said)?;
+            break (Plan::read(said)?, of(said, "more").clone());
         }
     };
     let mut hear = UnixStream::from(hear);
@@ -278,66 +293,41 @@ pub fn guard() -> Found<u8> {
     let hear = OwnedFd::from(hear);
 
     let (mut panel, mut told, mut over) = (plan.panel.then_some(panel), Told::default(), false);
-    let mut due: Option<(Outcome, Option<Why>, f64)> = None;
-    let (mine, outcome, why) = loop {
+    let mut due: Option<(Cause, f64)> = None;
+    let (mine, cause) = loop {
         let open = PollFlags::IN;
         let [says, _] = ready([Some((hear.as_fd(), open)), panel.as_ref().map(|panel| (panel.as_fd(), open))], LOOK);
         if closed(panel.as_ref()) {
             panel = None;
-            due = due.or(Some((Outcome::Stopped, Some(Why::Panel), clock() + LATE)));
+            due = due.or(Some((Cause::Panel, clock() + LATE)));
         }
         if clock() >= plan.limit {
-            due = due.or(Some((Outcome::Limit, None, clock() + LATE))); // from when it is seen: the computer can have slept
+            due = due.or(Some((Cause::Limit, clock() + LATE))); // from when it is seen: the computer can have slept
         }
         if says {
-            let Some(said) = lines(&hear) else { break (taken(&mut plan.token), Outcome::Cut, None) };
+            let Some(said) = lines(&hear) else { break (taken(&mut plan.token), Cause::Cut) };
             for one in said {
                 over |= one == Value::Null;
                 told = Told::read(&one).unwrap_or(told);
             }
         }
         // What ended, who follows it says how.
-        if let Some((outcome, why, at)) = due
+        if let Some((cause, at)) = due
             && !over
             && clock() >= at
             && plan.tree(&told).runs()
             && taken(&mut plan.token)
         {
-            break (true, outcome, why);
+            break (true, cause);
         }
     };
     if over {
         return Ok(0);
     }
-    // The CLI can have changed the record: only its session is taken from it, and that it ended, if this process is not who says so.
-    let saved = plan.orders.record(&plan.id).ok();
-    let ended = !mine && saved.as_ref().is_some_and(Outcome::is_in);
-    let session = saved.as_ref().and_then(Record::session);
-    let me = i64::from(std::process::id());
-    let since = git_state::process_start(me).ok().flatten();
-    let mut record = plan.record.clone().with([("pid", Value::Int(me)), ("since", or_null(since))])?;
-    if let Some(session) = session {
-        record = record.with([("session", word(session.as_str()))])?;
-    }
-    if let Some((pid, start)) = told.child.and_then(|pid| told.seen.iter().find(|(one, _)| *one == pid)) {
-        record = record.with([("child", noted(*pid, *start))])?;
-    }
-    if !ended {
-        let _ = plan.orders.save(&plan.id, &record); // so `--stop` waits for this process
-    }
-    let left = !plan.tree(&told).end(&mut || ());
-    if !ended {
-        let why = if left { Some(Why::Left) } else { why };
-        finish(&plan.orders, &plan.id, record, Some(&plan.root), &Ended::new(outcome, why))?;
-    }
-    if !left {
+    let child = told.child.and_then(|pid| told.seen.iter().find(|(one, _)| *one == pid)).copied();
+    let over = Over { cause, mine, child, tree: plan.tree(&told) };
+    if finish(plan.place, &plan.id, &more, over)? {
         turn.free()?; // what may still run keeps the folder
     }
     Ok(0)
-}
-
-pub fn child(record: &Record) -> (Option<i32>, Option<i64>) {
-    let child = record.get("child");
-    let pid = child.get("pid").and_then(number);
-    (pid, of(child, "since").text().and_then(seconds))
 }

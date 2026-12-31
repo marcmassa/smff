@@ -41,6 +41,10 @@ impl Event {
     pub fn session(&self) -> Option<&str> {
         self.text("session")
     }
+
+    pub fn session_key(&self) -> Option<(&str, &str)> {
+        Some((&self.agent, self.session()?))
+    }
 }
 
 impl Json for Event {

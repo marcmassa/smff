@@ -76,7 +76,7 @@ fn row(cli: Cli, why: Option<&str>, said: &str) -> Value {
         lacks.extend(lost);
     }
     let old = || if said.is_empty() { Some("silent") } else { may.is_empty().then_some("old") };
-    dict!("why" => why.or_else(old), "may" => may, "lacks" => lacks.into_iter().collect::<Vec<_>>())
+    dict!("why" => why.or_else(old), "may" => may, "lacks" => lacks.into_iter().collect::<Vec<_>>(), "talk" => talk::lacks(cli, said))
 }
 
 struct Known {

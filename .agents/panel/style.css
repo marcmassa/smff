@@ -71,10 +71,12 @@ noscript p { padding: 24px }
   position: sticky; top: 0; z-index: 9; gap: 14px; min-height: 52px; padding: 0 max(24px, 50% - 756px);
   background: var(--bar); border-bottom: var(--edge); backdrop-filter: saturate(1.8) blur(22px); -webkit-backdrop-filter: saturate(1.8) blur(22px);
 }
-.brand { font-weight: 650; margin-right: auto }
+.brand { font-weight: 650 }
 #bar nav { position: relative; isolation: isolate; display: flex; background: var(--fill); border-radius: 10px; padding: 2px; margin-right: auto }
 #bar nav a { padding: 5px 20px; border-radius: 8px; font-weight: 500; color: var(--ink-2); text-decoration: none; transition: color .25s }
 #bar nav a[aria-current] { color: var(--ink) }
+@media (max-width: 1099px) { #bar nav a { padding: 5px 12px } }
+@media (min-width: 1280px) { #bar nav { position: absolute; left: 50%; translate: -50% } .brand { margin-right: auto } } /* what comes beside never moves them */
 #bar .here { position: absolute; z-index: -1; top: 0; left: 0; width: var(--w); height: var(--h); translate: var(--x) var(--y); border-radius: 8px; background: var(--panel); transition: translate .4s var(--glide), width .4s var(--glide) }
 .live { gap: 7px; font-size: 13px; color: var(--ink-2); white-space: nowrap }
 .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--good) }
@@ -233,6 +235,7 @@ details[open] > summary .icon, .choices [aria-expanded=true] > .icon { transform
 }
 @media (max-width: 760px) { /* the views go below, in a line of their own */
   #bar { flex-wrap: wrap; gap: 0 10px; padding-top: 6px }
+  .brand { margin-right: auto }
   #bar nav { order: 1; width: 100%; margin: 6px 0 8px }
   #bar nav a { flex: auto; padding: 5px 2px; text-align: center; font-size: clamp(11.5px, 3.8vw, 14px) }
   #bar nav:has(a:nth-child(6)) { display: grid; grid: auto / repeat(3, 1fr) }

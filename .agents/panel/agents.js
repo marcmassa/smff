@@ -11,24 +11,23 @@ const WORK = { spec: 'doc', build: 'build', fix: 'fix', review: 'eye', other: 't
 const ENDS = { log: 'check', session: 'back', limit: 'unknown' };
 const LINGER = 60; // seconds that a session without agents stays once it finished
 const IDLE = 300; // without anybody at work, more than this is not played
-const [SESSIONS, CARDS, FEW] = [12, 20, 4]; // that are drawn at once; of a session, at work or finished; of those that finished, until more are asked for
+const [SESSIONS, CARDS, FEW] = [12, 20, 4]; // drawn at once: sessions, cards of one, and those that finished until more are asked for
 
 const seats = new Map(); // session -> its sub-agents at work, in their order
 const unfolded = new Set(); // sessions whose finished sub-agents the person asked for
-let held = null; // { day, projects } of the last answer
+let held = null;
 let day = null; // null is today
 let open = false; // the table of the day
 let state = '';
 let only = null; // the phase whose agents are shown: {root, feature, step}
 let failed = false;
-let made = {}; // what is worked out of an answer
+let made = {};
 let wake = null;
 const time = clockwork('agents', () => made, (to) => {
   const next = made.bars.some((one) => one.from <= to && (one.to === null || one.to > time.at)) ? 0 : made.events.find((one) => one > to);
   return next - to > IDLE ? next - 30 : to;
 });
 
-/** Asks for the day that is shown: today each time, another one once. */
 export async function swarm(data, now) {
   const wanted = day || dayName(now);
   if (held?.day === wanted && wanted !== dayName(now)) return;
@@ -43,7 +42,8 @@ function model(data, now) {
   if (made.data === data && made.held === held && made.chosen === chosen) return;
   const known = new Map(data.projects.map((one) => [one.root, one]));
   const active = data.projects.map((one) => [one, held.projects.find(({ root }) => root === one.root)?.days || []]).filter(([one, days]) => days.some(Boolean) || one.overview?.working);
-  let all = held.projects.flatMap(({ root, agents }) => agents.map((one) => ({ ...one, root, id: [root, one.session, one.id, one.from].join('\n'), centre: `${root}\n${one.session}`,
+  let all = held.projects.flatMap(({ root, agents }) => agents.map((one) => ({ ...one, root,
+    id: [root, one.cli, one.session, one.id, one.from].join('\n'), centre: [root, one.session, one.cli].join('\n'),
     origin: known.get(root)?.name || root, project: known.get(one.home) || { root: one.home, name: one.home } }))).map((one) => {
     const feature = !one.feature && one.given && namedIn(one.given, one.project.features);
     return feature ? { ...one, feature, source: 'deduced' } : one;
@@ -66,8 +66,6 @@ function model(data, now) {
     x: (at) => Math.min(1, Math.max(0, (at - first) / (end - first))), t: (x) => first + x * (end - first) };
 }
 
-/* What each one is */
-
 const at = (one, from) => ({ ...one.orders?.findLast(([begun, , to]) => begun <= from && !(to < from && to))?.[1], ...one });
 const states = (moment, linger) => made.all.map((one) => [one, stateAt(one, moment, talks(one) && !made.led.has(one.centre) ? linger : Infinity)]).filter(([, where]) => where).map(([one, where]) => [at(one, where.from), where]);
 const works = ({ state }) => state === 'working';
@@ -81,11 +79,8 @@ const link = (one, name, item = featureOf(one)) => (one.order && (talks(one) || 
 const markOf = (one, where) => (!works(where) ? ENDS[where.ended] : talks(one) ? 'team' : WORK[one.work || 'other']);
 const wordOf = (one, where) => (!works(where) ? say(`ended.${where.ended}`) : say(`work.${talks(one) ? (one.order ? 'order' : 'session') : one.work || 'other'}`));
 
-/* The sessions and their cards */
-
 const phased = (one, phase = phaseOf(one)) => phase && dotted(say('duty.phase', phase), one.given && phase.title, phase.deduced && say('source.deduced'));
 const passed = ({ from }, moment, live) => (live ? ticking(from, moment) : length(moment - from));
-/** Below its title: the feature, unless that is the title or the session says it, or who it is; and its project, when the session is of another. */
 function aboutOf(one, goal) {
   const item = featureOf(one);
   const name = item?.title || one.feature;
@@ -105,7 +100,7 @@ function duty({ one, where, tasks, about, rest, ...size }, wide, narrow, moment,
   const look = { '--y': `${wide}px`, '--h': `${size.wide}px`, '--y2': `${narrow}px`, '--h2': `${size.narrow}px` };
   if (!one) return el('li.duty.past', { 'data-key': 'rest', look }, press('agents-rest', { class: 'more', 'data-id': rest.key, 'aria-expanded': rest.open }, rest.open ? dotted(say('less'), rest.left > CARDS - FEW && say('more', { n: rest.left + FEW - CARDS })) : count('duty.more', rest.left)));
   const over = !works(where);
-  const same = goal && one.feature === goal.feature; // the session says it
+  const same = goal && one.feature === goal.feature;
   const title = titleOf(same ? { ...one, feature: null } : one, over || same ? nameOf(one) : undefined);
   const words = dotted(...new Set([nameOf(one), wordOf(one, where), title, one.feature, cliOf(one.cli), one.project.name]));
   const pick = (name) => time.pick(one.id, { class: 'aim', 'aria-label': words, title: words }, name);
@@ -170,18 +165,18 @@ function cells(found) {
   return [...seats.keys()].map((key) => groups.get(key));
 }
 
-/* Beside it */
-
-function detail(picked, moment, live) {
+function detail(picked, moment, live, busy) {
   const where = stateAt(picked, moment, Infinity) || { ...picked, state: 'finished' };
   const one = at(picked, where.from);
+  const waits = talks(one) && !works(where) && busy.some(([item]) => item.centre === one.centre);
   const all = tasksAt(one, live ? null : moment, works(where));
   const said = { who: nameOf(one), project: one.project.name, session: one.home !== one.root && one.origin, cli: cliOf(one.cli), start: [momentOf(where.from), one.started === false && [' · ', say('session.unstarted')]],
-    length: length((works(where) ? moment : where.to) - where.from), end: wordOf(one, where),
+    length: length((works(where) ? moment : where.to) - where.from), end: waits ? say('session.waits') : wordOf(one, where),
     feature: one.feature ? [opens(one.project, { feature: featureOf(one)?.key }, featureOf(one)?.title || one.feature), ' · ', one.feature, one.source === 'deduced' && [' · ', say('source.deduced')]] : say('source.null'),
     pieces: places(one) };
   return [time.back('all'), el('h2', { tabindex: -1 }, link(one, titleOf(one)) || titleOf(one)),
-    facts(Object.entries(said).map(([name, value]) => [say(`fact.${name}`), value])), all && [el('h3', say('duty.list')), el('p', dotted(phased(one), counted(all))), whole(all)]];
+    facts(Object.entries(said).map(([name, value]) => [say(`fact.${name}`), value])), all && [el('h3', say('duty.list')), el('p', dotted(phased(one), counted(all))), whole(all)],
+    live && (works(where) || waits) && page.room?.detail(one)];
 }
 
 export function agents(data, now) {
@@ -202,7 +197,7 @@ export function agents(data, now) {
   }
   const groups = cells(found.filter(([one]) => !state || talks(one) || visible.has(one.id))).filter(({ work, over }) => !state || work.length || over.length);
   const filtered = state ? { ...made, chosen: [made.chosen, state, ...visible].join('\n'), bars: bars.filter(({ one }) => visible.has(one.id)) } : made;
-  clearTimeout(wake); // who finished has to leave
+  clearTimeout(wake);
   const leaving = live ? found.map(([, where]) => where.to + LINGER - Date.now() / 1000).filter((left) => left > 0) : [];
   if (leaving.length) wake = setTimeout(() => page.draw(), Math.min(...leaving) * 1000 + 50);
   const projects = new Set(busy.map(([one]) => one.project.root)).size;
@@ -216,14 +211,15 @@ export function agents(data, now) {
     only && el('div.only', el('p.quiet', agentsCount(all.filter((one) => !talks(one)))), press('line-open', { class: 'chip back', ...its(only.root, only.feature), 'data-step': only.step.id }, icon('back'), say('map.chain')), press('agents-all', { class: 'chip' }, say('all')))),
   el('div.chips', { role: 'group', 'aria-labelledby': 'agent-states' }, el('b.mark', { id: 'agent-states' }, say('agents.states')), ['', ...Object.keys(counts)].map((key) =>
     chip('agents-state', key === state, { 'data-state': key }, key ? count({ working: 'duty.work', finished: 'duty.over', limit: 'agents.limit' }[key], counts[key]) : say('all')))),
-  page.room?.draw(data.projects.filter(time.has), live, busy),
+  page.talks?.(time.has, now),
+  page.room?.draw(data.projects, live, busy, time.has, found),
   el('div', { class: `ground swarm${busy.length && (live || time.playing) ? ' moves' : ''}`, 'data-ground': 'agents' }, shown.length ? el('ul.cells', shown.map((one) => cell(one, moment, live, drawn, groups.length > 1)))
     : state ? el('p.quiet', say('agents.none'))
     : el('div.nobody', icon('team'), el('p', say('nobody')), !active.length && el('p', say('nobody.ever'))), groups.length > SESSIONS && el('p.quiet', say('more', { n: groups.length - SESSIONS }))),
   bars.length > 0 && time.bar(say('days'), when, x(moment), drawing(filtered, moment, time.picked), live),
   active.length > 0 && el('div.below', fortnight(made), bars.length > 0 && [press('agents-table', { class: 'more', 'aria-expanded': open }, say(open ? 'less' : 'table')), open && table(filtered, nameOf)]),
   unseen(data.projects.filter(time.has)),
-  picked && el('aside.aside', detail(picked, moment, live)))];
+  picked && el('aside.aside', detail(picked, moment, live, busy)))];
 }
 
 function visit(wanted) {

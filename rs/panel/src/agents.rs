@@ -127,7 +127,8 @@ impl Json for Worked {
     }
 }
 
-type Key<'a> = (&'a str, &'a str);
+type Session<'a> = (&'a str, &'a str);
+type Key<'a> = (Session<'a>, &'a str);
 
 #[derive(Default)]
 pub struct Agents<'a> {
@@ -135,7 +136,7 @@ pub struct Agents<'a> {
     last: HashMap<Key<'a>, usize>,
     handed: Vec<(i64, Task)>,
     /// Session -> its agents since it last ended.
-    open: HashMap<&'a str, Vec<usize>>,
+    open: HashMap<Session<'a>, Vec<usize>>,
     /// The last agent that took each task.
     took: HashMap<Task, usize>,
     /// Agent -> the event with which it asked again.
@@ -147,7 +148,7 @@ pub struct Agents<'a> {
 impl<'a> Agents<'a> {
     /// `number` is the place of the event in the log.
     pub fn take(&mut self, event: &'a Event, number: usize, named: &Named) {
-        match (event.event, event.session(), event.text("id")) {
+        match (event.event, event.session_key(), event.text("id")) {
             ("phase checked" | "review started", ..) => self.hand(event, number, named),
             ("session finished", Some(session), _) => self.leave(session, event.at),
             ("agent started", Some(session), Some(id)) => self.start(event, (session, id), named),
@@ -208,9 +209,10 @@ impl<'a> Agents<'a> {
         let (task, source) = self.joined(event, named);
         let place = self.all.len();
         self.took.insert(task.clone(), place);
+        let ((_, session), id) = key;
         self.all.push(Worked {
-            kind: Kind::Agent { task, source, id: key.1.into(), r#type: event.text("type").map(str::to_string) },
-            session: key.0.into(),
+            kind: Kind::Agent { task, source, id: id.into(), r#type: event.text("type").map(str::to_string) },
+            session: session.into(),
             cli: event.agent.clone(),
             span: Span::new(event.at),
             working: None,
@@ -219,7 +221,7 @@ impl<'a> Agents<'a> {
         });
         self.last.insert(key, place);
         self.open.entry(key.0).or_default().push(place);
-        if event.at - self.ends.remove(&key).unwrap_or(0) <= HANDED {
+        if self.ends.remove(&key).is_some_and(|end| event.at - end <= HANDED) {
             self.finish(key, event.at); // the clock went back while it worked
         }
     }
@@ -233,8 +235,8 @@ impl<'a> Agents<'a> {
         }
     }
 
-    fn leave(&mut self, session: &str, at: i64) {
-        for place in self.open.remove(session).unwrap_or_default() {
+    fn leave(&mut self, session: Session<'a>, at: i64) {
+        for place in self.open.remove(&session).unwrap_or_default() {
             let span = &mut self.all[place].span;
             if span.ended.is_none() {
                 span.close(at, "session");
@@ -246,23 +248,23 @@ impl<'a> Agents<'a> {
 #[derive(Default)]
 pub struct Sessions<'a> {
     /// The sub-agents: in Codex they have turns of their own.
-    pub inner: HashSet<&'a str>,
+    pub inner: HashSet<Session<'a>>,
     /// `last` is when each one was last seen.
     pub all: Vec<Worked>,
-    last: HashMap<&'a str, usize>,
+    last: HashMap<Session<'a>, usize>,
     clis: HashSet<&'a str>,
 }
 
 impl<'a> Sessions<'a> {
     /// The session of an event: a new one when it has not begun or has ended.
-    fn open(&mut self, event: &'a Event, session: &'a str, started: bool) -> &mut Worked {
-        let place = match self.last.get(session) {
+    fn open(&mut self, event: &'a Event, session: Session<'a>, started: bool) -> &mut Worked {
+        let place = match self.last.get(&session) {
             Some(&place) if self.all[place].span.to.is_none() => place,
             _ => {
                 let turns = self.clis.contains(event.agent.as_str()).then(Vec::new);
                 self.all.push(Worked {
                     kind: Kind::Session { started, turns },
-                    session: session.into(),
+                    session: session.1.into(),
                     cli: event.agent.clone(),
                     span: Span::new(event.at),
                     working: None,
@@ -278,14 +280,14 @@ impl<'a> Sessions<'a> {
     }
 
     pub fn take(&mut self, event: &'a Event) {
-        let (Some(session), at) = (event.session(), event.at) else { return };
+        let (Some(session), at) = (event.session_key(), event.at) else { return };
         if event.event.starts_with("agent ") {
-            if let Some(&place) = self.last.get(session).filter(|_| event.text("id").is_some()) {
+            if let Some(&place) = self.last.get(&session).filter(|_| event.text("id").is_some()) {
                 self.all[place].last = at;
             }
             return;
         }
-        if self.inner.contains(session) {
+        if self.inner.contains(&session) {
             return;
         }
         if event.event == "session started" {
@@ -305,7 +307,7 @@ impl<'a> Sessions<'a> {
             turns.push(Span::new(at));
             return;
         }
-        let Some(one) = self.last.get(session).map(|&place| &mut self.all[place]) else { return };
+        let Some(one) = self.last.get(&session).map(|&place| &mut self.all[place]) else { return };
         one.last = at;
         let Kind::Session { turns, .. } = &mut one.kind else { return };
         let turn = turns.as_mut().and_then(|turns| turns.last_mut());

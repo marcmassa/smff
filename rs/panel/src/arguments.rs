@@ -44,7 +44,8 @@ const NAMES: [&str; 9] = ["--help", "--root", "--home", "--port", "--add", "--re
 /// Whether an argument is an option, and not a folder.
 fn is_option(said: &str) -> bool {
     let is_number = |said: &str| !said.is_empty() && said.bytes().all(|one| one.is_ascii_digit() || one == b'.');
-    said.len() > 1 && said.starts_with('-') && !said.contains(' ') && !is_number(&said[1..])
+    let name = said.split_once('=').map_or(said, |(name, _)| name);
+    name.len() > 1 && name.starts_with('-') && !name.contains(' ') && !is_number(&name[1..])
 }
 
 /// The option that a name, or the beginning of only one, names; and the value that it brings.

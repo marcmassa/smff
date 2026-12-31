@@ -12,7 +12,8 @@ for the copy as measured. The total counts a file shared by hard links once.
 An incomplete size is a lower bound. Open the lists under a copy for pending changes, commits with no branch or tag,
 and files that Git ignores outside the build output.
 
-1. Choose **Whole copies** or **Build files only**. Select the copies and check the estimate.
+1. Choose **Whole copies** or **Build files only**. The copies that can free the most space in that mode come first.
+   Expand **Kept** to see why other copies stay. Select the copies and check the estimate.
 2. Press the removal button to review each branch, path, size and command. For build cleanup, check the folder names
    and sizes. Files you put in `build`, `dist` or `node_modules` can go with the rest of the folder.
    For whole copies, ignored files appear in groups of 50.
@@ -21,6 +22,7 @@ and files that Git ignores outside the build output.
 3. Accept the ignored files for each affected copy to enable confirmation. Stop other writers before confirming.
    A file created during removal may be lost.
 4. Confirm to queue one command per copy. Each has up to 15 minutes. A failure leaves the remaining commands in the queue.
+   Measurement resumes after the last cleanup for this project, even while other actions are running.
    Check the space freed and any error next to each path. A refused command never ran. If a command stopped without
    a result, measure again.
 
@@ -38,7 +40,12 @@ SMFF protects verification folders and keeps files when a required check fails.
 
 Build files have a separate decision (`keeps` in JSON, alongside `stays` for the whole copy). SMFF can clear
 recognized build output in the main folder or a copy with pending changes. It skips nested repositories and protects
-the program in use. Review ignored files even if they look like build output.
+the program in use. Cargo's `incremental/<crate>-<id>/s-*/metadata.rmeta` counts as build output.
+For generated Rust source, SMFF recognises only the panel's `pages.rs` under `build/panel/<hash>/out/`
+or `build/panel-<hash>/out/`. The hash in the path must be 16 hexadecimal digits. SMFF checks the file's
+SHA-256 against the source embedded in the running program. A changed file, a link, an executable or a file
+from a different generator stays on the list for review. The scan never runs a project's build script.
+Review ignored files even if they look like build output.
 
 ## Free space
 

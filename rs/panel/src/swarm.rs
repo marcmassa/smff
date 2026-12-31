@@ -27,7 +27,11 @@ pub fn twice(raw: &Raw) -> HashSet<usize> {
 pub fn worked(raw: &Raw, now: i64) -> Vec<Worked> {
     let told: Vec<&Arc<Event>> = raw.events.iter().filter(|event| event.at <= now).collect();
     let (mut agents, mut sessions, named) = (Agents::default(), Sessions::default(), Named::new(&raw.features));
-    sessions.inner = told.iter().filter(|event| event.event == "agent started").filter_map(|event| event.text("id")).collect();
+    sessions.inner = told
+        .iter()
+        .filter(|event| event.event == "agent started")
+        .filter_map(|event| Some((event.agent.as_str(), event.text("id")?)))
+        .collect();
     for (number, event) in told.into_iter().enumerate() {
         agents.take(event, number, &named);
         sessions.take(event);

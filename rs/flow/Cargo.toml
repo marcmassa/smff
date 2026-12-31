@@ -5,6 +5,7 @@ edition.workspace = true
 
 [dependencies]
 base = { path = "../base" }
+checks = { path = "../checks" }
 kernel = { path = "../kernel" }
 proofs = { path = "../proofs" }
 rustix = { version = "1", default-features = false, features = ["std", "fs"] }

@@ -6,16 +6,16 @@ use std::time::{Duration, Instant};
 use base::error::{Found, Trouble, wrong};
 use base::json::Value;
 use flow::creation;
+use held::guard::child;
+use held::processes::{Tree, ps, strange};
+use held::words::follows;
 use rustix::process::{Pid, Signal, kill_process};
 
 use crate::complain;
 use crate::end::{Ended, Outcome, Why, finish};
-use crate::guard::child;
 use crate::place::{Id, Orders};
-use crate::processes::{Tree, ps, strange};
 use crate::record::{May, Record, Root, number};
 use crate::steps::GUARD;
-use crate::words::follows;
 
 const WAIT: Duration = Duration::from_secs(25);
 const STEP: Duration = Duration::from_millis(200);
@@ -42,7 +42,7 @@ pub fn followed(orders: &Orders, id: &Id, record: Result<&Record, &Trouble>) -> 
 
 /// Names what the record of an order says that runs, and nothing shows to be of it.
 pub(crate) fn unknown(id: &Id, record: &Record) -> Found<BTreeSet<i32>> {
-    let (pid, start) = child(record);
+    let (pid, start) = child(record.get("child"));
     let others = pid.map_or_else(|| Ok(BTreeSet::new()), |pid| strange(pid, start, id))?;
     for one in &others {
         complain(format!("nothing shows that the process {one} is of {id}, so it goes on. If it is: kill {one}"));
@@ -73,10 +73,10 @@ pub fn stop(orders: &Orders, id: &Id, stopped: &dyn Fn() -> bool) -> Found<(Reco
     }
 
     // Nobody follows it.
-    let (pid, start) = child(&record);
+    let (pid, start) = child(record.get("child"));
     let others = unknown(id, &record)?;
     let known = pid.zip(start).filter(|_| others.is_empty());
-    let over = Tree::new(known, id, orders.common().into()).end(&mut || ()) && others.is_empty() && !orders.held(id.as_str())?;
+    let over = Tree::new(known, id, orders.common()).end(&mut || ()) && others.is_empty() && !orders.held(id.as_str())?;
     record = orders.record(id)?; // its end can be written by now
     if record.running() {
         let root = match record.root(orders.common()) {

@@ -1,9 +1,9 @@
-// FEAT-027, R6 and R7: the view Agents in a real browser. What `/agents` answers is made here, as the contract of the server says it, so each
-// case has just what it looks at; the rest comes from a real panel.
+// FEAT-027, R6 and R7: the view Agents in a real browser.
 import { afterAll, beforeAll, expect, test as always } from 'bun:test'
 import { writeFileSync } from 'node:fs'
 import { begin as launch, chrome, end as leave, visit } from './rs-page.js'
 import { begin, end, open, person, until } from './rs-panel.js'
+import { crossProject, separateSessions } from './rs-page-cli.js'
 import { focused, key, liveResources, reviewCopies, reviewQueue } from './rs-page-room.js'
 
 const test = always.skipIf(!chrome)
@@ -35,6 +35,10 @@ async function team(name, agents, tasks) {
 const card = (id) => `.duty[data-key*="\\a ${id}\\a "]`
 const tasks = (page, id) => page.see(`[...document.querySelectorAll(${JSON.stringify(card(id))} + ' .tasks li')].map((one) => [one.className, one.querySelector('span').innerText])`)
 const part = (page, id) => page.see(`(() => { const one = document.querySelector(${JSON.stringify(card(id))} + ' .ring .done'); return one && Number(one.style.getPropertyValue('--part')) })()`)
+
+test('R25 each CLI has its own session and its own card even with the same IDs', separateSessions, 60_000)
+
+test('a Codex task filtered by feature project reads resources from its session project', () => crossProject(session, agent, built), 60_000)
 
 test('a card says what its agent does, with its tasks, the part that is done and the way to the map, or that nothing is recorded', async () => {
   const { who, page } = await team('duty', (root) => [session(root), agent(root, 'a', built), agent(root, 'b', { given: 'Look for <b>one</b> name', pieces: [], pieces_source: null, tasks: null }), agent(root, 'c'), agent(root, 'r', { feature: 'F-1', work: 'review', pieces: [], tasks: null })])
@@ -121,7 +125,7 @@ test('one that finishes becomes a row of its session and stays; the rest of them
   await page.shows('6 finished', '[data-state=finished]')
   expect(await page.text('.host')).not.toContain('6 finished')
   await page.see(`window.first = document.querySelector(${JSON.stringify(card('a'))}); window.seen = []; first.addEventListener('transitionrun', ({ propertyName }) => seen.push(propertyName))`)
-  const on = () => page.see('[document.activeElement.dataset.id?.split("\\n")[2], document.activeElement.matches(".aim")]')
+  const on = () => page.see('[document.activeElement.dataset.id?.split("\\n").at(-2), document.activeElement.matches(".aim")]')
   await page.see(`document.querySelector(${JSON.stringify(`${card('a')} .aim`)}).focus()`)
   await tell(all(who.shop, agent(who.shop, 'a', { ...built, to: NOW, ended: 'session' })))
   await until(async () => (await rows())[0] === 'Phase 2 of F-1')
@@ -153,12 +157,17 @@ test('one that finishes becomes a row of its session and stays; the rest of them
 
 test('an agent that was asked to go on is one row or one card, and a session whose turn ended waits for those at work', async () => {
   const stretch = (root, id, from, to) => agent(root, id, { given: `Review ${id}`, work: 'review', from: NOW - from, to: to === null ? null : NOW - to, ended: to === null ? null : 'log', working: to === null })
-  const over = { turns: [[NOW - 600, NOW - 100, 'log']], working: false }
+  const over = { title: 'Review the orders', turns: [[NOW - 600, NOW - 100, 'log']], working: false }
   const { page } = await team('again', (root) => [session(root, over), stretch(root, 'x', 500, 440), stretch(root, 'x', 300, 180), stretch(root, 'y', 400, 340), stretch(root, 'y', 90, null)])
   expect(await page.see('[...document.querySelectorAll(".duty.past")].map((one) => one.innerText.replace(/\\s+/g, " ").trim())')).toEqual(['Review x reviewed · in 2 stretches · 3 min · finished'])
   expect(await page.see('document.querySelectorAll(".duty").length')).toBe(2)
   expect(await page.text(card('y'))).toContain('in 2 stretches')
   expect(await page.text('.host')).toContain('waits for its agents')
+  await page.press('.host .aim')
+  await page.shows('waits for its agents', '.aside')
+  await page.press('.aside [data-do=room-open]')
+  await page.shows('Unknown process', '.aside')
+  await page.shows('Claude Code · Review the orders', '.room .use')
   expect(page.faults).toEqual([])
 }, 60_000)
 
@@ -190,7 +199,7 @@ test('R1 only sub-agents count, and a state filters the cards and the table', as
     await focused(page, `[data-state=${state}]`)
     await key(page)
     await until(() => page.see(`document.activeElement.matches('[data-state=${state}][aria-pressed=true]')`))
-    expect(await page.see(`[...document.querySelectorAll('.cell:not([inert]) .duty[data-key]')].map(one => one.dataset.key.split('\\n')[2])`)).toEqual(expected)
+    expect(await page.see(`[...document.querySelectorAll('.cell:not([inert]) .duty[data-key]')].map(one => one.dataset.key.split('\\n').at(-2))`)).toEqual(expected)
     expect(await page.see(`[document.querySelectorAll('.cell:not([inert])').length, document.querySelectorAll('#day tbody tr').length]`)).toEqual([1, expected.length])
   }
   await focused(page, '.cell:not([inert]) .host .aim')

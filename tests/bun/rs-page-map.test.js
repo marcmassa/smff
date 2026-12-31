@@ -3,7 +3,7 @@
 import { afterAll, beforeAll, expect, test as always } from 'bun:test'
 import { cpSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from 'node:fs'
 import { dirname, join } from 'node:path'
-import { begin as launch, chrome, end as leave, visit } from './rs-page.js'
+import { begin as launch, chrome, end as leave, faint, visit } from './rs-page.js'
 import { SMFF, begin, end, git, open, person, until } from './rs-panel.js'
 
 const test = always.skipIf(!chrome)
@@ -79,14 +79,6 @@ const amiss = (page) => page.see(`(() => {
     ...all('.duty .what > *, .duty .tasks > *, .past > *, .goal > *').filter((one) => out(one, one.closest('.duty, .cell'))).map((one) => one.innerText),
     ...all('.goal, .host').filter((one, index, both) => index && both[index - 1].matches('.goal') && box(one).top < box(both[index - 1]).bottom).map(() => 'the bar over the session'),
     ...all('.tasks li > *').filter((one) => out(one, one.parentNode) || one.matches('span:not(.heard)') && one.offsetWidth < 60).map((one) => one.innerText || one.className)].filter(Boolean)
-})()`)
-/** The texts with less contrast than 4.5 with what is behind them. */
-const faint = (page) => page.see(`(() => {
-  const numbers = (said) => said.match(/[\\d.]+/g).map(Number)
-  const light = (said) => { const [r, g, b] = numbers(said).map((one) => (one /= 255) <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
-  const behind = (one) => { for (let up = one; up; up = up.parentElement) { const said = getComputedStyle(up).backgroundColor; if ((numbers(said)[3] ?? 1) === 1) return said } return 'rgb(255, 255, 255)' }
-  const texts = [...document.querySelectorAll('#view *')].filter((one) => one.checkVisibility() && [...one.childNodes].some((each) => each.nodeType === 3 && each.data.trim()) && !one.closest('svg, :disabled'))
-  return texts.map((one) => { const [a, b] = [light(getComputedStyle(one).color), light(behind(one))]; return [one.innerText, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)] }).filter(([, ratio]) => ratio < 4.5)
 })()`)
 
 test('the small map of a project grows into the large one, which is there from the first moment', async () => {

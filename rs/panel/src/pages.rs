@@ -11,9 +11,9 @@ pub struct Page {
 }
 
 include!(concat!(env!("OUT_DIR"), "/pages.rs"));
+pub const SOURCE: &[u8] = include_bytes!(concat!(env!("OUT_DIR"), "/pages.rs"));
 
-/// A module must be whole, with the pages shipped in this binary.
-/// Check only its own files. Missing optional modules are normal.
+/// Check only the module's own files. Other modules are optional.
 fn installed(home: &str, module: &Module, assets: &[Page]) -> bool {
     let folder = format!(".agents/{}/", module.name);
     if is_link(&join(home, folder.trim_end_matches('/'))) {

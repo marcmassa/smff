@@ -49,7 +49,7 @@ fn pages(folder: &str, prefix: &str) -> String {
 fn main() {
     let core = pages("panel", "");
     let mut out = format!("pub const PAGES: &[Page] = {core};\nconst VIEWS: &[(&str, &[Page])] = &[\n");
-    for name in ["measures", "orders", "create", "room"] {
+    for name in ["measures", "orders", "create", "room", "talk"] {
         let files = pages(name, &format!("/{name}"));
         writeln!(out, "({name:?}, {files}),").unwrap();
     }

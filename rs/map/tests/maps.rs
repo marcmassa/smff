@@ -255,10 +255,12 @@ fn above_24_the_folders_join_them() {
     assert!(found.graph.answer().get("hidden_uses").unwrap().to_json().contains(r#"["apps/one", "common", "declared"]"#));
     assert!(found.said("modules/one", "inside").contains(r#"["adapters/http", 1]"#));
 
-    // Two folders are not enough: 30 packages of one folder are one piece.
-    let files: Vec<_> =
-        (0..30).map(|one| (format!("packages/p{one}/package.json"), format!(r#"{{"name": "p{one}"}}"#))).collect();
-    assert_eq!(made(&borrowed(&files), "", &[]).pieces(), ["packages module JavaScript"]);
+    // All in one folder: apart while they fit in two maps, for one piece says nothing; and then one.
+    for (packages, pieces) in [(25, 25), (48, 48), (49, 1)] {
+        let files: Vec<_> =
+            (0..packages).map(|one| (format!("packages/p{one}/package.json"), format!(r#"{{"name": "p{one}"}}"#))).collect();
+        assert_eq!(made(&borrowed(&files), "", &[]).pieces().len(), pieces);
+    }
 }
 
 #[test]

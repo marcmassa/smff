@@ -13,9 +13,9 @@ const copy = (path, more) => ({ path, branch: 'feat/jobs', size: 157286400, buil
   stays: null, keeps: null, only: [], sessions: [], selected: true, digest: 'c'.repeat(64), ...more })
 
 export async function liveResources({ who, page }) {
-  const folder = '/projects/shop', active = copy(folder, { branch: 'main', changes: [' M src/index.js'], stays: 'main', keeps: 'session', selected: false, sessions: ['s'] })
+  const folder = '/projects/shop', active = copy(folder, { branch: 'main', changes: [' M src/index.js'], stays: 'main', keeps: 'session', selected: false, sessions: ['claude-code/s'] })
   const other = copy('/projects/jobs', { digest: 'd'.repeat(64), ignored: ['local.env'], joined: false, selected: false })
-  const answer = { copies: [active], sessions: [{ session: 's', cpu: 14.5, memory: 41943040, processes: 3, shared: true }], age: 400, done: false, total: active.size, error: null }
+  const answer = { copies: [active], sessions: [{ cli: 'claude-code', session: 's', cpu: 14.5, memory: 41943040, processes: 3, shared: true }], age: 400, done: false, total: active.size, error: null }
   await page.see(`window.samples = []; window.report = ${JSON.stringify(answer)}; window.server = window.fetch; window.received = [];
     const card = { project: ${JSON.stringify(who.shop)}, id: 'one', action: 'order', state: 'pass' }
     window.fetch = async (path, options) => {
@@ -24,7 +24,7 @@ export async function liveResources({ who, page }) {
         return Response.json({ ...data, actions: [card] })
       }
       if (path.startsWith('/room?')) {
-        samples.push([path, options.headers['X-Panel-Secret'] === location.hash.slice(1).split('/')[0]])
+        samples.push([path, options.headers['X-Panel-Secret'] === history.state.key])
         if (samples.length === 1) return Response.json({ copies: [], sessions: [], age: null, total: 0, waiting: true, done: false })
         if (!report) return new Promise(() => {})
         const reply = structuredClone(report)
@@ -51,24 +51,40 @@ export async function liveResources({ who, page }) {
   expect(await page.text('.room .use')).toContain('Session with you')
   expect(await page.text('.room')).toContain('On Linux, CPU usage is the average since each process started.')
   expect(await page.text('.room .use')).toContain('process shared across sessions')
+  const large = copy('/projects/large', { digest: 'e'.repeat(64), size: 314572800, builds: 1048576, selected: false })
+  const recent = copy('/projects/recent', { digest: 'f'.repeat(64), builds: 83886080, stays: 'recent', selected: false })
+  const kept = '.room details[data-key=room-kept]'
+  const visible = () => page.see(`[...document.querySelectorAll('.room .copy')].filter(el => el.checkVisibility()).map(el => el.dataset.key)`)
+  expect(await visible()).toEqual([])
+  expect(await page.text(kept + ' > summary')).toContain('1')
+  await focused(page, kept + ' > summary')
+  await key(page)
+  expect(await visible()).toEqual([folder])
   expect(await page.text('.room .use')).toContain(folder)
-  for (const word of ['main folder', 'session has no recorded end', 'Sessions s', '150 MiB', '120 MiB']) expect(await page.text('.room .copy')).toContain(word)
+  for (const word of ['main folder', 'session has no recorded end', 'Sessions claude-code/s', '150 MiB', '120 MiB']) expect(await page.text('.room .copy')).toContain(word)
   await page.press('.room .copy summary')
   await page.shows('src/index.js', '.room .copy')
-  await page.see(`window.gaps = []; const row = document.querySelector('.use[data-key=s]')
+  await page.see(`window.gaps = []; const row = document.querySelector('.use[data-key="claude-code/s"]')
     window.observer = new MutationObserver(() => { if (!row.innerText.includes('CPU')) gaps.push(row.innerText) })
     observer.observe(row, { subtree: true, characterData: true, childList: true })
-    report.copies.push(${JSON.stringify(other)}); report.done = true; report.version = 'known'; report.total *= 2; report.sessions[0].cpu = 5.2`)
+    report.copies.push(...${JSON.stringify([other, large, recent])}); report.done = true; report.version = 'known'; report.total *= 5; report.sessions[0].cpu = 5.2`)
   await page.shows('CPU 5.2%', '.room .use')
   await page.shows('outside the main line', '.room')
-  await page.shows('Stop', '.use[data-key=o-1]')
-  expect(await page.text('.use[data-key=o-2]')).toContain('Unknown process')
-  expect(await page.see(`[...document.querySelectorAll('.room [data-do=room-stop]')].map(button => button.closest('li').dataset.key)`)).toEqual(['o-1'])
+  await page.shows('Stop', '.use[data-key="claude-code/o-1"]')
+  expect(await page.text('.use[data-key="claude-code/o-2"]')).toContain('Unknown process')
+  expect(await page.see(`[...document.querySelectorAll('.room [data-do=room-stop]')].map(button => button.closest('li').dataset.key)`)).toEqual(['claude-code/o-1'])
   expect(await page.see('samples.every(([path, secret]) => secret && new URL(path, location).searchParams.get("project") === ' + JSON.stringify(who.shop) + ')')).toBe(true)
   await page.see('report.sessions[0].cpu = 7')
   await page.shows('CPU 7%', '.room .use')
-  expect(await page.see('observer.disconnect(); [gaps, samples.at(-1)[0].includes("since=known"), document.querySelectorAll(".copy").length]')).toEqual([[], true, 2])
+  expect(await page.see('observer.disconnect(); [gaps, samples.at(-1)[0].includes("since=known"), document.querySelectorAll(".copy").length]')).toEqual([[], true, 4])
+  expect(await visible()).toEqual([large.path, other.path, folder, recent.path])
+  expect(await page.text(kept + ' > summary')).toContain('2')
+  await page.press(kept + ' > summary')
+  expect(await visible()).toEqual([large.path, other.path])
   await page.press('[data-mode=builds]')
+  expect(await visible()).toEqual([other.path, recent.path, large.path])
+  expect(await page.text(kept + ' > summary')).toContain('1')
+  await page.press(kept + ' > summary')
   await page.press('[data-do=room-pick]')
   const hide = (hidden) => page.see(`Object.defineProperty(document, 'hidden', { value: ${hidden}, configurable: true }); document.dispatchEvent(new Event('visibilitychange')); samples.length`)
   const paused = await hide(true)
@@ -79,7 +95,7 @@ export async function liveResources({ who, page }) {
   await page.shows('CPU 8%', '.room .use')
   expect(await page.see(`[...document.querySelectorAll('.room [aria-pressed=true]')].map(one => one.dataset.do)`)).toEqual(['room-mode', 'room-pick'])
   expect(await page.see(`document.querySelector('[data-mode=builds]').getAttribute('aria-pressed')`)).toBe('true')
-  await page.shows('src/index.js', '.room .copy')
+  await page.shows('src/index.js', kept + ' .copy')
   await page.ask('Emulation.setDeviceMetricsOverride', { width: 360, height: 800, deviceScaleFactor: 1, mobile: false })
   for (const theme of ['light', 'dark']) {
     await page.ask('Emulation.setEmulatedMedia', { features: [{ name: 'prefers-color-scheme', value: theme }] })
@@ -100,7 +116,7 @@ export async function liveResources({ who, page }) {
   await page.press('[data-do=room-open]')
   await page.shows('CPU 8%', '.room .use')
   await page.see('window.report = null')
-  await page.shows('No recent reading', '.use[data-key=s]')
+  await page.shows('No recent reading', '.use[data-key="claude-code/s"]')
   expect(page.faults).toEqual([])
 }
 
@@ -123,7 +139,7 @@ exec "$REAL_GIT" "$@"
     const dir = join(home, branch)
     git(who, shop, 'worktree', 'add', '-b', branch, dir)
     mkdirSync(join(dir, 'target'))
-    writeFileSync(join(dir, 'target/CACHEDIR.TAG'), 'cache')
+    writeFileSync(join(dir, 'target/CACHEDIR.TAG'), branch === 'broken' ? 'x'.repeat(1024) : 'cache')
     for (let i = 1; i <= files; i++) writeFileSync(join(dir, 'local' + String(i).padStart(3, '0')), 'mine')
     const old = new Date(Date.now() - 7200_000)
     for (const root of [dir, git(who, dir, 'rev-parse', '--absolute-git-dir')]) {
@@ -184,7 +200,7 @@ export async function reviewCopies() {
   await page.shows('Remove working copy (2)', '#act footer')
   await page.yes()
   await until(() => page.see(`[...document.querySelectorAll('#act .part')].filter(el => el.innerText.includes('Freed')).length === 2`))
-  await page.shows('Freed 5 B', '#act')
+  await page.shows('Freed 1 KiB', '#act')
   await page.shows('The copy stays because', '#act')
   expect([page.sent()[0].codes.length, existsSync(broken), existsSync(join(broken, 'target')), existsSync(gone)]).toEqual([2, true, false, false])
   expect(git(who, who.shop, 'branch', '--list', 'gone')).toBe('gone')
@@ -203,6 +219,7 @@ export async function reviewCopies() {
   await page.ask('Page.reload')
   await page.shows('Subagentes por estado', '#view')
   await page.press('[data-do=room-open]')
+  await page.press('.room [data-key=room-kept] > summary')
   await page.shows('Otros archivos que Git ignora (1)', row(keep))
   expect(await page.see('document.documentElement.scrollWidth - document.documentElement.clientWidth')).toBe(0)
   const examples = ['not listed', 'an order already runs in folder', 'confirm ignored files with --with-ignored', 'Permission denied (os error 13)']
@@ -211,6 +228,7 @@ export async function reviewCopies() {
     copies: ${JSON.stringify(examples.map((stays, i) => copy('/test/' + i, { stays })))}
   })) : real(path, options)`)
   await page.shows('Se interrumpió la medición.', '.room')
+  await page.shows('Se conservan (4)', '.room [data-key=room-kept] > summary')
   const words = await page.text('.room')
   for (const reason of ['Git ya no la incluye', 'hay una orden en curso', 'falta confirmar los archivos ignorados', 'faltan permisos']) expect(words).toContain(reason)
   expect(page.faults).toEqual([])

@@ -21,6 +21,7 @@ fn name(place: &str) -> &str {
     place.rsplit('/').next().unwrap_or(place)
 }
 
+/// Of a project of the version of before.
 fn python(place: &str) -> bool {
     let name = name(place);
     let version = name.strip_prefix("python").or_else(|| name.strip_prefix("Python"));
@@ -45,12 +46,12 @@ fn pair(said: &str, is: impl Fn(&str) -> bool) -> Option<(&str, &str)> {
 }
 
 /// The last line of what `verify --start` gives to Bash, and the name of that shell.
-const LAUNCHED: &str = "\nexec \"$2\" verify --root \"$3\" --drain\n verify ";
+pub const LAUNCHED: &str = "\nexec \"$2\" verify --root \"$3\" --drain\n verify ";
 const LAUNCHER: &str = "/bin/bash -pc \n";
 const SESSION: &str = " check-worker setsid ";
 
-/// The folders for which these words verify the queue: all must be of the repository.
-fn verifies(said: &str) -> Option<Vec<PathBuf>> {
+/// The folders for which these words verify the queue, in either language: all must be of the repository.
+pub fn verifies(said: &str) -> Option<Vec<PathBuf>> {
     if let Some(said) = said.strip_suffix(" --drain") {
         for (left, root) in cuts(said, "/.agents/lib/verify.py --root ").filter(|(_, root)| root.starts_with('/')) {
             if let Some((_, home)) = pair(left, |first| first.starts_with('/') && python(first))
@@ -74,7 +75,7 @@ fn verifies(said: &str) -> Option<Vec<PathBuf>> {
     commit.bytes().all(|byte| byte.is_ascii_hexdigit()).then(|| vec![path(root)])
 }
 
-/// Whether a process verifies the queue of this repository, in either language, or is about to.
+/// Whether a process verifies the queue of this repository, or is about to.
 pub fn drains(pid: i32, common: &Path) -> Found<bool> {
     let Some(folders) = verifies(&words(pid)?) else { return Ok(false) };
     // One whose folder is gone can be of this repository: it alone goes on.
@@ -91,7 +92,3 @@ pub fn follows(pid: i32) -> Found<bool> {
     });
     Ok(old || cuts(&said, " order").any(|(first, rest)| (rest.is_empty() || rest.starts_with(' ')) && program(first)))
 }
-
-#[cfg(test)]
-#[path = "../tests/unit/words.rs"]
-mod tests;

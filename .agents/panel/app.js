@@ -37,9 +37,12 @@ let again = false; // a view wants something else, and a question was on its way
 const neared = new Set(); // views whose data was asked for before they were seen
 let seen = null; // the view that is shown
 
-/** The secret and the view of the address: `#secret` or `#secret/view`. The secret is kept nowhere else. */
+let key = history.state?.key;
+/** The secret of `#secret/view` leaves the address once read: only this tab keeps it. */
 function address() {
-  const [secret, view] = location.hash.slice(1).split('/');
+  const [given, view] = location.hash.slice(1).split('/');
+  const secret = key = given || key;
+  if (given || key !== history.state?.key) history.replaceState({ key }, '', `#/${view || ''}`);
   return { secret, view: Object.hasOwn(VIEWS, view || '') ? view : Object.keys(VIEWS)[0] };
 }
 
@@ -62,14 +65,14 @@ function dress(chosen) {
   else delete html.dataset.theme;
 }
 
-function bar(view, secret) {
+function bar(view) {
   const [word, mark, kind] = trouble === 'stopped' ? ['live.stopped', 'cross', 'bad'] : trouble ? ['live.refused', 'cross', 'bad']
     : data ? ['live.on', 'dot', 'good'] : ['live.reading', 'work', 'turning'];
   const names = Object.keys(VIEWS).filter((name) => !VIEWS[name].of);
   const other = say(isDark() ? 'theme.light' : 'theme.dark');
   return [el('span.brand', 'SMFF'),
     names.length > 1 && el('nav', { 'aria-label': say('views') }, names.map((name) =>
-      el('a', { href: `#${secret}/${name}`, 'aria-current': name === view ? 'page' : name === VIEWS[view].of ? 'true' : null }, say(`view.${name}`))), el('i.here', { 'data-kept': 'yes' })),
+      el('a', { href: `#/${name}`, 'aria-current': name === view ? 'page' : name === VIEWS[view].of ? 'true' : null }, say(`view.${name}`))), el('i.here', { 'data-kept': 'yes' })),
     el('span.live', { role: 'status' }, mark === 'dot' ? el('i.dot') : icon(mark, kind), el('span', say(word))),
     data && change.button(),
     data && button(data),
@@ -106,10 +109,10 @@ function draw() {
 function paint() {
   let moved = null; // the view that the person leaves
   const held = document.activeElement;
-  const { secret, view } = address();
+  const { view } = address();
   const pending = data ? sum(data.projects, (one) => waits(one).length) : 0;
   document.title = pending ? `(${pending}) SMFF` : 'SMFF';
-  renew(byId('bar'), bar(view, secret));
+  renew(byId('bar'), bar(view));
   here(seek('#bar nav'));
   const notices = notice(view);
   if (data?.actions_why) {
@@ -184,6 +187,7 @@ async function ask() {
     if (said) {
       [data, answered] = [said, seconds()];
       reread();
+      page.heard?.(data);
       await VIEWS[view].ask?.(data, answered);
     }
   } catch {

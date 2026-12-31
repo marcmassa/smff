@@ -47,7 +47,7 @@ pub(super) struct Order {
 impl Answers {
     /// The folder that the copies of a project share, if its log is still the one that was read. Git is not asked: an order can be
     /// stopped when that does not answer.
-    pub(super) fn shared(&self, root: &str) -> Result<String, Value> {
+    pub(in super::super) fn shared(&self, root: &str) -> Result<String, Value> {
         let (top, common) = shared(&path(root)).map_err(|_| no("gone"))?;
         let common = from_os(common.as_os_str());
         let log = self.projects.known(root).and_then(|read| read.raw.log.clone());

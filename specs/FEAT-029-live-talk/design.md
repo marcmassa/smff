@@ -25,25 +25,29 @@ answers its questions of permission. It is the follower of the orders, with a wa
 | What is needed | Claude Code | Codex |
 |---|---|---|
 | To talk both ways | `-p --input-format stream-json --output-format stream-json --verbose --include-partial-messages` | `codex app-server`, by standard input and output |
-| To ask the person | two hooks given with `--settings`, below | its requests of approval, in the same channel |
+| To ask the person | one hook given with `--settings`, and its requests in the same channel (`--permission-prompt-tool stdio`), below | its requests of approval, in the same channel |
 | Nothing of the project | `--setting-sources user --strict-mcp-config` | its configuration without the project's; what it answers is checked |
 | To go on later | `--session-id`, then `--resume`, with all of the above again | its thread, with all of the above again |
-| To stop | SIGINT, 5 seconds, and then the end of its group | `turn/interrupt`, and then the same |
+| To stop | `interrupt` in the same channel, which leaves the talk open; then SIGINT, 5 seconds, and the end of its group | `turn/interrupt`, and then the same |
 | Never | `--dangerously-skip-permissions`, `bypassPermissions`, `acceptEdits`, `auto` | `danger-full-access`, `never`, `auto_review` |
 
 The version and the help of the CLI are read before each talk, as with an order: one that lacks something is not used, and it is said.
 
 ## The gate
 
-**Claude Code.** One hook alone is not enough: `PermissionRequest` runs only when the CLI was about to ask, so the rules of the person or what a mode allows would pass
-unseen. So there are two, and a rule:
+**Claude Code.** A request alone is not enough: the CLI makes it only when it was about to ask, so what a mode allows would pass unseen. So there are a hook, a rule and one way to answer:
 
-1. `PreToolUse` for every tool, with `onFailure: "block"`: it refuses what the permission does not cover and the person did not allow. Its refusal wins over any rule.
-2. `permissions.ask` for `Bash`, `PowerShell`, `Monitor`, `WebFetch` and `WebSearch`, and `disableAllHooks: false`: without the hooks, nothing passes.
-3. `PermissionRequest`: gives to that question the answer that the person already gave to the first.
+1. `PreToolUse` for every tool, with `onFailure: "block"`: it refuses what the permission does not cover and lets pass what it covers. Its refusal wins over any rule. It never waits for the person.
+2. `permissions.ask` for `Bash`, `PowerShell`, `Monitor`, `WebFetch` and `WebSearch`, and `disableAllHooks: false`: without the hook, the CLI asks all the same.
+3. The request `can_use_tool`, in the channel of the talk, is what the person answers, also when it is a question with options. There is no `PermissionRequest` hook: the CLI
+   asks both at once and the first answer wins, as was seen on 2026-12-31.
 
-Both hooks have 3,600 seconds; the follower says no at 30 minutes. **Codex:** `approvalsReviewer: "user"`, the policy `untrusted` and the sandbox are said at each start and turn, and the
+The hook has 10 seconds; the follower says no to a request at 30 minutes. **Codex:** `approvalsReviewer: "user"`, the policy `untrusted` and the sandbox are said at each start and turn, and the
 talk does not begin if the server answers another thing. SMFF answers only `accept`, `decline` or `cancel`. The difference of a file is taken from the item that was seen before.
+
+**The rules of the person in Codex** let commands run without asking, and nothing turns them off. With any, SMFF starts Codex with a folder of its own as `CODEX_HOME`, only for its owner:
+it has links to the login, the settings and the sessions of the person, and no rules. The terminal keeps them, and can go on with the talk. Where the login is in the keyring of the
+system, or the rules are of the computer, the talk does not begin and says why.
 
 | Permission | Without asking | Asked |
 |---|---|---|
@@ -76,7 +80,7 @@ actions: talk-begin, talk-say, talk-take-back, talk-answer, talk-stop, talk-dele
 1. The person begins a talk. The page shows its first lines, its folder and what the permission means; they confirm.
 2. The panel starts the follower, in its own group, which takes the lock of the folder and starts the CLI.
 3. Each line of the CLI is turned into one of ours and added to `lines.jsonl`. The page asks for those after the last one that it has.
-4. The CLI asks. The hook gives the question to the follower and waits; the page shows it; the answer goes back with its digest, which covers the tool, what it was given, the folder,
+4. The CLI asks the follower, in its channel, and waits; the page shows it; the answer goes back with its digest, which covers the tool, what it was given, the folder,
    the talk and a number of one use. A question that was answered or is over cannot be answered again.
 5. The turn ends. The follower says which files and marks changed, and waits for a message for 30 minutes; then the CLI ends, and the talk rests until the next one.
 
@@ -87,7 +91,7 @@ actions: talk-begin, talk-say, talk-take-back, talk-answer, talk-stop, talk-dele
 | A line that is not understood | it is kept as a note and shown folded; if it is a request, it is refused |
 | The CLI dies | the talk says how, keeps what there is and can be continued |
 | The quota is over, or the CLI asks to log in | it says so with the words of the CLI, and what to do in a terminal |
-| The hook cannot reach the follower | the answer is no |
+| The hook fails or is late | the answer is no |
 | The computer sleeps | what waits goes on waiting; the 30 minutes count only while it is awake |
 
 ## Alternatives discarded

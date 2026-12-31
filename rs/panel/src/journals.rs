@@ -102,7 +102,7 @@ fn restored(name: &str) -> bool {
         .is_some_and(|(_, suffix)| !suffix.is_empty() && suffix.chars().all(|one| crate::chars::digit(one).is_some()))
 }
 
-pub(super) fn unfinished(root: &str, fleet: bool) -> Found<Vec<String>> {
+pub(crate) fn unfinished(root: &str, fleet: bool) -> Found<Vec<String>> {
     Ok(updates(root, fleet, true)?.into_iter().filter(|one| one.started).map(|one| one.name).collect())
 }
 

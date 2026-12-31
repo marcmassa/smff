@@ -93,6 +93,21 @@
       "commands": ["order"],
       "listeners": ["approvals"]
     },
+    "talk": {
+      "purpose": "Live talks with an agent CLI of this machine, from the panel: what it does is seen, and it asks the person before what its permission does not cover",
+      "needs": ["panel"],
+      "paths": [
+        ".agents/talk/talk.js",
+        ".agents/talk/talk-ask.js",
+        ".agents/talk/talk-begin.js",
+        ".agents/talk/talk-lines.js",
+        ".agents/talk/text-talk.js",
+        ".agents/talk/talk.css",
+        "docs/talk.md"
+      ],
+      "settings": [],
+      "commands": ["talk"]
+    },
     "create": {
       "purpose": "A new project, from a name and a few words: its folder, the orders that write its documents, the agreement of the person and the setting up",
       "needs": ["fleet", "panel", "orders"],

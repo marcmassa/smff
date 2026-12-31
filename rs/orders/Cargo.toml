@@ -7,11 +7,11 @@ edition.workspace = true
 base = { path = "../base" }
 kernel = { path = "../kernel" }
 insight = { path = "../insight" }
+held = { path = "../held" }
 flow = { path = "../flow" }
 briefs = { path = "../briefs" }
 look = { path = "../look" }
 rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "event", "stdio", "time"] }
-signal-hook = { version = "=0.3.18", default-features = false }
 
 [features]
 probe = []

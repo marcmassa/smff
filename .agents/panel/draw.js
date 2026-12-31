@@ -186,7 +186,7 @@ export const sight = (what, take) => queueMicrotask(() => {
   if (innerWidth < 1392) node?.scrollIntoView({ block: 'center', behavior: take || still() ? 'auto' : 'smooth' });
   if (take || adrift()) focus(node);
 });
-export const enter = (view) => { location.hash = `${location.hash.split('/')[0]}/${view}`; };
+export const enter = (view) => { location.hash = `/${view}`; };
 
 /** One that left goes out where it was. The next drawing takes it away, wherever it is. */
 function leave({ node, home, ground, x, y, wide, high }) {

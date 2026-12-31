@@ -78,6 +78,7 @@ fn description(command: &str) -> Found<&'static str> {
         "changes" => "Inspect work outside the main branch",
         "order" => "Run, resume or stop an order for a local CLI",
         "room" => "Inspect working copies and free a confirmed copy or its builds",
+        "talk" => "Follow a live talk with a local CLI, as the panel starts it",
         "create" => "Set up a new project",
         "panel" => "Open the local project panel",
         _ => return Err(Trouble::Other(format!("smff: missing help for {}", quoted(command)))),

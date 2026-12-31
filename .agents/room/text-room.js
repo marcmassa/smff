@@ -1,5 +1,6 @@
 export const TEXT = {
   'room.title': ['Recursos', 'Resources'],
+  'room.show': ['Ver recursos de la sesión', 'Show session resources'],
   'room.size': ['{n} {unit}', '{n} {unit}'],
   'room.live': ['Sesiones en esta máquina', 'Sessions on this machine'],
   'room.whole': ['La CPU y la memoria incluyen toda la sesión y sus procesos. Los subagentes comparten esos recursos. En Linux el porcentaje de CPU es la media desde que empezó cada proceso.', 'CPU and memory cover the whole session and its child processes. Sub-agents share these resources. On Linux, CPU usage is the average since each process started.'],
@@ -12,6 +13,7 @@ export const TEXT = {
   'room.shared': ['proceso compartido entre sesiones', 'process shared across sessions'],
   'room.unknown': ['Proceso desconocido', 'Unknown process'],
   'room.copies': ['Copias de trabajo', 'Working copies'],
+  'room.kept': ['Se conserva[|n] ({n})', 'Kept ({n})'],
   'room.reading': ['Midiendo las copias…', 'Measuring working copies…'],
   'room.amount': ['{size}, de los que {builds} son de compilación', '{size}, including {builds} of build files'],
   'room.atleast': ['Al menos {size} · {builds} de compilación conocidos', 'At least {size} · {builds} of known build files'],

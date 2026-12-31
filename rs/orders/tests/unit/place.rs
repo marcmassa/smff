@@ -1,6 +1,7 @@
 use super::*;
 use std::fs;
 use std::os::unix::fs::{PermissionsExt, symlink};
+use std::path::PathBuf;
 
 pub struct Folder(pub PathBuf);
 
@@ -73,6 +74,6 @@ fn r12_only_the_oldest_that_ended_go() {
     }
     orders.prune().unwrap();
     let left: Vec<Id> = orders.list().unwrap().into_iter().map(|(id, _)| id).collect();
-    let wanted: Vec<Id> = [0, 1].into_iter().chain(4..KEEP + 4).map(|number| Id(name(number))).collect();
+    let wanted: Vec<Id> = [0, 1].into_iter().chain(4..KEEP + 4).map(|number| Id::new(&name(number)).unwrap()).collect();
     assert_eq!(left, wanted);
 }

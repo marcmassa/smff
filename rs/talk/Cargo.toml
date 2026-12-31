@@ -1,0 +1,23 @@
+[package]
+name = "talk"
+version.workspace = true
+edition.workspace = true
+
+[dependencies]
+base = { path = "../base" }
+held = { path = "../held" }
+kernel = { path = "../kernel" }
+flow = { path = "../flow" }
+orders = { path = "../orders" }
+rustix = { version = "1", default-features = false, features = ["std", "fs", "process", "event", "stdio", "time"] }
+
+[features]
+probe = []
+
+[[example]]
+name = "talk_probe"
+path = "tests/probe/probe.rs"
+required-features = ["probe"]
+
+[lints]
+workspace = true

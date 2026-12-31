@@ -1,0 +1,33 @@
+{
+  "format_version": 1,
+  "feature_id": "FEAT-029",
+  "since": "41ec2d9af0ecc42ce99b9fec4e4ad98f600db092",
+  "review": {
+    "decision": "approved",
+    "reviewer": "an independent agent (Claude Opus 5.6) that did not build it",
+    "evidence_ref": "progress/impl_live-talk-review.md",
+    "reason": "",
+    "branch": "feat/live-talk",
+    "revision": "af5b4a455423f4589e74b7d9bb4ba48d86827e6e",
+    "code": "0ca7d39f1d194f3e173457c8b39a89697dc2b3b9edd8f0e7afe2322ecc7f86db",
+    "only_records": false,
+    "at": "2026-12-31T15:02:07Z",
+    "assurance": "declared-not-authenticated"
+  },
+  "closed": {
+    "off": [],
+    "merged": {
+      "commit": "605006ca22400d6ca4872aa3faa9be0dc96b6d2a",
+      "into": "main",
+      "commits_after_it": 1
+    },
+    "checks": {
+      "commit": "16ab2ba1b9b31fc91bbeda2018e44a0b7e1dbc0c",
+      "at": "2026-12-31T15:58:23Z",
+      "full": true
+    },
+    "not_in_the_main_line": "the worktree smff-codex-old-programs (fix/old-programs); the worktree smff-codex-spec-032 (feat/floating-chats); the worktree talk (fix/codex-join-2); the worktree harness-sdd-template (main, not committed: docs/harness-diagrama/build.sh, docs/harness-diagrama/bundle.js, docs/harness-diagrama/harness-sdd.mp4 and 4 more); the worktree smff-codex-chain-actions (feat/chain-actions, not committed: .agents/schemas/modules.json, rs/Cargo.lock, rs/Cargo.toml and 20 more); the worktree smff-codex-kernel-room (fix/kernel-room); the worktree smff-codex-panel-weight (fix/panel-weight); the worktree passes (feat/suite-passes); the worktree codex-build (feat/build-live); the worktree codex-rust-review (spec/rust-base, not committed: specs/FEAT-021-rust-base/feat-015-amendment.md, specs/FEAT-021-rust-base/panel-rs-README.txt, specs/FEAT-023-rust-complete/map.md)",
+    "project_checks": 0,
+    "not_required": []
+  }
+}

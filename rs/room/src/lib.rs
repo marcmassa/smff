@@ -35,7 +35,7 @@ impl Project {
         Ok(Self { entries, common, line })
     }
     fn context(&self) -> Found<Context> {
-        Context::here(&self.entries[0].path, &self.common)
+        Context::with_starts(&self.entries[0].path, &self.common, watch::starts())
     }
     fn busy(&self, ctx: &Context) -> Found<Busy> {
         Busy::read(&self.common, &self.entries[0].path, ctx)
@@ -44,7 +44,7 @@ impl Project {
         let mut copy = Copy::default();
         if self.inspect(entry, ctx, busy, seen, ours, &mut copy).is_err() {
             copy.stays = Some("unknown");
-            copy.keeps = Some("unknown");
+            copy.keeps = copy.stays;
             copy.tree.partial = true;
         }
         copy
@@ -205,8 +205,13 @@ fn list(project: &Project, ctx: &Context, json: bool, out: &mut impl Write) -> F
     Ok(())
 }
 
-pub fn serve(command: &str, args: &[String]) -> Option<Found<u8>> {
-    (command == "room").then(|| run(args))
+static PAGES: std::sync::OnceLock<String> = std::sync::OnceLock::new();
+
+pub fn serve(command: &str, args: &[String], pages: &[u8]) -> Option<Found<u8>> {
+    (command == "room").then(|| {
+        PAGES.get_or_init(|| sha256(pages));
+        run(args)
+    })
 }
 
 const USAGE: &str =
@@ -221,8 +226,7 @@ fn run(args: &[String]) -> Found<u8> {
         return watch::observe(&path(root));
     }
     let (root, json, request) = options(args, ordered())?;
-    let project = Project::at(&root)?;
-    report(project, json, request)
+    report(Project::at(&root)?, json, request)
 }
 
 fn ordered() -> bool {

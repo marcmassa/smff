@@ -115,6 +115,24 @@ HARNESS_AGENT=my-driver ./.agents/bootstrap.sh emit "work stopped" --feature-id 
 `--log` gives a field to the log alone, `--prop` gives it also to telemetry, and `--log-only` sends nothing. A value that is
 not what the table says is left out.
 
+### Sessions from another CLI
+
+With `insight` installed, pass each event as JSON on standard input to
+`./.agents/bootstrap.sh on-agent --hook-input --agent my-cli`. Use a stable CLI name and
+the same `session_id` for the parent session and its sub-agent events. An explicit
+`HARNESS_AGENT` takes precedence over `--agent`.
+
+| What the CLI reports | `hook_event_name` | Other fields besides `session_id` |
+|---|---|---|
+| Session opens or ends | `SessionStart`, `SessionEnd` | |
+| Turn starts or ends | `UserPromptSubmit`, `Stop`, `StopFailure`, `Interrupt` | |
+| Sub-agent starts or stops | `SubagentStart`, `SubagentStop` | `agent_id`, `agent_type` (role) |
+| Optional sub-agent title | `PostToolUse` | `tool_name` (`Agent` or `Task`), `tool_response.agentId`, `tool_input.description` |
+
+Send only the fields above. The hook hashes the identifiers locally. The Agents view groups
+sessions by project, CLI and session identifier. Each CLI needs to send its own events.
+SMFF does not start a CLI or read its conversation history to find missing work.
+
 ### Reading it
 
 Take a shared `flock` if your language has it, because a file that reaches its limit is cut in place. Skip and count the
@@ -128,12 +146,11 @@ private text. Reports, answers, orders and the titles of sub-agents do have text
 
 ### Titles of sub-agents
 
-When a session of Claude Code gives work to a sub-agent, it names it with a short title. With this module, SMFF keeps that title in
-`titles.jsonl`, so that the panel can say what each one does: in the card of an agent and on the map (`docs/panel.md`). One line for
-each:
+When a CLI supplies a short title for a sub-agent, SMFF keeps it in `titles.jsonl` for the agent's card and the map.
+Each title belongs to one CLI, session and sub-agent. Records without `agent` belong to Claude Code.
 
 ```json
-{"at": "2026-12-30T17:05:12Z", "session": "0a1b2c3d4e5f", "id": "5f4e3d2c1b0a", "title": "Review the invoices"}
+{"at": "2026-12-30T17:05:12Z", "agent": "my-cli", "session": "0a1b2c3d4e5f", "id": "5f4e3d2c1b0a", "title": "Review the invoices"}
 ```
 
 - A hook after the tool `Agent` (`PostToolUse`) gives it. It was checked with a sub-agent of a real session, in the
@@ -145,18 +162,19 @@ each:
 
 A title can say something private. `"activity": {"titles": false}` in `.agents/agentic.json` keeps no more and hides those that are there;
 delete the file to remove them. With the log off there are none either. A project from before needs `./.agents/bootstrap.sh claude-code`
-once, and a new session. SMFF keeps none of the other CLIs.
+once, and a new session. Other CLIs can supply titles through the optional hook above.
 
 ### Session processes
 
-When Claude Code or Codex starts or resumes a session, the hook can record which process runs it. It adds one line to
+When a CLI starts or resumes a session, the hook can record which process runs it. It adds one line to
 `processes.jsonl` beside the activity log. A sub-agent shares its session's process.
 
 ```json
-{"at": "2026-12-30T17:05:12Z", "session": "0a1b2c3d4e5f", "pid": 3241, "started": "Wed Dec 30 17:00:00 2026"}
+{"at": "2026-12-30T17:05:12Z", "agent": "codex", "session": "0a1b2c3d4e5f", "pid": 3241, "started": "Wed Dec 30 17:00:00 2026"}
 ```
 
-- `at` and `session` match the `session started` event, including its short hash of the session identifier.
+- `agent`, `at` and `session` must match a single start. Older records without `agent` need a unique match on time and session.
+- The executable must match the CLI name (`claude` for `claude-code`). A shell or a shared runtime such as Node cannot identify the CLI.
 - The hook asks `ps` once and follows its parent through any shells to the CLI. If it cannot identify that process in time,
   it writes no process line. Two sessions can run in the same folder.
 - Use the record for the latest start or resume. A process number (`pid`) can be reused. Check that its start time still

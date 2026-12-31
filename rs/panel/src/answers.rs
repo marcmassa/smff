@@ -30,6 +30,8 @@ use crate::sync::{guarded, locked};
 use crate::tests_run::last_runs;
 use crate::timeline::{overview, timeline};
 use desk::{creation::Creation, orders::Orders};
+#[path = "talks.rs"]
+mod talks;
 #[path = "tip.rs"]
 mod tip;
 #[path = "updates.rs"]
@@ -180,6 +182,7 @@ pub struct Answers {
     help: Arc<Help>,
     maps: Arc<Maps>,
     updates: updates::Given,
+    held: talk::panel::Held,
     creation: Creation,
     actions: actions::Actions,
     /// What the page saw of a folder is what can be added.
@@ -190,6 +193,7 @@ pub struct Answers {
 
 impl Answers {
     pub fn stop(&self) {
+        self.held.stop();
         self.looks.workers.stop();
         self.actions.stop();
         self.creation.stop();
@@ -207,6 +211,8 @@ impl Answers {
             "/measures" if self.pages.has("measures") => &[],
             "/orders" if self.pages.has("orders") => &[],
             "/order" if self.pages.has("orders") => &["project", "id"],
+            "/talks" if self.pages.has("talk") => &[],
+            "/talk" if self.pages.has("talk") => &["project", "id", "after", "mark"],
             "/agents" => &["day"],
             "/report" => &["id"],
             "/map" | "/tip" | "/update" => &["project"],
@@ -228,6 +234,7 @@ impl Answers {
             help: Arc::default(),
             maps: Arc::default(),
             updates: updates::Given::default(),
+            held: Default::default(),
             creation: Creation::default(),
             actions: actions::Actions::default(),
             looks: crate::itself::looks(),
@@ -260,6 +267,8 @@ impl Answers {
                 let page = value(1).map(|key| (key, value(2).and_then(|n| n.parse().ok()).unwrap_or_default()));
                 room::answer(root, page, value(3)).map(Some)
             }
+            "/talks" => self.talks().map(Some),
+            "/talk" => self.talk(root, values),
             "/map" => self.maps.answer(root, &self.projects.roots()?).map(Some),
             "/chain" => self.chain(root, value(1)),
             "/report" => self.report(value(0)),
@@ -278,11 +287,12 @@ impl Answers {
         let with_measures = self.pages.has("measures");
         let paths = self.order_paths(&ones);
         let mut all = crate::sync::each(&ones, |one| seen(one, now, with_measures, paths.as_ref()));
-        let mut held = reports::Reports::default();
+        let (mut held, mut talks) = (reports::Reports::default(), Vec::new());
         for (one, seen) in ones.iter().zip(&mut all) {
             if let Some(Ok(seen)) = seen {
                 held.keep(&one.root, &mut seen.reports);
                 ordered::link(&std::mem::take(&mut seen.orders), &mut seen.reports);
+                seen.told.waiting.extend(self.talks_wait(&one.root, &mut talks));
             }
         }
         *locked(&self.reports) = held;

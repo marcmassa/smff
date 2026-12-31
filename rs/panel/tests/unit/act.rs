@@ -14,6 +14,15 @@ fn r8_without_room_there_are_no_assets_data_or_actions() {
 }
 
 #[test]
+fn r13_without_talk_there_are_no_data_or_actions() {
+    let answers = server();
+    assert!(["/talks", "/talk"].iter().all(|address| answers.names(address).is_none()));
+    for action in ["talk-begin", "talk-answer"] {
+        assert_eq!(answers.act(dict!("action" => action, "project" => "/fixture")), refused("action"));
+    }
+}
+
+#[test]
 fn no_new_preview_after_closing() {
     let answers = server();
     answers.stop();

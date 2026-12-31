@@ -1,4 +1,5 @@
 use crate::git::unknown;
+use activity::sessions::{Key, Session, key, open, word};
 use base::error::Found;
 use base::json::{Value, parse_bytes};
 use kernel::{git_state, look};
@@ -87,57 +88,33 @@ fn rows(path: &Path) -> Found<Vec<Value>> {
     bytes.split(|b| *b == b'\n').filter(|line| !line.is_empty()).map(|line| parse_bytes(line).ok_or_else(unknown)).collect()
 }
 
-fn word<'a>(row: &'a Value, name: &str) -> Found<&'a str> {
-    row.get(name).and_then(Value::text).filter(|v| !v.is_empty()).ok_or_else(unknown)
-}
-
-#[derive(Default)]
-pub struct Session {
-    at: String,
-    names: HashSet<String>,
-    pub pid: Option<u32>,
-}
-
-pub fn sessions(dir: &Path, now: Option<&Starts>) -> Found<BTreeMap<String, Session>> {
-    let mut live = BTreeMap::<String, Session>::new();
-    let mut ambiguous = HashSet::new();
-    for row in rows(&dir.join("activity.jsonl"))? {
-        let event = word(&row, "event")?;
-        match event {
-            "session finished" => {
-                live.remove(word(&row, "session")?);
-            }
-            "session started" | "turn started" | "agent started" => {
-                let id = word(&row, "session")?;
-                let open = live.entry(id.to_owned()).or_default();
-                if event == "session started" {
-                    let at = word(&row, "at")?;
-                    if open.at == at {
-                        ambiguous.insert(id.to_owned());
-                    }
-                    open.at = at.to_owned();
-                }
-                open.names.insert(word(&row, "worktree")?.into());
-            }
-            _ => (),
+pub fn sessions(dir: &Path, now: Option<&Starts>) -> Found<BTreeMap<Key, Session>> {
+    let events = rows(&dir.join("activity.jsonl"))?;
+    let mut legacy = HashMap::new();
+    for row in &events {
+        if word(row, "event")? == "session started" {
+            let (id, cli) = key(row)?;
+            let at = word(row, "at")?.to_owned();
+            legacy.entry((id, at)).and_modify(|v| *v = None).or_insert(Some(cli));
         }
     }
+    let mut live = open(events)?;
     if let Some(now) = now {
         let mut last = HashMap::new();
         for row in rows(&dir.join("processes.jsonl"))? {
-            last.insert(word(&row, "session")?.to_owned(), row);
+            let (id, mut cli) = key(&row)?;
+            if cli.is_empty() {
+                let Some(Some(owner)) = legacy.get(&(id.clone(), word(&row, "at")?.into())) else { continue };
+                cli.clone_from(owner);
+            }
+            last.insert((id, cli), row);
         }
         for (id, row) in last {
             let Some(open) = live.get_mut(&id) else { continue };
             let Some(Value::Int(pid)) = row.get("pid") else { continue };
             let Ok(pid) = u32::try_from(*pid) else { continue };
             let started = word(&row, "started")?;
-            if !ambiguous.contains(&id)
-                && pid > 1
-                && pid <= i32::MAX as u32
-                && started.len() == 24
-                && word(&row, "at")? == open.at
-            {
+            if !open.repeated && pid > 1 && pid <= i32::MAX as u32 && started.len() == 24 && word(&row, "at")? == open.at {
                 match now.get(&pid).map_or(Some(false), |date| same(date, started, cfg!(target_os = "linux"))) {
                     Some(true) => open.pid = Some(pid),
                     Some(false) => {
@@ -160,10 +137,6 @@ pub struct Context {
 }
 
 impl Context {
-    pub fn here(main: &Path, common: &Path) -> Found<Self> {
-        Self::with_starts(main, common, crate::watch::starts())
-    }
-
     pub fn with_starts(main: &Path, common: &Path, starts: Option<Starts>) -> Found<Self> {
         let verify = env::var_os("HARNESS_VERIFY_DIR")
             .map_or_else(|| git_state::verification_place(main, Some(common)), |v| Ok(v.into()))?;
@@ -187,7 +160,8 @@ impl Busy {
             busy.fault = Some(if sessions(&dir, None).is_err() { "activity.jsonl" } else { "processes.jsonl" });
             return Ok(busy);
         };
-        for (id, session) in live {
+        for ((id, cli), session) in live {
+            let id = if cli.is_empty() { id } else { format!("{cli}/{id}") };
             for name in session.names {
                 busy.live.entry(name).or_default().push(id.clone());
             }

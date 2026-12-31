@@ -68,7 +68,7 @@ async function read(mine) {
   if (said && !said.copies) said.copies = mine.data.copies;
   mine.data = said;
   if (said?.age != null) {
-    mine.samples = said.sessions;
+    mine.samples = new Map(said.sessions.map((one) => [identity(one), one]));
     mine.until = began + 10000 - said.age;
   }
   clearTimeout(mine.expiry);
@@ -95,26 +95,41 @@ document.addEventListener('visibilitychange', () => {
 
 document.addEventListener('toggle', ({ target }) => {
   if (!view || !target.matches('.room details')) return;
+  if (target.dataset.key === 'room-kept') view.kept = target.open;
   const list = view.pages.get(target.dataset.key);
   if (list) list.open = target.open;
 }, true);
 
-function sessions({ working, root, own, data, until, samples }) {
-  const people = new Map(working.map((one) => [one.session, one]));
+const identity = ({ cli, session }) => cli ? `${cli}/${session}` : session;
+function reading(id) {
+  const { samples, until } = view;
   const fresh = Date.now() < until;
-  const usage = new Map(fresh ? samples.map((one) => [one.session, one]) : []);
-  const missing = say(!samples ? 'room.first' : fresh ? 'room.unknown' : 'room.old');
-  for (const id of usage.keys()) if (!people.has(id)) people.set(id, {});
+  const sample = fresh && samples.get(id);
+  return el('div.size', sample ? [el('b', say('room.usage', { ...sample, memory: bytes(sample.memory) })),
+    el('p.quiet', dotted(count('room.processes', sample.processes), sample.shared && say('room.shared')))]
+    : say(!samples ? 'room.first' : fresh ? 'room.unknown' : 'room.old'));
+}
+
+function locationOf(id) {
+  const places = view.data?.copies.filter((one) => one.sessions.includes(id)) || [];
+  return el('p', places.length ? places.map((one) => name(one.path)) : [say('room.project'), ' ', name(view.root)]);
+}
+
+function detail(one) {
+  if (one.root !== view?.root) return pill('room-open', { 'data-root': one.root }, say('room.show'));
+  const id = identity(one);
+  return el('section', el('h3', say('room.title')), name(one.session), locationOf(id), reading(id), el('p.quiet', say('room.whole')));
+}
+
+function sessions({ working, own, until, samples }) {
+  const people = new Map(working.map((one) => [identity(one), one]));
+  if (Date.now() < until) for (const [id, one] of samples) if (!people.has(id)) people.set(id, one);
   if (!people.size) return null;
   return el('section', { 'data-key': 'live' }, el('h3', say('room.live')), el('p.quiet', say('room.whole')),
-    el('ul', [...people].map(([id, { order, cli, title }]) => {
-      const sample = usage.get(id);
-      const places = data?.copies.filter((one) => one.sessions.includes(id)) || [];
+    el('ul', [...people].map(([id, { order, cli, title, session }]) => {
       return el('li.use', { 'data-key': id },
-        el('div', el('b', dotted(cli && cliOf(cli), title || say(order ? 'session.order' : 'session'))), ' ', name(id),
-          el('p', places.length ? places.map((one) => name(one.path)) : [say('room.project'), ' ', name(root)])),
-        el('div.size', sample ? [el('b', say('room.usage', { ...sample, memory: bytes(sample.memory) })),
-          el('p.quiet', dotted(count('room.processes', sample.processes), sample.shared && say('room.shared')))] : missing),
+        el('div', el('b', dotted(cli && cliOf(cli), title || say(order ? 'session.order' : 'session'))), ' ', name(session), locationOf(id)),
+        reading(id),
         order && own.has(order) && pill('room-stop', { 'data-id': order }, icon('stop'), say('order.stop'), '…'));
     })));
 }
@@ -167,9 +182,11 @@ async function turn({ id, to }) {
 }
 
 const allowed = (one, builds) => Boolean(one.path && one.digest && !one.more && (builds ? !one.keeps && one.builds : !one.stays));
-const chosen = () => view.data.copies.filter((one) => allowed(one, view.builds) && view.chosen.has(one.digest));
+const space = (one, builds) => builds ? one.builds : one.size;
+const available = ({ data, builds }) => data.copies.filter((one) => allowed(one, builds)).sort((a, b) => space(b, builds) - space(a, builds));
+const chosen = (list) => list.filter((one) => view.chosen.has(one.digest));
 const action = (builds) => builds ? 'room-builds' : 'room-free';
-const estimate = (list, builds) => say('room.estimate', { size: bytes(sum(list, (one) => builds ? one.builds : one.size)) });
+const estimate = (list, builds) => say('room.estimate', { size: bytes(sum(list, (one) => space(one, builds))) });
 
 function copy(one) {
   const { digest, sessions, keeps, stays, changes, only, ignored } = one;
@@ -192,20 +209,33 @@ function copy(one) {
 }
 
 function copies({ data, builds }) {
-  const list = chosen();
+  const ready = available(view), list = chosen(ready);
+  const kept = data.copies.filter((one) => !allowed(one, builds));
+  const rest = kept.length > 0 && fold('room-kept', count('room.kept', kept.length), el('ul', kept.map(copy)));
+  if (rest && view.kept) rest.open = true;
   return el('section', { 'data-key': 'copies' }, el('h3', say('room.copies'), ' · ', bytes(data.total)),
     chips([false, true].map((mode) => chip('room-mode', builds === mode, { 'data-mode': mode ? 'builds' : 'free' }, say(mode ? 'room.builds' : 'room.free')))),
-    el('ul', data.copies.map(copy)),
+    ready.length > 0 && el('ul', ready.map(copy)), rest,
     !data.done && el('p.quiet', { role: 'status' }, say(data.waiting ? 'room.waiting' : 'room.reading')),
     data.error && remark('warn', why(data.error)),
     list.length > 0 && el('div.review', el('b', { role: 'status' }, estimate(list, builds)),
       list.length > 100 ? say('room.many') : pill('room-review', { class: 'pill main' }, nameless(action(builds), list.length), '…')));
 }
 
-function draw(projects, live, busy) {
+function draw(projects, live, busy, chosen, found) {
+  const roots = new Set(busy.map(([one]) => one.root));
+  projects = projects.filter((one) => chosen(one) || roots.has(one.root));
   if (view && (!live || !projects.some(({ root }) => root === view.root))) stop();
   if (!live || !projects.length) return null;
-  if (view) view.working = busy.map(([one]) => one).filter((one) => one.root === view.root && one.kind === 'session');
+  if (view) {
+    const active = new Map();
+    for (const [{ root, centre, cli, session }] of busy) if (root === view.root) active.set(centre, { cli, session });
+    for (const [one, where] of found) if (one.kind === 'session' && active.has(one.centre)) {
+      if (where.state === 'working') active.set(one.centre, one);
+      else active.get(one.centre).title = one.title;
+    }
+    view.working = [...active.values()];
+  }
   return el('section.room', { 'data-key': 'room' }, el('div.chips', el('h2', icon('gauge'), say('room.title')),
     projects.map(({ root, name }) => press('room-open', { class: 'chip', 'data-root': root, 'data-key': root, 'aria-expanded': view?.root === root, title: plain(root) },
       icon('open'), name))),
@@ -243,7 +273,7 @@ others['room-free'] = { ...removal, first: () => remark('warn', say('room.writer
 others['room-builds'] = removal;
 
 const toggle = (set, id) => { if (!set.delete(id)) set.add(id); };
-page.room = { draw, stop, acts: {
+page.room = { draw, stop, detail, acts: {
   'room-open': ({ root }) => watch(view?.root === root ? null : root),
   'room-mode': ({ mode }) => {
     if (view.builds === (mode === 'builds')) return;
@@ -253,7 +283,7 @@ page.room = { draw, stop, acts: {
   'room-pick': ({ id }) => toggle(view.chosen, id),
   'room-page': turn,
   'room-review': () => {
-    const list = chosen();
+    const list = chosen(available(view));
     if (!list.length || list.length > 100) return;
     pages.clear();
     agreed.clear();

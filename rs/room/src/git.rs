@@ -6,7 +6,7 @@ use std::process::{Command, Output, Stdio};
 use std::{env, fs, thread};
 
 use base::error::{Found, Trouble, wrong};
-use base::git::{disabled, settings};
+use base::git::{disabled, quiet, settings};
 use kernel::{git_state, optional};
 
 pub fn unknown() -> Trouble {
@@ -26,18 +26,8 @@ impl<'a> Git<'a> {
     }
     fn command(&self) -> Command {
         let mut cmd = Command::new("git");
-        for (k, _) in env::vars_os().filter(|(k, _)| k.as_encoded_bytes().starts_with(b"GIT_")) {
-            cmd.env_remove(k);
-        }
-        cmd.arg("-C")
-            .arg(self.root)
-            .arg("--no-replace-objects")
-            .env("GIT_OPTIONAL_LOCKS", "0")
-            .env("GIT_NO_LAZY_FETCH", "1")
-            .env("GIT_ALLOW_PROTOCOL", "")
-            .env("GIT_TERMINAL_PROMPT", "0")
-            .env("LC_ALL", "C")
-            .stdin(Stdio::null());
+        quiet(&mut cmd);
+        cmd.arg("-C").arg(self.root).arg("--no-replace-objects").stdin(Stdio::null());
         settings(&mut cmd, disabled(&self.config));
         cmd
     }
@@ -132,16 +122,8 @@ impl<'a> Git<'a> {
             return Err(unknown());
         }
         let mut state = State::default();
-        for mark in [
-            "MERGE_HEAD",
-            "rebase-merge",
-            "rebase-apply",
-            "BISECT_START",
-            "CHERRY_PICK_HEAD",
-            "REVERT_HEAD",
-            "sequencer",
-            "index.lock",
-        ] {
+        let heads = ["MERGE_HEAD", "BISECT_START", "CHERRY_PICK_HEAD", "REVERT_HEAD"];
+        for mark in heads.into_iter().chain(["rebase-merge", "rebase-apply", "sequencer", "index.lock"]) {
             if admin.join(mark).try_exists()? {
                 state.block = Some("operation");
             }

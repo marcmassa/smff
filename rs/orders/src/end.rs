@@ -3,7 +3,9 @@ use std::path::Path;
 
 use base::error::{Found, wrong};
 use base::json::Value;
+use base::text::path;
 use flow::creation;
+use held::guard::{Cause, Over, noted};
 use kernel::git_state;
 
 use crate::changed::{changed, clean, forget_note};
@@ -11,7 +13,7 @@ use crate::complain;
 use crate::left;
 use crate::new::{self, Before};
 use crate::place::{Id, Orders, since_1970};
-use crate::record::{May, Record, or_null, word};
+use crate::record::{May, Record, of, or_null, word};
 
 const ANSWER: usize = 512 * 1024;
 const FILES: usize = 1000;
@@ -156,4 +158,36 @@ pub(crate) fn finish(orders: &Orders, id: &Id, record: Record, root: Option<&Pat
         }
     }
     Ok((record, false))
+}
+
+/// The end that the guard writes. `more`: the folder, `root`, and the record.
+pub(crate) fn guarded(orders: Orders, id: &Id, more: &Value, mut over: Over) -> Found<bool> {
+    let root = path(of(more, "root").text().unwrap_or_default());
+    // The CLI can have changed the record: only its session is taken from it, and that it ended, if this process is not who says so.
+    let saved = orders.record(id).ok();
+    let ended = !over.mine && saved.as_ref().is_some_and(Outcome::is_in);
+    let session = saved.as_ref().and_then(Record::session);
+    let me = i64::from(std::process::id());
+    let since = git_state::process_start(me).ok().flatten();
+    let mut record = Record::new(of(more, "record").clone())?.with([("pid", Value::Int(me)), ("since", or_null(since))])?;
+    if let Some(session) = session {
+        record = record.with([("session", word(session.as_str()))])?;
+    }
+    if let Some((pid, start)) = over.child {
+        record = record.with([("child", noted(pid, start))])?;
+    }
+    if !ended {
+        let _ = orders.save(id, &record); // so `--stop` waits for this process
+    }
+    let left = !over.tree.end(&mut || ());
+    if !ended {
+        let (outcome, why) = match over.cause {
+            Cause::Cut => (Outcome::Cut, None),
+            Cause::Limit => (Outcome::Limit, None),
+            Cause::Panel => (Outcome::Stopped, Some(Why::Panel)),
+        };
+        let why = if left { Some(Why::Left) } else { why };
+        finish(&orders, id, record, Some(&root), &Ended::new(outcome, why))?;
+    }
+    Ok(!left)
 }

@@ -79,8 +79,8 @@ impl Table {
                 todo.extend(&item.children);
             }
             let shared = ids.len() > 1;
-            for id in ids {
-                result.push(dict!("session"=>id, "cpu"=>Value::Float(cpu), "memory"=>bytes,
+            for (id, cli) in ids {
+                result.push(dict!("session"=>id, "cli"=>cli, "cpu"=>Value::Float(cpu), "memory"=>bytes,
                     "processes"=>seen.len(), "shared"=>shared));
             }
         }
@@ -109,6 +109,14 @@ fn scan(project: &Project, starts: Option<Starts>) -> Found<()> {
     send(dict!("version"=>desk::secret::token(12)?))
 }
 
+fn background(work: impl FnOnce() -> Found<()> + Send + 'static) {
+    thread::spawn(move || {
+        if let Err(e) = work() {
+            let _ = send(dict!("error"=>e.said()));
+        }
+    });
+}
+
 fn stream(root: &Path) -> Found<()> {
     let project = Project::at(root)?;
     let dir = project.common.join("smff");
@@ -117,14 +125,9 @@ fn stream(root: &Path) -> Found<()> {
         let before = Instant::now();
         let table = Table::sample();
         let values = table.as_ref().and_then(|t| t.totals(&dir).ok()).unwrap_or_default();
-        let elapsed = before.elapsed();
-        send(dict!("sessions"=>values, "age"=>elapsed.as_millis() as u64))?;
+        send(dict!("sessions"=>values, "age"=>before.elapsed().as_millis() as u64))?;
         if let Some(project) = scan_once.take() {
-            thread::spawn(move || {
-                if let Err(e) = scan(&project, table.map(|t| t.starts)) {
-                    let _ = send(dict!("error"=>e.said()));
-                }
-            });
+            background(move || scan(&project, table.map(|t| t.starts)));
         }
         thread::sleep(Duration::from_secs(3).saturating_sub(before.elapsed()));
     }
@@ -134,11 +137,7 @@ pub(super) fn observe(root: &Path) -> Found<u8> {
     let mut input = io::stdin().lock();
     input.read_exact(&mut [0])?;
     let root = root.to_path_buf();
-    thread::spawn(move || {
-        if let Err(e) = stream(&root) {
-            let _ = send(dict!("error"=>e.said()));
-        }
-    });
+    background(move || stream(&root));
     // EOF also ends the worker if the panel itself disappears.
     let _ = input.read(&mut [0]);
     Ok(0)
@@ -207,7 +206,7 @@ struct Watch {
     view: Arc<Mutex<View>>,
 }
 
-// None reserves the project for a confirmed cleanup until the action queue drains.
+// None pauses scans until this project's last cleanup finishes.
 static ACTIVE: Mutex<BTreeMap<String, Option<Watch>>> = Mutex::new(BTreeMap::new());
 
 pub fn pause(root: &str) {
@@ -215,8 +214,8 @@ pub fn pause(root: &str) {
     drop(old);
 }
 
-pub fn resume() {
-    locked(&ACTIVE).retain(|_, entry| entry.is_some());
+pub fn resume(root: &str) {
+    locked(&ACTIVE).retain(|key, watch| key != root || watch.is_some());
 }
 
 fn read(root: &str, view: &Arc<Mutex<View>>) -> Found<()> {

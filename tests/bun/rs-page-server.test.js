@@ -5,9 +5,28 @@ import { connect } from 'node:net'
 import { networkInterfaces } from 'node:os'
 import { dirname, join } from 'node:path'
 import { SMFF, begin, end, open, person } from './rs-panel.js'
+import { devtools } from './rs-page.js'
 
 beforeAll(begin, 280_000)
 afterAll(end)
+
+test('a lost Chrome rejects every pending request and the next test immediately', async () => {
+  const wire = { readyState: 1, send() {} }, ask = devtools(wire)
+  const pending = Promise.allSettled([ask('Page.enable'), ask('Runtime.evaluate')])
+  wire.onclose()
+  expect((await pending).map(one => one.reason.message)).toEqual(['Chrome Page.enable: connection closed', 'Chrome Runtime.evaluate: connection closed'])
+  await expect(ask('Target.createTarget')).rejects.toThrow('connection closed')
+}, 1000)
+
+test('a stalled Chrome names the unanswered command and ignores a late answer', async () => {
+  const wire = { readyState: 1, send() {} }, ask = devtools(wire, 25)
+  const first = ask('Page.enable')
+  wire.onmessage({ data: '{"id":1,"result":{}}' })
+  expect(await first).toEqual({})
+  await expect(ask('Runtime.evaluate')).rejects.toThrow('Runtime.evaluate timed out')
+  wire.onmessage({ data: '{"id":2,"result":{}}' })
+  await expect(ask('Target.disposeBrowserContext')).rejects.toThrow('Runtime.evaluate timed out')
+}, 1000)
 
 const put = (path, said) => { mkdirSync(dirname(path), { recursive: true }); writeFileSync(path, said) }
 /** Whether something listens there. */

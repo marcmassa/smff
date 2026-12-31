@@ -34,7 +34,7 @@ export function pieces(project, timeline, now, held = new Map()) {
     let id = `${root}\n${branch}\n${first}`; // the same for a branch and for its merge
     while (seen.has(id)) id += '+';
     seen.add(id);
-    found.push({ id, kind, project, item: known.get(keys[0])?.item || null, name: keys.join(', '), title, path });
+    found.push({ id, kind, project, item: known.get(keys[0])?.item || null, name: keys.join(', '), title, branch, path });
   };
   const step = (stage, from, to = null, source = 'git') => ({ stage, from, to, source: from === null ? null : source });
   for (const one of timeline) {

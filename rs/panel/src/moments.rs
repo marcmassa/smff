@@ -174,6 +174,12 @@ record! {
     }
 }
 
+impl Waiting {
+    pub fn new(kind: &str, since: Option<i64>) -> Self {
+        Self { kind: kind.into(), feature: None, title: None, since, source: None, branch: None, commit: None }
+    }
+}
+
 /// A failed verification waits while it is the last one of a branch that is not in the main line yet, or of all.
 pub fn waiting(model: &Model, paths: &Moments) -> Vec<Waiting> {
     let (raw, mut since) = (model.raw, HashMap::new());
@@ -190,13 +196,12 @@ pub fn waiting(model: &Model, paths: &Moments) -> Vec<Waiting> {
                 source: Option<&str>,
                 branch: Option<&str>,
                 commit: Option<&Id>| Waiting {
-        kind: kind.into(),
         feature: feature.map(str::to_string),
         title: title(feature),
-        since,
         source: source.filter(|_| since.is_some()).map(str::to_string),
         branch: branch.map(str::to_string),
         commit: commit.cloned(),
+        ..Waiting::new(kind, since)
     };
     let of = |status: &'static str| raw.features.iter().filter(move |item| item.status.as_deref() == Some(status));
     let mut found = Vec::new();

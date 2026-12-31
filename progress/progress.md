@@ -62,3 +62,14 @@ Newest first. Older entries, up to 2026-11-09: `progress/archive/progress-202612
 2026-12-31 | feat | FEAT-028: the production chain of each feature in Line: steps, waits, what is not recorded and what comes next | rs/chain, rs/panel, rs/briefs, rs/factory, .agents/panel, docs/panel.md | Publish main, then FEAT-031 and FEAT-029
 2026-12-31 | fix | Run the six movement tests on both CI systems and pause transitions when Chrome reports them ready | tests/test_rs_page.sh, tests/bun/rs-page-move.test.js, tests/bun/zones.test.js | Check the next GitHub run after review
 2026-12-31 | feat | FEAT-031: what agents and copies of the work take, in Agents, and how to free it | rs/room, rs/log, rs/panel, .agents/room, .agents/panel, docs/room.md | A fix for the order of the list, and FEAT-029
+2026-12-31 | fix | End pending browser calls when Chrome disconnects | tests/bun/rs-page.js, tests/bun/rs-page-server.test.js | Check the next CI log for a named command
+2026-12-31 | fix | Order copies by space freed, recognise Cargo metadata and resume scans per project | rs/room, rs/panel, .agents/room, tests/bun, docs/room.md | Review fix/room-list and decide how to recognise generated files in out/
+2026-12-31 | fix | Check generated panel source against the installed build before cleanup | rs/room, rs/base, rs/panel, rs/smff, docs/room.md | Review fix/room-list
+2026-12-31 | fix | Group sessions by CLI and recognise other writers of session events | rs/panel, .agents/panel/agents.js, tests/bun/rs-page-agents.test.js, docs/telemetry.md | Review the project hooks in Codex
+2026-12-31 | fix | Keep session resources and task titles with the originating CLI and project | rs/log, rs/room, rs/panel, .agents/panel, .agents/room, tests/bun, docs | Review fix/agent-cli and verify live Codex events
+2026-12-31 | check | Verified the trusted Codex hooks and live session resources in Agents | fix/agent-cli | Ready for review
+2026-12-31 | spec | FEAT-030 reached spec_ready with 22 requirements, 18 build phases and closure | specs/FEAT-030-chain-actions, feature_list.json, progress | Claude reviews before the owner decides
+2026-12-31 | spec | FEAT-030 revised to 18 requirements, 24 tasks and 85,000 optional module bytes | specs/FEAT-030-chain-actions, feature_list.json, progress | Claude reviews the reduced scope
+2026-12-31 | fix | Skip FIFO inputs before the hook starts Rust | .agents/bootstrap.sh, tests/bun/rs-on-agent.test.js | Claude reviews fix/hook-hang
+2026-12-31 | fix | Accept spaces in folder arguments attached to panel options | rs/panel/src/arguments.rs, rs/panel/tests/unit/arguments.rs | Review fix/first-install
+2026-12-31 | feat | FEAT-029: to work with an agent from the panel, live, with Claude Code and Codex | rs/talk, rs/held, rs/panel, .agents/talk, .agents/panel, docs/talk.md | FEAT-030, that Codex builds

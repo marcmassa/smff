@@ -22,8 +22,8 @@ impl Start {
         let parent = env::var("SMFF_HOOK_PARENT").ok()?.parse().ok()?;
         let cli = match self.agent.as_str() {
             "claude-code" => "claude",
-            "codex" => "codex",
-            _ => return None,
+            "unknown" | "node" | "bun" | "deno" | "python" | "python3" => return None,
+            name => name,
         };
         let mut ps = Command::new("ps");
         ps.env("LC_ALL", "C").env("TZ", "UTC").args(["-axww", "-o", "pid=,ppid=,lstart=,comm="]);
@@ -32,6 +32,7 @@ impl Start {
         let (pid, started) = identify(&table, parent, cli)?;
         let line = Value::Dict(vec![
             ("at".into(), self.at),
+            ("agent".into(), Value::Text(self.agent)),
             ("session".into(), self.session),
             ("pid".into(), Value::Int(pid.into())),
             ("started".into(), Value::Text(started.into())),
@@ -54,11 +55,8 @@ fn identify<'a>(table: &'a str, mut pid: u32, cli: &str) -> Option<(u32, &'a str
         // C locale lstart is always 24 characters. Keep its spaces, also before a day of one digit.
         let (started, name) = rest.trim_start().split_at_checked(24)?;
         let name = name.strip_prefix(char::is_whitespace)?.trim().rsplit('/').next()?;
-        if name == cli && date(started) {
-            return Some((pid, started));
-        }
         if !matches!(name, "sh" | "bash" | "dash" | "zsh" | "fish" | "ksh") {
-            return None;
+            return (name == cli && date(started)).then_some((pid, started));
         }
         pid = parent.parse().ok()?;
     }

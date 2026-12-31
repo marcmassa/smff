@@ -1,5 +1,4 @@
-//! A single FIFO per server. An action takes the turn of its project, is looked at again in it, and gives it to a process that goes on
-//! if this one dies.
+//! One FIFO per server. Recheck each action on its project's turn, then pass it to a separate process.
 use super::{
     Answers, Local,
     act::{Ready, Response, refused},
@@ -55,6 +54,10 @@ impl Local {
 }
 
 impl Book {
+    fn pending_cleanup(&self, root: &str) -> bool {
+        self.rows.iter().filter_map(|row| row.job.as_ref()).any(|job| cleanup(job) == Some(root))
+    }
+
     fn row(&mut self, id: Option<&str>) -> Option<&mut Local> {
         self.rows.iter_mut().find(|row| text(&row.summary, "id") == id)
     }
@@ -94,6 +97,13 @@ impl Queue {
         self.close();
         drop(self.finished.wait_while(locked(&self.book), |b| b.working || b.following != 0));
     }
+}
+
+fn cleanup(job: &Ready) -> Option<&str> {
+    if !text(&job.request, "action")?.starts_with("room-") {
+        return None;
+    }
+    text(&job.request, "project")
 }
 
 impl Answers {
@@ -209,7 +219,6 @@ impl Answers {
             let job = {
                 let mut book = locked(&queue.book);
                 let Some(row) = book.rows.iter_mut().find(|r| r.job.is_some()) else {
-                    room::resume();
                     book.working = false;
                     queue.finished.notify_all();
                     return;
@@ -223,6 +232,11 @@ impl Answers {
             if let Some(row) = book.row(id) {
                 row.finish(result);
             }
+            if let Some(root) = cleanup(&job)
+                && !book.pending_cleanup(root)
+            {
+                room::resume(root);
+            }
             book.trim();
         }
     }
@@ -233,7 +247,7 @@ impl Answers {
             set(&mut why, "state", "refused".said());
             why
         };
-        if name.starts_with("room-") {
+        if let Some(root) = cleanup(job) {
             room::pause(root);
         }
         let said = self.in_turn(job).map_or_else(refused, |said| self.ended(job, said));

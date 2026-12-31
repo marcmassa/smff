@@ -1,6 +1,6 @@
 // The view Line: each piece of work in its station, from the idea to main, now or at a past moment, and what happened up to then.
 import * as chain from './chain.js';
-import { dotted, el, enter, happened, icon, press, rich, svg } from './draw.js';
+import { dotted, el, enter, happened, icon, its, press, rich, svg } from './draw.js';
 import { axis, GOING, KINDS, percent, pieces, placed, plain } from './place.js';
 import { clockwork, page } from './play.js';
 import { STAGES } from './projects.js';
@@ -159,7 +159,7 @@ function feed(title = say('feed'), only = null) {
 }
 
 const detail = (one) => [time.back('feed'), el('h2', { tabindex: -1 }, opens(one.project, { feature: one.item?.key }, one.title)),
-  el('p', dotted(say(`kind.${one.kind}`), one.name, one.project.name)),
+  el('p', dotted(say(`kind.${one.kind}`), one.name, one.project.name)), page.talk?.(its(one.project.root), { 'data-branch': one.branch, 'data-what': one.title }),
   el('ol.feed', one.path.map((step) => happened(step.stage, icon(STAGES.find(([name]) => name === step.stage)[1]), say(`stage.${step.stage}`),
     step.from === null ? say('source.null') : [momentOf(step.from), ' · ', say(`source.${step.source}`)])))];
 

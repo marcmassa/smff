@@ -1,6 +1,6 @@
 // FEAT-025, R14: which suites run-suites.sh runs with SMFF_ZONES, and that the list says what it must.
 import { afterAll, expect, test } from 'bun:test'
-import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
+import { chmodSync, mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, utimesSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join } from 'node:path'
 
@@ -11,8 +11,9 @@ const root = mkdtempSync(join(tmpdir(), 'zones-'))
 afterAll(() => rmSync(root, { recursive: true, force: true }))
 
 /** Three suites that do nothing, and a program that says `answer` and ends with `code`; null: there is none. */
-function ran(answer, code = 0, env = { SMFF_ZONES: 'abc' }) {
+function ran(answer, code = 0, env = { SMFF_ZONES: 'abc' }, before = () => {}) {
   const at = mkdtempSync(join(root, 'one-'))
+  before(at)
   mkdirSync(join(at, 'tests'))
   writeFileSync(join(at, 'tests/run-suites.sh'), runner.replace(/^SUITES=.*$/m, 'SUITES="test_a test_b test_c"'))
   writeFileSync(join(at, 'tests/isolated.sh'), '')
@@ -56,6 +57,16 @@ test('CI assigns every suite once per platform and starts the longest first', ()
     expect(groups.flat().sort()).toEqual(registered.toSorted())
     expect(groups.flatMap((group) => group.slice(0, 4 / parts)).sort()).toEqual(longest)
   }
+})
+
+test('what a killed run left goes after two days, and nothing else does', () => {
+  const old = new Date(Date.now() - 3 * 86_400_000), ours = ['smff-suite.abc123', 'smff-logs.abc123'], others = ['smff-suite.new123', 'smff-rust-501', 'tmp.abc123']
+  const { at } = ran('all "x is of no zone"\n', 0, {}, (at) => {
+    for (const name of [...ours, ...others]) mkdirSync(join(at, name, 'in'), { recursive: true })
+    chmodSync(join(at, ours[0], 'in'), 0)
+    for (const name of [...ours, ...others.slice(1)]) utimesSync(join(at, name), old, old)
+  })
+  expect(readdirSync(at).filter((name) => /^(smff|tmp)/.test(name)).sort()).toEqual(others.sort())
 })
 
 test('r14 only the suites of the zones run, and it says so', () => {

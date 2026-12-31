@@ -23,7 +23,7 @@ fi
 update_cut() {
     local journal space='[[:space:]]*'
     for journal in "$ROOT_DIR"/.harness/backups/*/journal.json; do
-        [[ ! "$journal" =~ \.restored-[0-9]+/journal\.json$ && -r "$journal" ]] || continue
+        [[ ! "$journal" =~ \.restored-[0-9]+/journal\.json$ && -f "$journal" && -r "$journal" ]] || continue
         cut="$(< "$journal")"
         [[ ! "$cut" =~ \"state\"$space:$space\"started\" ]] || return 0
     done
@@ -41,6 +41,9 @@ run_program() {
         order=1 ran=taken needed=".agents/program/run.sh .agents/lib/bootstrap-program.sh"
     }
     local source="$ROOT_DIR/.agents/program/source" installed="$ROOT_DIR/.harness/installed.json"
+    if [ "${1:-}" = on-agent ]; then
+        [[ -f "$source" && -f "$ROOT_DIR/.agents/program/run.sh" && ( ! -e "$installed" || -f "$installed" ) ]] || exit 0
+    fi
     if [ -e "$installed" ] || [ ! -e "$ROOT_DIR/rs/smff/Cargo.toml" ]; then
         sums="$({ cd "$ROOT_DIR" && if command -v sha256sum >/dev/null; then sha256sum $needed; elif command -v openssl >/dev/null; then
             openssl dgst -sha256 -r $needed; else shasum -a 256 $needed; fi; } 2>/dev/null)"

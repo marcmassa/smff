@@ -1,5 +1,4 @@
-//! The short title of what a session gave to a sub-agent, beside the activity log and never in it: other programs read the log, and
-//! its contract has no titles. Of what the hook tells, only the title stays, with the identifiers that the log has.
+//! Short sub-agent titles stay outside the activity log and telemetry.
 use std::collections::BTreeMap;
 use std::path::Path;
 
@@ -35,9 +34,9 @@ pub fn keep(root: &Path, title: Vec<(String, Value)>, turn: &Turn) -> Found<()> 
     append(&folder(root, turn)?.join(FILE), Value::Dict(line).to_json() + "\n", turn, Some(&before(KEPT)))
 }
 
-/// The titles in `folder`, the one of the activity log, by the session and the identifier that the log has. None are given when the
-/// project turns them or the log off, nor without its manifest, for nobody can tell then.
-pub fn read(folder: &str, manifest: Option<&Value>) -> BTreeMap<(String, String), String> {
+type Key = (String, String, String);
+
+pub fn read(folder: &str, manifest: Option<&Value>) -> BTreeMap<Key, String> {
     let said =
         if manifest.is_some_and(|said| wanted(said.get("activity"))) { bytes(folder).unwrap_or_default() } else { Vec::new() };
     let since = before(KEPT);
@@ -51,11 +50,12 @@ fn bytes(folder: &str) -> Found<Vec<u8>> {
     read_bytes(&join(folder, FILE), LIMIT, &[real(folder)])
 }
 
-fn told(line: &[u8], since: &str) -> Option<((String, String), String)> {
+fn told(line: &[u8], since: &str) -> Option<(Key, String)> {
     let line = parse_bytes(line)?;
     let text = |name| line.get(name).and_then(Value::text);
     let title = word_of(text("title")?, LONGEST)?;
-    (text("at")? >= since).then_some(((text("session")?.into(), text("id")?.into()), title))
+    let cli = line.get("agent").map_or(Some("claude-code"), Value::text)?;
+    (text("at")? >= since).then_some(((cli.into(), text("session")?.into(), text("id")?.into()), title))
 }
 
 fn wanted(activity: Option<&Value>) -> bool {

@@ -1,7 +1,7 @@
 // `on-agent` as a CLI calls it in each turn of a session: `bootstrap.sh`, the launcher and the program. It never stops the person, never
 // waits without end and never says a word. What the program makes of each event is in rs-gates.test.js.
 import { beforeAll, expect } from 'bun:test'
-import { constants, copyFileSync, existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
+import { closeSync, constants, copyFileSync, existsSync, mkdirSync, openSync, readFileSync, rmSync, symlinkSync, writeFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { alive, beside, locked, ready, until } from './gates.js'
 import { BOOT, digest, INVENTORY, LOG, person, put, quoted, RUN, script, TARGET } from './program.js'
@@ -89,6 +89,33 @@ beside('a program that hangs or fails is stopped, also when somebody stops the h
   job.kill('SIGTERM')
   await job.exited
   await at.ended(pid)
+})
+
+beside('the launcher never waits for a writer on a pipe in place of a file', async () => {
+  await using at = await session()
+  const record = join(at.root, INVENTORY), backup = join(at.root, '.harness/backups/one')
+  mkdirSync(backup, { recursive: true })
+  for (const pipe of [join(at.root, RUN), join(at.root, '.agents/program/source'), record, join(backup, 'journal.json')]) {
+    const saved = existsSync(pipe) && readFileSync(pipe)
+    if (saved) rmSync(pipe)
+    await at.run(['mkfifo', pipe])
+    const job = at.start(at.words)
+    job.stdin.end()
+    // A nonblocking writer opens only if a reader is waiting. Closing it releases that reader.
+    const result = await until(() => {
+      try {
+        closeSync(openSync(pipe, constants.O_WRONLY | constants.O_NONBLOCK))
+        return 'waiting for a writer'
+      } catch (error) {
+        if (error.code !== 'ENXIO') throw error
+        return job.exitCode === null ? false : 'finished'
+      }
+    }, 'hook did not finish', LATE / 1000)
+    expect(await job.ended).toMatchObject({ code: 0, out: '', err: '' })
+    expect(result).toBe('finished')
+    rmSync(pipe)
+    if (saved) writeFileSync(pipe, pipe === record ? '{}' : saved)
+  }
 })
 
 beside('an input without an end, a tool that never answers and a pipe or a link in the place of a file do not keep the person', async () => {
