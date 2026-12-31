@@ -6,7 +6,9 @@ pub use kernel::events::Listener;
 pub mod check;
 pub mod cli;
 pub mod creation;
+pub mod named;
 pub mod ops;
+mod person;
 pub mod rules;
 pub mod state;
 

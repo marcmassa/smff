@@ -34,14 +34,15 @@ test('the page opens, lists the projects, enters one and draws each view, and as
   await page.shows('F-1', `${row(who.shop)} .detail .features`)
   await page.shows(who.shop, `${row(who.shop)} .detail`)
   const views = await page.see('[...document.querySelectorAll("#bar nav a")].map((one) => one.hash.split("/")[1])')
-  expect(views).toEqual(['projects', 'line', 'agents', 'measures', 'orders', 'modules'])
+  expect(views).toEqual(['projects', 'line', 'agents', 'measures', 'orders', 'talk', 'modules'])
   for (const view of views) {
     await page.press(`#bar nav a[href$="/${view}"]`)
     await until(() => page.see(`document.querySelector("#bar [aria-current=page]").hash.endsWith("/${view}") && document.querySelector("#view h1")?.innerText.length > 0`))
   }
   expect(page.asked.filter((one) => !one.startsWith(`${panel.address}/`))).toEqual([])
   expect(await page.see('JSON.stringify([{ ...localStorage }, { ...sessionStorage }, document.cookie])')).not.toContain(panel.key)
-  expect([page.faults, page.posts]).toEqual([[], []])
+  // without `shown`, `talk-begin` only gives what an agent would get
+  expect([page.faults, page.posts.filter(({ action, shown }) => action !== 'talk-begin' || shown)]).toEqual([[], []])
 }, 60_000)
 
 test('nothing that a project says becomes HTML, a script or a link that runs', async () => {

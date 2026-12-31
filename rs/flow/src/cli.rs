@@ -12,23 +12,15 @@ use kernel::{events, judge};
 use proofs::{Judge, Review};
 
 use crate::state::{self, text};
-use crate::{Services, Transition, check, ops, rules};
+use crate::{Services, Transition, check, ops, person, rules};
 
 #[path = "args.rs"]
 mod args;
 use args::Options;
 
-fn human(name: &str, a: &Options<'_>) -> Option<&'static str> {
-    if env::var_os("SMFF_ORDER").is_none_or(|v| v.is_empty()) {
-        return None;
-    }
-    Some(match name {
-        "approve" => "approve a spec: the person does it, in the panel or in their own terminal",
-        "review" if a["--decision"] == "waived" => {
-            "waive a review: the owner does it outside the order, in their own terminal or conversation"
-        }
-        _ => return None,
-    })
+/// In an order or a talk, which have the same mark.
+fn inside() -> bool {
+    env::var_os("SMFF_ORDER").is_some_and(|mark| !mark.is_empty())
 }
 
 fn validate(j: &Judge, id: &str, a: &Options<'_>) -> Found<Value> {
@@ -183,7 +175,9 @@ pub(crate) fn main(command: &str, argv: &[String], running: Option<&str>, servic
         Ok(None) => return output(&args::help(name), UNCHANGED, 0),
         Err(message) => return usage(&message),
     };
-    if let Some(what) = human(name, &a) {
+    if inside()
+        && let Some(what) = person::refused(name, a.get("--decision").copied(), a.get("--reviewer").copied())
+    {
         return fail(&format!("an order cannot {what}"));
     }
     let j = project(root, running)?;
@@ -191,6 +185,13 @@ pub(crate) fn main(command: &str, argv: &[String], running: Option<&str>, servic
     for field in ["--reviewer", "--authorized-by", "--evidence-ref", "--reason"] {
         if (field != "--reason" || name == "review") && a.get(field).is_some_and(|s| utf8(s).is_none()) {
             return fail(&format!("{field} is not valid UTF-8"));
+        }
+    }
+    if name == "review" && inside() {
+        match state::load_state(&j).map(|list| person::signed(&list, a["--reviewer"])) {
+            Ok(None) => (),
+            Ok(Some(what)) => return fail(&format!("an order cannot {what}")),
+            Err(error) => return fail(&error.to_string()),
         }
     }
     match run(name, &j, &a, services) {

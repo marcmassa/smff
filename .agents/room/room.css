@@ -14,6 +14,7 @@
 .room h4 { margin: 0 0 4px; font-size: 14px; font-weight: 500 }
 .room .size { font-variant-numeric: tabular-nums }
 .room summary { color: var(--accent); min-height: 32px }
+.room [data-key=room-kept] { border-top: var(--edge); margin-top: 12px; padding: 8px 0 }
 .room .pill, .room-files .pill { background: var(--fill); min-height: 36px }
 .room .review { justify-content: space-between }
 .room .main { background: var(--accent); color: var(--on-accent); font-weight: 600 }

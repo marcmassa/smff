@@ -8,8 +8,8 @@ use base::error::{Found, wrong};
 
 use crate::help::has;
 use crate::not;
-use crate::place::random;
 use crate::record::May;
+pub use crate::record::Session;
 
 #[derive(Clone, Copy, Debug, Eq, PartialEq)]
 pub enum Cli {
@@ -132,29 +132,4 @@ impl Cli {
 pub enum Talk<'a> {
     Begins(Option<&'a Session>),
     Goes(&'a Session),
-}
-
-/// The name of a session, which has the form of one: so it is never taken as an option.
-#[derive(Clone, Debug, Eq, PartialEq)]
-pub struct Session(String);
-
-impl Session {
-    pub fn new(said: &str) -> Found<Self> {
-        let sizes = said.split('-').map(str::len).eq([8, 4, 4, 4, 12]);
-        if sizes && said.bytes().all(|byte| byte == b'-' || byte.is_ascii_hexdigit()) {
-            Ok(Self(said.into()))
-        } else {
-            wrong(format!("{} is not the name of a session", base::text::quoted(said)))
-        }
-    }
-
-    fn fresh() -> Found<Self> {
-        let number = u128::from_be_bytes(random()?) & !(0xf << 76 | 0x3 << 62) | 0x4 << 76 | 0x2 << 62; // version 4
-        let hex = format!("{number:032x}");
-        Self::new(&[&hex[..8], &hex[8..12], &hex[12..16], &hex[16..20], &hex[20..]].join("-"))
-    }
-
-    pub fn as_str(&self) -> &str {
-        &self.0
-    }
 }

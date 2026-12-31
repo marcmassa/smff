@@ -17,6 +17,16 @@ fn each_form_of_an_option_is_known() {
 }
 
 #[test]
+fn panel_actions_keep_spaces_in_attached_folder_values() {
+    let path = "/tmp/Fresh shop=1";
+    let add = arguments(&["--root=/tmp/My projects".into(), format!("--add={path}")]).unwrap();
+    assert_eq!(add.root, "/tmp/My projects");
+    assert_eq!(add.work, Work::Add(vec![path.into()]));
+    assert_eq!(arguments(&[format!("--remove={path}")]).unwrap().work, Work::Remove(vec![path.into()]));
+    assert_eq!(arguments(&["--look".into(), "-my folder".into()]).unwrap().work, Work::Look("-my folder".into()));
+}
+
+#[test]
 fn what_is_not_known_is_an_error() {
     for (said, why) in [
         ("a", "unrecognized arguments: a"),

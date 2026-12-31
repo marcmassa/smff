@@ -1,5 +1,4 @@
-/* The sessions and the cards of their sub-agents. What each card has says how tall it is (task.js), and so where the next one goes:
-   --y and --h beside the session, and --y2 and --h2 below it, where there is less room */
+/* The sessions and the cards of their sub-agents. task.js says how tall each card is: --y and --h beside the session, --y2 and --h2 below it */
 .cells { display: grid; grid: auto / repeat(auto-fit, minmax(min(100%, 300px), 1fr)); gap: 14px }
 .cell { --c: var(--ink-2); min-width: 0; height: 104px; border-radius: 22px; background: var(--panel); overflow: hidden; transition: height .6s var(--glide) }
 .cell.led { grid-column: 1 / -1; height: var(--tall) }

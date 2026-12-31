@@ -1,47 +1,31 @@
 //! One order, from the start of its CLI to its end.
 use std::io::{ErrorKind, Write};
-use std::os::fd::{AsFd, AsRawFd, OwnedFd};
-use std::os::unix::process::ExitStatusExt;
+use std::os::fd::{AsFd, OwnedFd};
 use std::path::Path;
-use std::process::{Child, ChildStdin, Command, Stdio};
-use std::time::{Duration, Instant};
+use std::process::{Child, ChildStdin};
 
 use base::error::{Found, wrong};
 use base::process::ended;
-use kernel::git_state;
+use held::guard::{Guard, clock, closed, noted, ready, take};
+use held::processes::Tree;
+use held::steps::{collect, no_wait, pipes_of, since, start};
 use rustix::event::PollFlags;
-use rustix::fs::{OFlags, fcntl_getfl, fcntl_setfl};
 
 use crate::cli::Talk;
+use crate::complain;
 use crate::end::{Ended, Outcome, Why, finish};
-use crate::guard::{Guard, clock, closed, noted, ready, take};
 use crate::heard::{Heard, LAST};
 use crate::new::Before;
 use crate::place::{Id, Orders};
-use crate::processes::Tree;
 use crate::program::{BEFORE, Checked};
-use crate::record::{Record, seconds, word};
-use crate::steps::CLI;
+use crate::record::{Record, dict, named, word};
 use crate::turn::Turn;
-use crate::{complain, sys};
 
 /// Seconds between two looks at the processes, and at everything else.
 const LOOK: f64 = 1.0;
 const STEP: f64 = 0.2;
 /// What is not read yet when the CLI ended is read so many times: a verification may keep its output open.
 const MORE: usize = 1000;
-
-/// Rust closes for its children what it opened. What this process was given open, as the pipe of the panel, only a shell can close
-/// without `unsafe`. The turn stays: `$1`.
-const CLOSE: &str = r#"
-keep=$1; shift
-for file in /dev/fd/*; do
-    fd=${file##*/}
-    case $fd in 0|1|2|"$keep") continue ;; *[!0-9]*) exit 2 ;; esac
-    eval "exec $fd>&-" || exit 2
-done
-exec "$@"
-"#;
 
 /// An order whose record is written and that has the turn of its folder.
 pub struct Order<'a> {
@@ -114,15 +98,6 @@ impl Pipes {
     }
 }
 
-pub(crate) fn no_wait(pipe: impl AsFd) -> Found<()> {
-    sys(fcntl_getfl(&pipe).and_then(|flags| fcntl_setfl(&pipe, flags | OFlags::NONBLOCK)))
-}
-
-fn since(pid: i32) -> Found<i64> {
-    let since = git_state::process_start(pid.into())?;
-    since.as_deref().and_then(seconds).map_or_else(|| wrong("`ps` does not say when it began"), Ok)
-}
-
 impl Order<'_> {
     /// Its record, and whether the CLI ended well and the record says so. Nothing that it left runs, or the record says `left`.
     /// `began` is told once the CLI works. An error only when nothing of it could be written.
@@ -135,7 +110,8 @@ impl Order<'_> {
         }
         let mut pipes =
             Pipes { out: None, errors: None, input: None, text: Vec::new(), panel, closed: false, heard: Heard::new(cli) };
-        let guard = Guard::begin(self.orders, self.id, &self.record, self.root, limit, &self.turn, pipes.panel.as_ref());
+        let more = dict([("root", named(self.root)), ("record", self.record.value().clone())]);
+        let guard = Guard::begin(self.orders, self.id, limit, more, &self.turn, pipes.panel.as_ref());
         let mut guard = match guard {
             Ok(guard) => guard,
             Err(error) => {
@@ -145,7 +121,7 @@ impl Order<'_> {
                 return done.map(|(record, _)| (record, false));
             }
         };
-        let mut tree = Tree::new(None, self.id, self.orders.common().into());
+        let mut tree = Tree::new(None, self.id, self.orders.common());
         let new = self.new.take();
         let (mut ended, mut code) = (Ended::new(Outcome::Fail, None), None);
         match self.start(checked, talk, &mut pipes, &mut guard, &mut tree) {
@@ -192,28 +168,17 @@ impl Order<'_> {
     fn start(&mut self, checked: &Checked, talk: Talk, pipes: &mut Pipes, guard: &mut Guard, tree: &mut Tree) -> Found<Child> {
         let last = self.orders.at(self.id).join(LAST);
         let cli = checked.command(self.id, self.root, talk, &last)?;
-        let turn = sys(rustix::io::dup(self.turn.as_fd()))?; // open for the CLI
-        let mut command = Command::new("/bin/bash");
-        command.args(["-pc", CLOSE, "order", &turn.as_raw_fd().to_string()]).arg(std::env::current_exe()?).args(["order", CLI]);
-        command.arg(cli.get_program()).args(cli.get_args()).current_dir(self.root).env_clear();
-        command.envs(cli.get_envs().filter_map(|(name, value)| Some((name, value?))));
-        let mut child = command.stdin(Stdio::piped()).stdout(Stdio::piped()).stderr(Stdio::piped()).spawn()?;
-        drop(turn);
+        let mut child = start(self.orders, &cli, self.root, self.turn.as_fd())?;
         let mut begin = || -> Found<()> {
-            pipes.input = child.stdin.take();
-            pipes.out = child.stdout.take().map(OwnedFd::from);
-            pipes.errors = child.stderr.take().map(OwnedFd::from);
-            pipes.input.as_ref().map(no_wait).transpose()?;
-            pipes.out.as_ref().map(no_wait).transpose()?;
-            pipes.errors.as_ref().map(no_wait).transpose()?;
+            (pipes.input, pipes.out, pipes.errors) = pipes_of(&mut child)?;
             let pid = child.id().cast_signed();
-            let start = since(pid)?;
-            *tree = Tree::new(Some((pid, start)), self.id, self.orders.common().into());
+            let since = since(pid)?;
+            *tree = Tree::new(Some((pid, since)), self.id, self.orders.common());
             guard.tell(tree)?;
             if !guard.told() {
                 return wrong("who ends it if this process is killed does not listen");
             }
-            let noted = noted(pid, start);
+            let noted = noted(pid, since);
             self.record = self.record.clone().with([("child", noted)])?;
             self.orders.save(self.id, &self.record)?;
             checked.same()?;
@@ -278,20 +243,4 @@ impl Order<'_> {
         }
         Ok(new)
     }
-}
-
-/// The exit code of the CLI, or below zero the signal that ended it. None for one that does not end.
-fn collect(child: &mut Child, left: bool) -> Option<i32> {
-    if left {
-        let _ = child.kill(); // as in `start`
-    }
-    let until = Instant::now() + Duration::from_secs(1);
-    while !ended(child).unwrap_or(true) {
-        if Instant::now() >= until {
-            return None;
-        }
-        std::thread::sleep(Duration::from_millis(10));
-    }
-    let status = child.wait().ok()?;
-    status.code().or_else(|| status.signal().map(|signal| -signal))
 }

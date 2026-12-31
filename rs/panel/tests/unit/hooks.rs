@@ -15,6 +15,83 @@ fn catalogue(insight: &str, program: &str) -> String {
 }
 
 #[test]
+fn r25_mixed_clis_keep_their_own_sessions_and_subagents() {
+    let mut raw = crate::raw::Raw::new("shop".into(), "shop".into(), 20);
+    let events = Arc::make_mut(&mut raw.events);
+    let mut add = |agent: &str, event, session: &str| {
+        let mut fields = vec![("session", Value::Text(session.into()))];
+        if matches!(event, "agent started" | "agent finished") {
+            fields.push(("id", Value::Text("child".into())));
+        }
+        events.push(Arc::new(Event {
+            event,
+            at: events.len() as i64,
+            feature: None,
+            agent: agent.into(),
+            worktree: None,
+            fields,
+        }));
+    };
+    for cli in [CLAUDE, CODEX, "third-cli"] {
+        for event in ["session started", "turn started", "agent started"] {
+            add(cli, event, "same");
+        }
+    }
+    add(CODEX, "turn started", "child");
+    add("fourth-cli", "turn started", "child");
+    add(CLAUDE, "session finished", "same");
+    add(CODEX, "agent finished", "same");
+    let rows = crate::swarm::worked(&raw, 20);
+    let state = |cli: &str, agent| {
+        rows.iter().filter(|one| one.cli == cli && one.is_agent() == agent).map(|one| one.working).collect::<Vec<_>>()
+    };
+    for (cli, session, child) in [(CLAUDE, false, false), (CODEX, true, false), ("third-cli", true, true)] {
+        assert_eq!(state(cli, false), [Some(session)], "{cli} session");
+        assert_eq!(state(cli, true), [Some(child)], "{cli} child");
+    }
+    assert_eq!(state("fourth-cli", false), [Some(true)]);
+}
+
+#[test]
+fn r25_a_cli_with_recorded_turns_needs_no_builtin_adapter() {
+    let place = std::env::temp_dir().join(format!("smff-cli-log-{}", std::process::id()));
+    fs::create_dir(&place).unwrap();
+    let root = from_os(place.canonicalize().unwrap().as_os_str());
+    write(&root, WRITER, "");
+    let manifest = base::json::parse_bytes(br#"{"target_clis":["cursor","opencode"]}"#).unwrap();
+    let event = |agent: &str, event| {
+        Arc::new(Event {
+            event,
+            at: 1,
+            feature: None,
+            agent: agent.into(),
+            worktree: None,
+            fields: vec![("session", Value::Text("one".into()))],
+        })
+    };
+    let told = [
+        event("third-cli", "turn started"),
+        event("cursor", "turn finished"),
+        event("builder", "checks finished"),
+        event("third-cli", "session finished"),
+        event("unknown", "session started"),
+        event("partial", "session started"),
+    ];
+    let got = clis(&root, Some(&manifest), &told);
+    fs::remove_dir_all(place).unwrap();
+    let result: Vec<_> = got.iter().map(|one| (one.cli.as_str(), one.declared, one.recorded, one.reason.as_deref())).collect();
+    assert_eq!(
+        result,
+        [
+            ("cursor", true, Some(true), None),
+            ("opencode", true, Some(false), Some("no-hooks")),
+            ("partial", false, Some(false), Some("turns")),
+            ("third-cli", false, Some(true), None),
+        ]
+    );
+}
+
+#[test]
 fn r10_who_writes_the_log_is_the_python_or_a_program_that_can_run() {
     let place = std::env::temp_dir().join(format!("smff-hooks-{}", std::process::id()));
     fs::create_dir_all(place.join("project")).unwrap();

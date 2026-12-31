@@ -1,9 +1,9 @@
-//! The processes of an order, and how all of them end.
+//! The processes of an order or a talk, and how all of them end.
 //!
 //! They are its CLI, with its group; what descends from them, or did once; and what has the mark of the order in its environment. A
 //! process is its number and when it began. A verification in the background is of nobody, and goes on.
 use std::collections::{BTreeMap, BTreeSet};
-use std::path::PathBuf;
+use std::path::{Path, PathBuf};
 use std::process::{Command, id};
 use std::thread::sleep;
 use std::time::{Duration, Instant};
@@ -19,13 +19,13 @@ use crate::words::{drains, words};
 use crate::{MARK, complain};
 
 /// After SIGTERM, after SIGKILL, and between two looks.
-pub(crate) const CLEAN: Duration = Duration::from_secs(10);
-pub(crate) const LAST: Duration = Duration::from_secs(4);
+pub const CLEAN: Duration = Duration::from_secs(10);
+pub const LAST: Duration = Duration::from_secs(4);
 const STEP: Duration = Duration::from_millis(100);
 const MONTHS: &str = "JanFebMarAprMayJunJulAugSepOctNovDec";
 
 #[derive(Clone, Copy, Debug)]
-pub(crate) struct Process {
+pub struct Process {
     parent: i32,
     group: i32,
     start: i64,
@@ -34,7 +34,7 @@ pub(crate) struct Process {
 type Table = BTreeMap<i32, Process>;
 
 /// What `ps` says. One that does not answer is an error, so nobody waits for it.
-pub(crate) fn ps(language: &str, args: &[&str]) -> Found<String> {
+pub fn ps(language: &str, args: &[&str]) -> Found<String> {
     static PS: Commands = Commands::new(1);
     let mut command = Command::new("ps");
     command.args(args).env("LC_ALL", language).env("TZ", "UTC0");
@@ -82,7 +82,7 @@ fn has(said: &str, mark: &str) -> bool {
 fn marked(id: &Id) -> Found<BTreeSet<i32>> {
     let mut found = BTreeSet::new();
     let mark = format!("{MARK}={id}");
-    if std::path::Path::new("/proc/self").is_dir() {
+    if Path::new("/proc/self").is_dir() {
         for one in std::fs::read_dir("/proc")? {
             let one = one?;
             let Some(pid) = one.file_name().to_str().and_then(|name| name.parse().ok()) else { continue };
@@ -123,7 +123,7 @@ fn below(found: BTreeSet<i32>, there: &Table) -> BTreeSet<i32> {
 
 /// The process that a record names, or its group when it ended, without those that show the name of the order. Nothing says that they
 /// are of it, so nobody ends them.
-pub(crate) fn strange(pid: i32, start: Option<i64>, id: &Id) -> Found<BTreeSet<i32>> {
+pub fn strange(pid: i32, start: Option<i64>, id: &Id) -> Found<BTreeSet<i32>> {
     let there = listed()?;
     let mut found: BTreeSet<i32> = match there.get(&pid) {
         Some(one) => start.is_none_or(|start| near(one.start, start)).then_some(pid).into_iter().collect(),
@@ -143,21 +143,21 @@ pub(crate) fn strange(pid: i32, start: Option<i64>, id: &Id) -> Found<BTreeSet<i
 }
 
 pub struct Tree {
-    pub(crate) child: Option<i32>,
+    pub child: Option<i32>,
     id: Id,
     common: PathBuf,
     /// Each one that was seen, and when it began.
-    pub(crate) seen: BTreeMap<i32, i64>,
+    pub seen: BTreeMap<i32, i64>,
 }
 
 impl Tree {
     /// `child`: the CLI and when it began. One without that moment is found only by its mark.
-    pub(crate) fn new(child: Option<(i32, i64)>, id: &Id, common: PathBuf) -> Self {
-        Self { child: child.map(|(pid, _)| pid), id: id.clone(), common, seen: child.into_iter().collect() }
+    pub fn new(child: Option<(i32, i64)>, id: &Id, common: &Path) -> Self {
+        Self { child: child.map(|(pid, _)| pid), id: id.clone(), common: common.into(), seen: child.into_iter().collect() }
     }
 
     /// What is known to run, and why that is not all. `marks`: also by the environment, and without what verifies.
-    pub(crate) fn look(&mut self, marks: bool) -> (Table, Found<()>) {
+    pub fn look(&mut self, marks: bool) -> (Table, Found<()>) {
         let there = match listed() {
             Ok(there) => there,
             Err(error) => return (Table::new(), Err(error)),
@@ -197,7 +197,7 @@ impl Tree {
         (found.into_iter().map(|pid| (pid, there[&pid])).collect(), whole)
     }
 
-    pub(crate) fn runs(&mut self) -> bool {
+    pub fn runs(&mut self) -> bool {
         let (left, whole) = self.look(true);
         if let Err(error) = &whole {
             complain(format!("it is not known all that runs of {}: {error}", self.id));
@@ -206,7 +206,7 @@ impl Tree {
     }
 
     /// Ends all, and says whether nothing is left; false too when nobody knows. `between`: what to do meanwhile.
-    pub(crate) fn end(&mut self, between: &mut dyn FnMut()) -> bool {
+    pub fn end(&mut self, between: &mut dyn FnMut()) -> bool {
         let mut told = BTreeMap::new();
         for (signal, time) in [(Signal::TERM, CLEAN), (Signal::KILL, LAST)] {
             let limit = Instant::now() + time;

@@ -149,3 +149,44 @@ Seen once on a slow Mac of GitHub: `test_panel_newer`, a line of the activity lo
 ## 2026-12-31 — FEAT-031 `room` done
 - Agents shows each sub-agent with its state, what each session takes, and the copies of the work with what can be freed. Codex built it; a sub-agent of Claude Code reviewed it in four rounds.
 - Nothing is deleted that was not shown and accepted. Left for a fix: what can be freed goes first, and fewer files of Cargo to accept by hand.
+
+## 2026-12-31 — Page tests after Chrome stops
+- Reproduced an unresolved request after closing Chrome. A disconnect rejects pending and subsequent commands. An unresponsive command times out with the method name after 30 seconds.
+- Two regressions exercise disconnection and a late reply. Each uses a stand-in for the connection and adds no browser launch.
+## 2026-12-31 — Working copies in Resources
+- The panel ranks copies by bytes freed in the chosen mode and folds the rest under a count. Each project resumes scanning after its own last cleanup.
+- Cargo incremental metadata counts as build output. Tests protect personal files and generated source in `out/`. The rule for generated files is unchanged.
+- 121 Rust tests and 34 Bun tests passed, including the browser and queue regressions. All size limits stayed in place.
+
+## 2026-12-31 — Generated panel source
+- The program checks the Cargo path and SHA-256 of `pages.rs` against its own build. It keeps edited files, links, executables and unknown output.
+- Rust tests cover both Cargo layouts and the real binary. The local build recognised 9,390 bytes and stopped recognising them after an edit.
+## 2026-12-31 — Sessions from different CLIs in Agents
+- A repeated session or child identifier no longer joins the cards, titles or orders of different CLIs. A CLI reporting turns can be recognised without a built-in adapter.
+- 88 Rust tests and 27 Bun tests passed with FEAT-031. A browser test sends three sets of events through the Rust hook and checks the cards in the same project.
+
+## 2026-12-31 — Session resources in Agents
+- A session and its sub-agents share CPU, memory, process count and working copies. Titles and readings stay with their CLI, even when two CLIs reuse identifiers.
+- A restart in the same second leaves the working copy protected. A task in another project still shows the resources of the project running it.
+- 142 Rust tests and 40 Bun tests passed, including three CLIs, waiting sessions and project filters. Clippy passed.
+
+## 2026-12-31 — Live Codex verification
+- Codex trusted all eight project hooks. Both main and `fix/agent-cli` matched the current session to a process reading.
+- Chrome showed the Claude Code and Codex cards together and the Codex resources in the detail view. The open Claude Code session had no recorded start or process.
+
+## 2026-12-31 — FEAT-030 specification ready
+- The spec covers the local journey from Line through phase talks, review, integration, closure and optional cleanup.
+- An independent read found seven issues. The revised spec maps 22 requirements to planned tests. Five choices await the owner after Claude's review.
+
+## 2026-12-31 — FEAT-030 reduced after review
+- Seven build phases plus closure. Use a detached reader, existing evidence and one confirmation of the phase records after checks. No change to Talk.
+- Line guides the remaining closure commands. The owner has four choices before approval.
+## 2026-12-31 — Avoid waiting for a writer in the hook launcher
+- A named pipe in place of an input made Bash wait in open before Rust could start. Check file types before reading. The existing two-second watchdog remains in place.
+- Reproduced in Bun with a nonblocking writer. All 14 hook and title tests passed. The old orphan was left alone.
+## 2026-12-31 — First install in folders with spaces
+- Panel actions passed folder values attached with =. A space in the path made the Rust argument reader reject the whole option. Inspect only the option name.
+- 90 Rust panel tests passed. Fresh and existing projects on macOS and Linux passed the install checks, brief, panel add, module update and full restore. CLI setup used fixtures.
+## 2026-12-31 — The tabs of the panel moved when its first data came
+- The whole verification of main failed in one test of the page: with a loaded machine, a press on Line fell on Agents. The bar put the tabs in the middle of what was free, which changed with the first data.
+- They have a fixed place now, at every width; a test in `rs-page-move.test.js` watches it. The talk tests passed six runs in a row under load; before, half of the runs failed.

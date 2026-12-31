@@ -10,6 +10,21 @@ fn ticket(name: &str) -> Ready {
 }
 
 #[test]
+fn only_queued_cleanups_for_the_same_project_keep_its_scan_paused() {
+    let mut book = Book::default();
+    book.rows.push(Local::waiting(ticket("approve")));
+    let mut other = ticket("room-builds");
+    set(&mut other.request, "project", "/other".said());
+    book.rows.push(Local::waiting(other));
+    assert!(book.pending_cleanup("/other"));
+    assert!(!book.pending_cleanup("/fixture"));
+    book.rows.push(Local::waiting(ticket("room-free")));
+    assert!(book.pending_cleanup("/fixture"));
+    book.rows.last_mut().unwrap().job.take();
+    assert!(!book.pending_cleanup("/fixture"));
+}
+
+#[test]
 fn submit_checks_expiry_and_closure_even_without_another_preview() {
     let server = Arc::new(Answers::new(crate::projects::Projects::idle("/fixture"), None));
     let queue = &server.actions.queue;

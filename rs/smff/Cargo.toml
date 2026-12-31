@@ -22,6 +22,7 @@ changes = { path = "../changes" }
 look = { path = "../look" }
 orders = { path = "../orders" }
 room = { path = "../room" }
+talk = { path = "../talk" }
 create = { path = "../create" }
 panel = { path = "../panel" }
 

@@ -48,6 +48,12 @@ suites texts test_rs_judge test_rs_briefs test_insight test_insight_reports test
 files rs-orders rs/orders/ tests/test_rs_orders* tests/bun/rs-orders*
 suites rs-orders test_rs_orders test_rs_judge
 
+files rs-held rs/held/
+suites rs-held test_rs_orders test_rs_talk test_rs_judge
+
+files rs-talk rs/talk/ .agents/talk/ docs/talk.md tests/test_rs_talk* tests/bun/rs-talk* tests/fixtures/talk/
+suites rs-talk test_rs_talk test_rs_judge test_rs_panel test_rs_page
+
 files setup rs/render/ tests/test_setup.sh tests/bun/setup*
 suites setup test_setup test_rs_judge
 

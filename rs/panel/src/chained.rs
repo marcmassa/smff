@@ -32,7 +32,7 @@ impl Maps {
         let mut agents = Vec::new();
         for mut one in crate::swarm::worked(raw, crate::clock::now()) {
             let Kind::Agent { id, task, .. } = &mut one.kind else { continue };
-            let id = (one.session.clone(), id.clone());
+            let id = (one.cli.clone(), one.session.clone(), id.clone());
             let title = titles.get(&id).map(String::as_str);
             // By hand, only its title says the feature.
             if title.is_some_and(|said| said.contains(&feature.key)) {

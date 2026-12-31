@@ -77,7 +77,8 @@ impl Listener for Activity<'_> {
         let line = Value::Dict(line);
         append(&file, line.to_json() + "\n", self.turn, None)?;
         if event == "session started"
-            && let Some((agent, tell)) = self.hook
+            && let Some((_, tell)) = self.hook
+            && let Some(agent) = line.get("agent").and_then(Value::text)
             && let Some(session) = line.get("session")
         {
             let _ = tell.send(Start { folder, agent: agent.into(), at, session: session.clone() });
@@ -106,7 +107,7 @@ pub fn on(activity: Option<&Value>) -> bool {
 }
 
 /// `telemetry.agent`, after what `on-agent` puts in `HARNESS_AGENT` when it is not there, not even empty.
-fn agent(given: Option<&str>) -> String {
+pub(crate) fn agent(given: Option<&str>) -> String {
     let set = |name: &str| env::var_os(name).filter(|value| !value.is_empty());
     let named = match env::var_os("HARNESS_AGENT") {
         Some(value) => from_os(&value),

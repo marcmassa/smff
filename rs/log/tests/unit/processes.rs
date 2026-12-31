@@ -112,7 +112,8 @@ fn r2_two_sessions_in_a_folder_and_a_resume_with_a_reused_pid() {
             [("private1", 15, WHEN), ("private2", 18, WHEN), ("private1", 15, LATER)].into_iter().enumerate()
         {
             let line = &found[i];
-            assert_eq!(line.dict().unwrap().len(), 4);
+            assert_eq!(line.dict().unwrap().len(), 5);
+            assert_eq!(line.get("agent"), log[i].get("agent"));
             assert_eq!(line.get("pid"), Some(&Value::Int(pid)));
             assert_eq!(line.get("started").and_then(Value::text), Some(started));
             assert_eq!(line.get("at"), log[i].get("at"));
@@ -124,6 +125,20 @@ fn r2_two_sessions_in_a_folder_and_a_resume_with_a_reused_pid() {
             assert!(!fs::read_to_string(root.join(path)).unwrap().contains("private"));
             assert_eq!(fs::metadata(root.join(path)).unwrap().permissions().mode() & 0o777, 0o600);
         }
+    });
+}
+
+#[test]
+fn r2_another_cli_must_match_its_own_executable() {
+    project(|root| {
+        let table = format!("42 12 {LATER} sh\n12 1 {WHEN} /tools/third-cli");
+        for cli in ["sh", "third", "third-cli"] {
+            hook(root, "s", "startup", cli, &table, "0");
+        }
+        let found = lines(root, SIDE);
+        assert_eq!(found.len(), 1);
+        assert_eq!(found[0].get("agent").and_then(Value::text), Some("third-cli"));
+        assert_eq!(found[0].get("pid"), Some(&Value::Int(12)));
     });
 }
 

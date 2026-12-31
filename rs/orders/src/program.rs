@@ -11,6 +11,7 @@ use std::thread::sleep;
 use std::time::{Duration, Instant};
 
 use base::error::{Found, words, wrong};
+use held::guard::take;
 use kernel::git_state::GIT_LOCATION;
 use rustix::fs::{Access, OFlags, access, fcntl_setfl};
 use rustix::process::{Pid, Signal, kill_process_group};
@@ -19,7 +20,6 @@ use crate::MARK;
 use crate::changed::times;
 use crate::cli::{Cli, Row, Talk};
 use crate::copies::{copies, inside, resolved, there};
-use crate::guard::take;
 use crate::heard::MOST;
 use crate::help::plain;
 use crate::place::Id;

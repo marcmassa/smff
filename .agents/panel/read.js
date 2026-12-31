@@ -41,11 +41,11 @@ const reportsOf = (data) => data.projects.flatMap((project) => (project.reports 
   .sort((one, other) => other.at - one.at);
 
 /** What waits for a person in a project, with the questions of its reports. */
-export const waits = (project) => [...(project.waiting || []),
+export const waits = (project) => [...(project.waiting || []).map((one) => (one.kind === 'ask' ? { ...one, kind: 'talk' } : one)),
   ...(project.reports || []).filter(waitsFor).map((one) => ({ kind: 'ask', id: one.id, title: one.title, since: one.at }))];
 
 /** A name that opens a report or the texts of a feature; alone when there are none. */
-export const opens = (project, { id, feature }, name) => (id ? press('read', { 'data-id': id }, name)
+export const opens = (project, { id, feature, kind, branch }, name) => (kind === 'talk' ? press('talk-open', { 'data-root': project.root, 'data-id': branch }, name) : id ? press('read', { 'data-id': id }, name)
   : (project.features || []).some((one) => one.key === feature && one.spec) ? press('spec', its(project.root, feature), name) : name);
 
 /** `edges`, for a text that has to be read whole, gets a mark where the last column of each table ends. */

@@ -1,16 +1,17 @@
 // The first view: every project in a row, and in one list what waits for a person.
 import { offer, several, tip } from './act.js';
 import { adding, empty, leaving } from './add.js';
-import { bars, el, fold, icon, part, press, remark, rich, sum as add, ticking } from './draw.js';
+import { bars, el, fold, icon, its, part, press, remark, rich, sum as add, ticking } from './draw.js';
 import { small as mapped } from './map.js';
+import { page } from './play.js';
 import { opens, waits } from './read.js';
 import { count, dayOf, length, say, since, timeOf } from './text.js';
 
 // The stages, in the order that a feature goes through them. `ready` is a spec that is approved and has not begun.
 export const STAGES = [['pending', 'idea'], ['spec', 'doc'], ['approval', 'person'], ['ready', 'flag'], ['building', 'build'],
   ['review', 'eye'], ['verification', 'shield'], ['main', 'branch'], ['blocked', 'stop']];
-const LAST = ['approval', 'moved', 'ask']; // of what waits, these stop no work
-const WAITING = { approval: 'person', moved: 'warn', blocked: 'stop', verification: 'cross', ask: 'ask' };
+const LAST = ['approval', 'moved', 'ask', 'talk']; // of what waits, these stop no work
+const WAITING = { approval: 'person', moved: 'warn', blocked: 'stop', verification: 'cross', ask: 'ask', talk: 'ask' };
 const UNREADABLE = ['absent', 'broken'];
 export const lagging = ({ reading, late }) => (reading ? say('late.first') : late ? say('late', { time: timeOf(late) }) : null);
 const FILES = 12; // of each count, the ones that are named
@@ -185,7 +186,7 @@ function detail(project, id, now) {
   const days = overview?.commits;
   const known = project.problems.filter((one) => one.code !== 'absent'); // that one is said with the folder
   const skipped = total(Object.values(project.skipped || {}));
-  return el('div.detail', { id },
+  return el('div.detail', { id }, page.talk?.(its(project.root)),
     read && [project.features.length > 0 && features(project),
       overview.commit && part(say('detail.commit'), el('p.strong', overview.commit.text),
         el('p', placedAt(overview.commit.id, overview.commit.on, since(overview.commit.at, now)))),

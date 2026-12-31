@@ -9,7 +9,7 @@ set -uo pipefail
 ROOT_DIR="$(cd "$(dirname "$0")/.." && pwd)"
 
 # Long suites start first. Alternate the heavy ones across two macOS and four Linux parts.
-SUITES="test_rust_code test_rs_panel test_rs_orders test_rs_going test_rs_update test_changes_state test_rs_integrate test_rs_story test_rs_create test_rs_checks test_rs_flow_states test_changes test_rs_judge test_rs_flow test_rs_check test_rs_page test_setup test_rs_briefs test_rs_update.answers test_rs_update.undo test_rust_check test_docs test_rs_factory_verify test_token_limit test_zones test_rs_entry test_rs_hooks test_insight test_insight_reports test_insight_digests test_rs_look test_rs_program test_rs_take test_rs_on_agent test_no_python"
+SUITES="test_rust_code test_rs_panel test_rs_orders test_rs_going test_rs_talk test_rs_update test_changes_state test_rs_integrate test_rs_story test_rs_create test_rs_checks test_rs_flow_states test_changes test_rs_judge test_rs_flow test_rs_check test_rs_page test_setup test_rs_briefs test_rs_update.answers test_rs_update.undo test_rust_check test_docs test_rs_factory_verify test_token_limit test_zones test_rs_entry test_rs_hooks test_insight test_insight_reports test_insight_digests test_rs_look test_rs_program test_rs_take test_rs_on_agent test_no_python"
 registered=$SUITES
 if [ -n "${SMFF_ZONES:-}" ]; then
 	from=${SMFF_ZONES_FROM:-$ROOT_DIR}
@@ -56,7 +56,10 @@ case "$jobs" in
 	[1-9]|[12][0-9]|3[0-2]) ;;
 	*) echo "HARNESS_CHECK_JOBS must be an integer from 1 to 32" >&2; exit 2 ;;
 esac
-logs=$(mktemp -d) || exit 2
+# What a run that was killed left, once it is two days old.
+find "${TMPDIR:-/tmp}/" -maxdepth 1 -type d -user "$(id -u)" \( -name 'smff-suite.??????' -o -name 'smff-logs.??????' \) -mtime +1 \
+	-exec chmod -R u+rwx {} \; -exec rm -rf {} \; 2>/dev/null
+logs=$(mktemp -d "${TMPDIR:-/tmp}/smff-logs.XXXXXX") || exit 2
 trap '[ -n "${kept:-}" ] || rm -rf "$logs"' EXIT
 run_suite() {
 	local start=$SECONDS rc

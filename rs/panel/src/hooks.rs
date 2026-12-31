@@ -362,19 +362,30 @@ pub fn clis(root: &str, manifest: Option<&Value>, told: &[Arc<Event>]) -> Vec<Cl
     let declared = all.len();
     let mut kinds: BTreeMap<&str, BTreeSet<&str>> = BTreeMap::new();
     for line in told {
-        kinds.entry(&line.agent).or_default().insert(line.event.split(' ').next().unwrap_or_default());
+        let seen = kinds.entry(&line.agent).or_default();
+        if line.session().is_some() {
+            seen.insert(line.event.split(' ').next().unwrap_or_default());
+        }
     }
-    let heard: Vec<&str> = CLIS.into_iter().filter(|cli| kinds.contains_key(cli) && !all.contains(cli)).collect();
-    all.extend(heard);
+    let active = |cli: &str, kind: &str| kinds.get(cli).is_some_and(|seen| seen.contains(kind));
+    let activity = |cli: &str| active(cli, "turn") || active(cli, "session") || active(cli, "agent");
+    for &cli in kinds.keys() {
+        if !all[..declared].contains(&cli) && (CLIS.contains(&cli) || cli != "unknown" && activity(cli)) {
+            all.push(cli);
+        }
+    }
     let whole = unkept(root, manifest);
     let each = all.into_iter().enumerate().map(|(place, cli)| {
         let (reason, file, why) = whole.clone().unwrap_or(("no-hooks", None, None));
         let mut said = Answer { reason: Some(reason), file, missing: Vec::new(), why };
-        if whole.is_none() && matches!(cli, CLAUDE | CODEX) {
-            said = hooked(root, cli, &home);
-            let heard = |kind: &str| kinds.get(cli).is_some_and(|kinds| kinds.contains(kind));
-            if said.reason.is_none() && !heard("turn") {
-                said.reason = Some(if heard("session") || heard("agent") { "turns" } else { "silent" });
+        if whole.is_none() {
+            if matches!(cli, CLAUDE | CODEX) {
+                said = hooked(root, cli, &home);
+            } else if activity(cli) {
+                said.reason = None;
+            }
+            if said.reason.is_none() && !active(cli, "turn") {
+                said.reason = Some(if activity(cli) { "turns" } else { "silent" });
             }
         }
         let recorded = if matches!(said.reason, Some("unreadable" | "elsewhere")) { None } else { Some(said.reason.is_none()) };

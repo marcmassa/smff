@@ -1,5 +1,4 @@
-//! Git reads with literal paths and no inherited Git environment. Callers
-//! supply the process group, order note directory and trusted command arguments.
+//! Git reads with literal paths and no inherited Git environment.
 use crate::error::{Found, Trouble, wrong};
 use crate::process::Commands;
 use crate::text::{decoded, from_system, lines, path, strip};
@@ -41,11 +40,15 @@ fn command(root: &str, args: &[&str]) -> Command {
         command.arg("--ignore-submodules=dirty");
     }
     command.args(args[1..].iter().map(|arg| path(arg)));
+    quiet(&mut command);
+    command
+}
+
+pub fn quiet(command: &mut Command) {
     for (name, _) in std::env::vars_os().filter(|(name, _)| name.as_encoded_bytes().starts_with(b"GIT_")) {
         command.env_remove(name);
     }
     command.envs(QUIET);
-    command
 }
 
 // A key like "filter.a=b.clean" must reach Git whole. Key and value travel

@@ -9,6 +9,7 @@ use kernel::events::{Fields, Listener};
 mod activity;
 mod agent_events;
 mod processes;
+pub mod sessions;
 mod titles;
 mod turn;
 

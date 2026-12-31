@@ -95,9 +95,9 @@ test('R2 R3 R8 room measures only on an authenticated request for a listed proje
   expect((await send(names(50).replace(main.digest, '0'.repeat(64)))).status).not.toBe(200)
   expect(existsSync(join(home, 'samples'))).toBe(true)
   expect(existsSync(join(home, 'scans'))).toBe(true)
-  expect(data.sessions).toEqual([{ session, cpu: 5.5, memory: 12288, processes: 2, shared: false }])
+  expect(data.sessions).toEqual([{ session, cli: 'codex', cpu: 5.5, memory: 12288, processes: 2, shared: false }])
   expect(data.copies.find((one) => one.path === copy)).toMatchObject({
-    branch: 'topic', builds: 5, folders: [{ path: 'target', size: 5 }], ignored: ['local'], joined: true, sessions: [session], stays: 'session', selected: false,
+    branch: 'topic', builds: 5, folders: [{ path: 'target', size: 5 }], ignored: ['local'], joined: true, sessions: [`codex/${session}`], stays: 'session', selected: false,
   })
   const worker = Number(readFileSync(join(home, 'samples'), 'utf8').split('\n')[0])
   expect(worker).toBeGreaterThan(1)
@@ -148,7 +148,7 @@ test('R3 R8 two projects finish one at a time, keep both lists and recover from 
   }, 10)
 }, 60_000)
 
-test('R4 R5 cleanup pauses observation through both turns of the queue', async () => {
+test('R4 R5 cleanup pauses observation until the last cleanup, even with other actions queued', async () => {
   const who = copies('pause'), { shop, home } = who, paths = [who.add('first'), who.add('second')]
   const last = who.add('zzz')
   const tool = join(home, 'bin/git')
@@ -161,7 +161,7 @@ test('R4 R5 cleanup pauses observation through both turns of the queue', async (
       sleep 0.2
     fi;;
   esac; echo scan`))
-  const { send, act, yes, ended } = await open(who)
+  const { send, act, yes, ended, approve } = await open(who)
   const data = await until(async () => {
     const { said } = await send(room(shop))
     return said.copies.length === 3 && existsSync(join(home, 'holding')) && said
@@ -174,16 +174,25 @@ test('R4 R5 cleanup pauses observation through both turns of the queue', async (
     const digest = data.copies.find(one => one.path === copy).digest
     codes.push((await act('room-builds', shop, { copy, digest, ignored: 'no' })).said.code)
   }
-  await yes(...codes)
+  const later = (await approve()).said.code
+  await yes(...codes, later)
   await until(() => existsSync(join(home, 'cleaning')))
   expect(() => process.kill(worker, 0)).toThrow()
   expect((await send(room(shop))).said).toMatchObject({ waiting: true, done: false })
   expect((await ended(codes[0])).state).toBe('pass')
   expect((await send(room(shop))).said.waiting).toBe(true)
   expect((await ended(codes[1])).state).toBe('pass')
-  const after = await measured(send, shop)
-  expect(after.version).not.toBe(data.version)
-  expect(after.copies.filter(one => one.builds > 0).map(one => one.path)).toEqual([last])
+  await until(() => who.ran() === 'ran\n')
+  try {
+    expect((await send(room(shop))).said.waiting).toBe(false)
+    const after = await measured(send, shop)
+    expect(after.version).not.toBe(data.version)
+    expect(after.copies.filter(one => one.builds > 0).map(one => one.path)).toEqual([last])
+    expect(who.ran()).toBe('ran\n')
+  } finally {
+    writeFileSync(join(home, 'gate'), '')
+  }
+  expect((await ended(later)).state).toBe('pass')
 }, 60_000)
 
 test('R4 R5 room keeps a changed copy and continues with the next confirmation', async () => {

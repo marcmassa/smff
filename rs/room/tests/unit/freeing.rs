@@ -170,6 +170,98 @@ fn r7_an_order_or_talk_can_only_list_and_there_is_no_force() {
 }
 
 #[test]
+fn r4_only_cargo_incremental_metadata_counts_as_build_output() {
+    let r = Repo::new();
+    r.builds();
+    let output = "target/debug/incremental/unit-0123/s-1234/metadata.rmeta";
+    let keep = "target/debug/incremental/unit-0123/private/metadata.rmeta";
+    let personal = "target/debug/incremental/private/s-mine/metadata.rmeta";
+    let missing_id = "target/debug/incremental/private-/s-mine/metadata.rmeta";
+    r.put(output, "bytes");
+    let kept = [missing_id, personal, keep];
+    for path in kept {
+        r.put(path, "mine");
+    }
+    let copy = r.check();
+    assert_eq!(copy.tree.ignored, kept);
+    assert_eq!(copy.tree.bytes, 10);
+    assert_eq!(r.apply(&r.ask(true)).unwrap(), 10);
+    assert!(!r.work.join(output).exists());
+    for path in kept {
+        assert_eq!(fs::read(r.work.join(path)).unwrap(), b"mine");
+    }
+}
+
+#[test]
+fn r4_generated_pages_need_the_build_record_path_and_bytes() {
+    PAGES.get_or_init(|| sha256(b"generated"));
+    let r = Repo::new();
+    r.builds();
+    let output = "target/debug/build/panel/fe5034cc9b84a865/out/pages.rs";
+    let legacy = "target/release/build/panel-fe5034cc9b84a865/out/pages.rs";
+    let keep = [
+        "target/debug/build/other/fe5034cc9b84a865/out/pages.rs",
+        "target/debug/build/panel/fe5034cc9b84a865/out/notes.rs",
+        "target/debug/build/panel/mine/out/pages.rs",
+        "target/debug/build/panel-0123456789abcdef/out/pages.rs",
+    ];
+    for path in [output, legacy, keep[0], keep[1], keep[2]] {
+        r.put(path, "generated");
+    }
+    r.put(keep[3], "user edit");
+    let mut expected = keep;
+    expected.sort();
+    assert_eq!(r.check().tree.ignored, expected);
+    let shown = r.ask(true);
+    r.put(output, "user edit");
+    assert!(r.apply(&shown).is_err());
+    assert_eq!(fs::read(r.work.join(output)).unwrap(), b"user edit");
+    r.put(output, "generated");
+    assert_eq!(r.apply(&r.ask(true)).unwrap(), 23);
+    for path in [output, legacy] {
+        assert!(!r.work.join(path).exists());
+    }
+    for path in keep {
+        assert!(r.work.join(path).is_file());
+    }
+}
+
+#[test]
+fn r4_generated_pages_never_follow_links_or_remove_shared_files() {
+    use std::os::unix::fs::PermissionsExt;
+    let r = Repo::new();
+    r.builds();
+    PAGES.get_or_init(|| sha256(b"generated"));
+    let normal = "target/debug/build/panel/fe5034cc9b84a865/out/pages.rs";
+    let link = "target/debug/build/panel/0123456789abcdef/out/pages.rs";
+    let exe = "target/debug/build/panel/123456789abcdef0/out/pages.rs";
+    r.put(exe, "generated");
+    fs::set_permissions(r.work.join(exe), fs::Permissions::from_mode(0o755)).unwrap();
+    r.put(normal, "generated");
+    fs::hard_link(r.work.join(normal), r.work.join("target/local")).unwrap();
+    fs::create_dir_all(r.work.join(link).parent().unwrap()).unwrap();
+    symlink(r.work.join(normal), r.work.join(link)).unwrap();
+    assert_eq!(r.apply(&r.ask(true)).unwrap(), 5);
+    assert!(r.work.join(link).is_symlink());
+    assert!(r.work.join(exe).exists());
+    assert_eq!(fs::read(r.work.join(normal)).unwrap(), b"generated");
+}
+
+#[test]
+fn r4_build_script_needs_a_cargo_hash_and_out_is_not_a_blanket_rule() {
+    let r = Repo::new();
+    r.builds();
+    let script = "target/debug/build/x/mine/out/build_script_build";
+    let generated = "target/debug/build/x/fe5034cc9b84a865/out/pages.rs";
+    r.put(script, "mine");
+    r.put(generated, "keep");
+    assert_eq!(r.check().tree.ignored, [generated, script]);
+    assert_eq!(r.apply(&r.ask(true)).unwrap(), 5);
+    assert_eq!(fs::read(r.work.join(script)).unwrap(), b"mine");
+    assert_eq!(fs::read(r.work.join(generated)).unwrap(), b"keep");
+}
+
+#[test]
 fn r4_cargo_layout_and_hardlinks_do_not_hide_personal_files() {
     let r = Repo::new();
     r.builds();

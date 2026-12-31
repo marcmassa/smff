@@ -18,8 +18,16 @@ use crate::trouble::Notes;
 use crate::values::{Said, dict, text};
 use desk::orders::{Orders, left};
 
-fn time(item: &Value, key: &str) -> Option<i64> {
+pub(super) fn time(item: &Value, key: &str) -> Option<i64> {
     if let Value::Int(at) = item.get(key)? { Some(*at) } else { None }
+}
+
+fn session_key(order: &Value) -> Option<(&str, &str)> {
+    let cli = match text(order, "cli") {
+        Some("claude") => "claude-code",
+        other => other.unwrap_or("unknown"),
+    };
+    Some((cli, text(order, "session")?))
 }
 
 /// Check only the original events for each order. Another turn after its
@@ -29,17 +37,17 @@ pub(super) fn worked(orders: &Orders, raw: &Raw) -> Raw {
     if orders.rows.is_empty() {
         return copy;
     }
-    let mut seen: HashMap<&str, Vec<&Event>> = HashMap::new();
+    let mut seen: HashMap<_, Vec<&Event>> = HashMap::new();
     for event in raw.events.iter() {
-        if let Some(session) = event.session() {
+        if let Some(session) = event.session_key() {
             seen.entry(session).or_default().push(event);
         }
     }
     let mut more = Vec::new();
     for order in &orders.rows {
-        let Some(session) = text(order, "session") else { continue };
+        let Some((cli, session)) = session_key(order) else { continue };
         let end = time(order, "to");
-        if let Some(events) = seen.get(session) {
+        if let Some(events) = seen.get(&(cli, session)) {
             let Some(at) = end else { continue };
             let last = events
                 .iter()
@@ -52,10 +60,6 @@ pub(super) fn worked(orders: &Orders, raw: &Raw) -> Raw {
                 }
             }
         } else if let Some(at) = time(order, "from").filter(|at| *at != 0) {
-            let cli = match text(order, "cli") {
-                Some("claude") => "claude-code",
-                cli => cli.unwrap_or("unknown"),
-            };
             let mut add = |event, at| {
                 more.push(Arc::new(Event {
                     event,
@@ -148,13 +152,10 @@ impl Seen {
                 approval.stale = true;
             }
             waiting.push(Waiting {
-                kind: "moved".into(),
                 feature: Some(item.key.clone()),
                 title: item.title.clone().or_else(|| item.name.clone()).or_else(|| item.id.clone()),
-                since: moved.get(id).copied().flatten(),
                 source: Some("log".into()),
-                branch: None,
-                commit: None,
+                ..Waiting::new("moved", moved.get(id).copied().flatten())
             });
         }
         self.told.waiting.retain(|one| one.kind != "approval" || !one.feature.as_deref().is_some_and(|id| changed.contains(id)));
@@ -174,7 +175,8 @@ impl Json for Agent<'_> {
             given.unwrap_or(&Given::default()).put(&mut object);
         }
         if !rows.is_empty() {
-            let of = rows.iter().rev().filter(|row| text(row, "session") == Some(&one.session));
+            let key = (one.cli.as_str(), one.session.as_str());
+            let of = rows.iter().rev().filter(|row| session_key(row) == Some(key));
             let orders: Vec<_> = of
                 .map(|row| {
                     let about =
@@ -187,3 +189,7 @@ impl Json for Agent<'_> {
         object.end();
     }
 }
+
+#[cfg(test)]
+#[path = "../tests/unit/ordered.rs"]
+mod tests;

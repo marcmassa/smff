@@ -14,7 +14,8 @@ In your copy of the SMFF repository, double-click `panel.command` on macOS, or r
 It builds SMFF if this version is not built, starts the panel and opens your browser. Ctrl-C, or closing that window, stops it. Nothing
 else starts it: who does not want it does nothing.
 
-`./.agents/bootstrap.sh panel` only starts it, and prints an address. Open all of it: after `#` is the key, new at each start. If port 4747
+`./.agents/bootstrap.sh panel` only starts it, and prints an address. Open all of it: after `#` is the key, new at each start. The page then takes it out of the address, so a view
+opened in another tab asks for it. If port 4747
 is taken, both use the next one; `--port 5000` asks for that one.
 
 It needs a browser from mid-2024 on; each project, `insight`, to record its work. It works with projects of this version and with those
@@ -52,6 +53,7 @@ Without the list, `~/.config/smff/panel.json`, it shows its own project.
 | Agents | Who works now, with which tasks, and who did in the last 14 days? [More](#the-agents) |
 | Measures | With the module `measures`: how long does the work take, and how good are the tests? |
 | Orders | With `orders`: what did I ask of an agent, and how did it end? |
+| Talks | With `talk`: work with an agent now, and answer what it asks. [How](talk.md) |
 | Architecture | What is one project made of, what uses what, and which parts of SMFF does it have? [More](#the-map) |
 
 ## The map
@@ -149,8 +151,10 @@ Choose a state to see just the sub-agents working, finished or without a recorde
 exclude the sessions themselves. With several sessions, each also shows its own counts. **All** brings the other
 cards back. Following a phase from **Line** clears the state filter.
 
-With the `room` module, go to **Now** and choose a project under **Resources**. The panel shows CPU and memory for each
-session and the processes it started. On Linux, CPU usage is the average since each process started.
+With the `room` module, go to **Now** and choose a project under **Resources**, or choose **Show session resources**
+in the details of an active session or sub-agent. CPU, memory, process count and working copies belong to the whole
+session. Sub-agents share its reading. Two CLIs can use the same session identifier and still have separate readings.
+On Linux, CPU usage is the average since each process started.
 The panel marks shared processes and says when it cannot identify one. It shows a reading for up to ten seconds.
 **No recent reading** means the last sample has expired. A session shows its location. **Stop** is available here
 only for an order that this panel started and asks for confirmation.
@@ -205,6 +209,11 @@ An order gives work to Claude Code or Codex, with your quota. "Only read": the a
 and Codex in `/tmp` too. **The project's hooks and settings, if loaded, run as you, with your variables, and the agent can change what
 they run: any command.** Send orders only where you trust the files. Read `docs/orders.md` first.
 
+## Talks
+
+In a talk you follow Claude Code or Codex as it works, answer it, correct it and stop it. What it does with your permission is not
+in the table above: its buttons act at once. A talk that waits for you is in Projects and in Agents, where you can answer or close it. Read `docs/talk.md` first.
+
 ## Reports and answers
 
 Reports, at the top, has the specs and what agents leave with:
@@ -221,12 +230,12 @@ A question waits in Projects until you answer it or, only in your browser, mark 
 - Only this computer can open the page, with the key. Never share it.
 - **The key does not stop your own programs**: one that reads the address can approve in your name, send an order. The name
   proves nothing.
-- The page uses nothing outside; the agent of an order talks to its provider.
+- The page uses nothing outside; the agent of an order or a talk talks to its provider.
 - To show your projects, it writes nothing in them and runs no program of theirs, but for a filter of their Git settings that was there before any order.
 - What you confirm, completing a plan too, may run the project's programs, such as hooks, as you, with the variables of the panel's
   terminal, keys included.
 - Leaving Resources stops measurement within five seconds. Closing the page leaves confirmed actions running.
-  Closing the panel stops its orders. Other commands run until they finish or reach their limit.
+  Closing the panel stops its orders and its talks. Other commands run until they finish or reach their limit.
 - Without a log, a verification with `HARNESS_VERIFY_DIR` is not seen: do not update meanwhile.
 - The panel writes its list, `turns/` beside it and, for a day, SMFF's files in `~/.cache/smff/releases/`.
 - A link in a report opens only when you click it. Images are not loaded.

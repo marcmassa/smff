@@ -42,6 +42,9 @@ impl Answers {
             return refused("request");
         }
         let name = text(&request, "action").unwrap_or_default();
+        if name.starts_with("talk-") && self.pages.has("talk") {
+            return self.talked(&request).map_or_else(|why| refused(&why.why()), |said| (200, said));
+        }
         let enabled = match name {
             name if super::orders_made::is_order(name) && !self.pages.has("orders") => false,
             name if super::create_made::is_create(name) && !self.pages.has("create") => false,

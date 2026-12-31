@@ -50,6 +50,9 @@ fn running(said: &Value) -> Found<bool> {
 
 fn order(name: &str, file: &str, home: &[String]) -> Found<Option<Open>> {
     let said = load(file, home)?;
+    if said.get("state").is_some() && said.get("may").and_then(Value::text) == Some("read") {
+        return Ok(None);
+    }
     let Some(result) = said.get("result") else { return wrong("it does not say how it ended") };
     if result.text() != Some("running") || !running(&said)? {
         return Ok(None);
@@ -59,9 +62,9 @@ fn order(name: &str, file: &str, home: &[String]) -> Found<Option<Open>> {
     Ok(Some(Open::one("order", Some(feature.unwrap_or(name)), since)))
 }
 
-fn orders(common: &str, found: &mut Vec<Open>) -> Found<()> {
+fn orders(common: &str, kind: &str, found: &mut Vec<Open>) -> Found<()> {
     let home = [common.to_string()];
-    let there = match entries(&join(common, "smff"), "orders", &home) {
+    let there = match entries(&join(common, "smff"), &format!("{kind}s"), &home) {
         Err(Trouble::Missing(_)) => return Ok(()),
         result => result?,
     };
@@ -69,7 +72,7 @@ fn orders(common: &str, found: &mut Vec<Open>) -> Found<()> {
         if is_file(&folder) {
             continue;
         }
-        let file = join(&folder, "order.json");
+        let file = join(&folder, &format!("{kind}.json"));
         match order(&name, &file, &home) {
             Ok(Some(one)) => found.push(one),
             Ok(None) | Err(Trouble::Missing(_)) => (),
@@ -105,7 +108,8 @@ fn inspect(root: &str, cut: &[Open]) -> Found<Vec<Open>> {
     raw.events = told.into();
     let mut found = Vec::new();
     if let Some(common) = common {
-        orders(common, &mut found)?;
+        orders(common, "order", &mut found)?;
+        orders(common, "talk", &mut found)?;
         verifying(root, common, &raw, &mut found);
     }
     found.extend_from_slice(cut);

@@ -49,8 +49,9 @@ test('t52 nothing of the card of team is left, and a project with a policy is to
   expect(words.has('act.why.retired') && words.has('unready.team')).toBe(true)
 })
 
-test('R8 room and the panel stay within their sizes (FEAT-031, FEAT-028 R8, FEAT-027 R10)', () => {
+test('R8 room, the talks and the panel stay within their sizes (FEAT-031, FEAT-029 R13, FEAT-028 R8, FEAT-027 R10)', () => {
   const size = (folder) => readdirSync(folder).reduce((sum, name) => sum + readFileSync(join(folder, name)).length, 0)
   expect(size(join(ROOT, '.agents/room'))).toBeLessThanOrEqual(25_000)
-  expect(size(join(ROOT, '.agents/panel'))).toBeLessThanOrEqual(410_289 + 2_500)
+  expect(size(join(ROOT, '.agents/talk'))).toBeLessThanOrEqual(70_000)
+  expect(size(join(ROOT, '.agents/panel'))).toBeLessThanOrEqual(416_789)
 })

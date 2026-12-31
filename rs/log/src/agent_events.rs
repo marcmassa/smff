@@ -73,7 +73,16 @@ fn record(root: &Path, agent: &str, turn: &Turn, tell: &Sender<Start>) -> Option
     let given = parse_bytes(&input()?)?;
     if given.get("hook_event_name")?.text()? == "PostToolUse" {
         // Not an event of the log: it goes to no listener, so neither the log nor telemetry can have it.
-        return titles::keep(root, titles::title(&given)?, turn).ok();
+        let mut title = titles::title(&given)?;
+        let cli = crate::activity::agent(Some(agent));
+        if cli != "claude-code" {
+            let cli = Value::Text(cli);
+            if !events::Kind::Word.holds(&cli) {
+                return None;
+            }
+            title.push(("agent".into(), cli));
+        }
+        return titles::keep(root, title, turn).ok();
     }
     let (event, log) = line(&given)?;
     events::emit(root, event, None, Some(&log), &[&Activity { hook: Some((agent, tell)), turn }]);

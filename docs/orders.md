@@ -1,7 +1,7 @@
 # Orders: an agent CLI that works without a screen
 
 You send a text, with a permission and a limit of time, and it works in one folder. It needs Claude Code or
-Codex with your account, no panel.
+Codex with your account, no panel. To see it work and answer what it asks, begin a [talk](talk.md) in the panel: an order asks nothing.
 
 **An order spends the quota of your account.** Only you or its time stop it.
 

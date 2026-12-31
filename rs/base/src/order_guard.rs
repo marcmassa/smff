@@ -125,7 +125,7 @@ fn compare(note: &Value, copies: &HashSet<PathBuf>, records: &[String]) -> Found
         .collect();
     if !new.is_empty() {
         return wrong(format!(
-            "since an order Git would run {}, so it is not asked",
+            "Git would run {}, set since an order or a talk began, so it is not asked",
             new.into_iter().collect::<Vec<_>>().join(", ")
         ));
     }
@@ -134,7 +134,7 @@ fn compare(note: &Value, copies: &HashSet<PathBuf>, records: &[String]) -> Found
 
 fn refused(file: &Path, why: Trouble) -> Trouble {
     let name = visible(&from_os(file.as_os_str()), false);
-    Trouble::Refused(format!("{name}: {why}. If the note is yours, delete it when that order is over"))
+    Trouble::Refused(format!("{why}. If that was you, delete {name} once the order or talk is over"))
 }
 
 /// Location of the shared order snapshots.
@@ -151,11 +151,11 @@ pub fn notes() -> Found<PathBuf> {
 
 pub fn listed(dir: &Path) -> Found<Vec<PathBuf>> {
     let mut entries = children(dir).map_err(|why| refused(dir, why))?;
-    entries.retain(|file| file.file_name().is_some_and(|name| name.as_encoded_bytes().starts_with(b"o-")));
+    entries.retain(|file| file.file_name().is_some_and(|name| matches!(name.as_encoded_bytes(), [b'o' | b't', b'-', ..])));
     Ok(entries)
 }
 
-/// A cached result cannot stand in for a new check while there are order notes.
+/// A cached result cannot stand in for a check while there are notes.
 pub fn pending(dir: &Path) -> Found<bool> {
     Ok(!listed(dir)?.is_empty())
 }

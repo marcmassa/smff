@@ -135,7 +135,7 @@ function legs(steps, waits, now, at) {
   return [all, before.length > 0 && hop('last')];
 }
 
-function next({ next: { do: what, who, command }, steps }, project, item) {
+export function next({ next: { do: what, who, command }, steps }, project, item) {
   const phases = steps.filter(({ kind }) => kind === 'phase');
   const at = phases.filter(({ state }) => state === 'now');
   const which = at.length ? at : phases.filter(({ state }) => state === 'todo').slice(0, 1);
@@ -158,7 +158,7 @@ export function chain({ id, project, item, title }, time, now) {
   const key = (kind, words) => el('li', el('i', { class: `key ${kind}` }), say(words));
   const by = (source) => steps.some((one) => known(one) === source);
   return el('section.opened', { 'aria-label': say('chain') },
-    top(shares.length > 0 && el('div.sum', el('p', rich(shares.map(([kind, one]) => say(`chain.sum.${kind}`, { n: length(one) })).join(' · '))), el('div.shares', shares.map(([kind, one]) => el('i', { class: `share-${kind}`, look: { '--x': one } }))))),
+    top(shares.length > 0 && el('div.sum', el('p', rich(shares.map(([kind, one]) => say(`chain.sum.${kind}`, { n: length(one) })).join(' · '))), el('div.shares', shares.map(([kind, one]) => el('i', { class: `share-${kind}`, look: { '--x': one } })))), page.talk?.(its(project.root, item.key))),
     at === null && said.next && next(said, project, item), el('ol.chain', legs(steps, waits, now, at)),
     el('ul.legend', by('deduced') && key('by-deduced', 'source.deduced'), by('null') && key('by-null', 'source.null')));
 }
@@ -176,7 +176,7 @@ function near(one, item, given, now, at, up) {
   return [pill('chain-step', { class: 'back', 'data-id': one.id, 'data-up': up }, icon('back'), say('chain.up')), el('h2', { tabindex: -1 }, titled(one)),
     inside && el('ol.feed', inside.map((each) => happened(each.id, icon(LOOKS[each.kind][1]), press('chain-step', { 'data-id': each.id }, titled(each)), stateOf(each)))),
     facts(Object.entries(rows).map(([name, value]) => [say(name === 'list' ? 'duty.list' : `fact.${name}`), value]), '.tight'),
-    pieces.length > 0 && el('p', pill('map-light', { ...given, 'data-id': one.id }, icon('panel'), say('chain.map'))), ['spec', 'approval'].includes(kind) && reads(item, given)];
+    pieces.length > 0 && el('p', pill('map-light', { ...given, 'data-id': one.id }, icon('panel'), say('chain.map'))), page.talk?.(given, { 'data-step': one.id, 'data-what': titled(one) }), ['spec', 'approval'].includes(kind) && reads(item, given)];
 }
 
 /** The step that is open or, without one, what no step says: its branches, and `also`, what else happened. */

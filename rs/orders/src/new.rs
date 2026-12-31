@@ -16,8 +16,8 @@ use kernel::{events, look, optional, spec_paths};
 
 use crate::changed::{READ, mark};
 use crate::copies::{resolved, there};
-use crate::left::{here, seen};
 use crate::record::{Record, dict, of, or_null, word};
+use held::left::{here, seen};
 
 /// What the commands of SMFF run in a project.
 const TOOLS: [&str; 3] = [".agents", "hooks", "check.sh"];

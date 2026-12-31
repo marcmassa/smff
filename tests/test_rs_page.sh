@@ -10,3 +10,4 @@ bun_tests rs-page-move.test.js
 bun_tests rs-page-map.test.js
 bun_tests rs-page-agents.test.js
 bun_tests rs-page-chain.test.js
+bun_tests rs-page-talk.test.js

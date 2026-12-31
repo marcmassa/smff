@@ -28,12 +28,14 @@ const ALLOWED = {
   'rs/checks/src/phase_tasks.rs': 'what a project in Python can declare', 'rs/checks/src/quality_files.rs': 'the checks of the Python files of a project',
   'rs/desk/src/bridge.rs': 'programs that an order can start',
   // A project of the version of before: it is read, updated, and can come back.
-  'docs/maintenance.md': 'what changes for it', 'docs/panel.md': 'its own commands need it', 'rs/orders/src/words.rs': 'its orders and verifications, by their words',
+  'docs/maintenance.md': 'what changes for it', 'docs/panel.md': 'its own commands need it', 'rs/held/src/words.rs': 'its orders and verifications, by their words',
   'rs/orders/tests/unit/words.rs': 'the same', 'rs/panel/src/decision.rs': 'how its states are asked', 'rs/panel/src/hooks.rs': 'who writes its log',
   'rs/panel/tests/unit/hooks.rs': 'the same', 'rs/panel/src/project_fields.rs': 'whether it verifies merges', 'rs/panel/src/tip.rs': 'the same',
   'rs/update/src/calls.rs': 'what calls it from its hooks and its CI', 'rs/update/src/notes.rs': 'how it is known', 'rs/update/src/rendered.rs': 'the templates that it had',
   'tests/bun/going.js': 'one of them', 'tests/bun/going.test.js': 'one of them',
   'tests/bun/rs-panel.js': 'one of them', 'tests/bun/update.test.js': 'one of them', 'tests/bun/update-answers.test.js': 'one of them', 'tests/bun/update-beside.test.js': 'one of them',
+  // A process with this name does not say which CLI it runs.
+  'rs/log/src/processes.rs': 'a runtime that CLIs share',
   // Tests that nobody calls it, and this one.
   'tests/bun/switch.js': 'a false one that has to stay unasked', 'tests/bun/no-python.test.js': 'the names',
 }

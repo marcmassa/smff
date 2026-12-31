@@ -10,7 +10,18 @@ use base::error::{Found, wrong};
 use crate::copies::{inside, there};
 use crate::not;
 use crate::place::Orders;
-use crate::record::May;
+
+#[derive(Clone, Copy, Debug, Eq, PartialEq)]
+pub enum May {
+    Read,
+    Write,
+}
+
+impl May {
+    pub fn as_str(self) -> &'static str {
+        if self == May::Read { "read" } else { "write" }
+    }
+}
 
 /// Who has a turn. Both are empty for one that begins and does not say it yet.
 #[derive(Debug, PartialEq)]
@@ -31,7 +42,7 @@ pub struct Turn(File);
 
 impl Turn {
     /// The handle of a turn that another process took and gave to this one.
-    pub(crate) fn given(handle: OwnedFd) -> Self {
+    pub fn given(handle: OwnedFd) -> Self {
         Self(handle.into())
     }
 
@@ -46,6 +57,7 @@ impl AsFd for Turn {
     }
 }
 
+/// Also for a talk: so one sees the other.
 impl Orders {
     fn turn(folder: &Path) -> Found<Option<String>> {
         Ok(there(folder)?.map(|said| format!(".turn-{}-{}", said.dev(), said.ino())))

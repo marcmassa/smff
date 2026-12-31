@@ -107,8 +107,12 @@ pub(crate) fn gather(work: &mut Work) {
         }
     }
     if work.pieces.len() > MANY {
-        for (folder, ids) in by(work, first) {
-            join(work, &folder, &folder, &ids, Some(&folder));
+        let groups = by(work, first);
+        // Not when all would be one piece, if they still fit.
+        if work.pieces.len() > 2 * MANY || groups.values().all(|ids| ids.len() < work.pieces.len()) {
+            for (folder, ids) in groups {
+                join(work, &folder, &folder, &ids, Some(&folder));
+            }
         }
     }
     settle(work);

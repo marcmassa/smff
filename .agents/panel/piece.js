@@ -43,6 +43,7 @@ export function near(root, id, back, now) {
   return [back, el('h2.with-sign', { tabindex: -1 }, sign(one.kind), el('span', one.name)), el('p', dotted(say(`map.${one.kind}`), one.tech, one.files > 0 && count('map.files', one.files))),
     one.path !== null && one.path !== '.' && el('p', el('code', `${one.path}/`)),
     here.length > 0 && part(say('map.working'), here.map(agent)),
+    page.talk?.(its(root), { 'data-piece': one.path || id, 'data-what': one.name }),
     changes(root, id),
     part(say('map.users'), users.length ? links(map, users, 0) : el('p', say('map.users.none'))),
     part(say('map.used'), used.length ? links(map, used, 1) : el('p', say('map.used.none'))),

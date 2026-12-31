@@ -4,6 +4,7 @@ version.workspace = true
 edition.workspace = true
 
 [dependencies]
+activity = { package = "log", path = "../log" }
 base = { path = "../base" }
 desk = { path = "../desk" }
 kernel = { path = "../kernel" }

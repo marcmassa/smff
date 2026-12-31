@@ -99,6 +99,7 @@ const UNITS: &[Serve] = &[
             ),
             (Class::Other, Group::Orders, &["order"]),
             (Class::Other, Group::Room, &["room"]),
+            (Class::Other, Group::Talk, &["talk"]),
             (Class::Other, Group::Create, &["create"]),
             (Class::Other, Group::Panel, &["panel"]),
             (Class::Other, Group::Shell, &["help", "--help", "-h", "version"]),
@@ -118,7 +119,8 @@ const UNITS: &[Serve] = &[
                     .or_else(|| insight::serve(command, args, SOURCE_DIGEST))
                     .or_else(|| briefs::serve(command, args, SOURCE_DIGEST))
                     .or_else(|| orders::serve(command, args, SOURCE_DIGEST, Some(&gates::Pieces)))
-                    .or_else(|| room::serve(command, args))
+                    .or_else(|| room::serve(command, args, panel::pages::SOURCE))
+                    .or_else(|| talk::serve(command, args, talk::RESTS))
                     .or_else(|| create::serve(command, args, SOURCE_DIGEST))
                     .or_else(|| panel::serve(command, args, SOURCE_DIGEST))
                     .or_else(|| shell::serve(command, args, SOURCE_DIGEST))

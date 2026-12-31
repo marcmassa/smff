@@ -42,7 +42,7 @@ pub enum Left {
 }
 
 /// An object of a file of the project, through a link as the panel reads it; None when it is missing.
-pub(crate) fn here(root: &Path, name: &str) -> Found<Option<Value>> {
+pub fn here(root: &Path, name: &str) -> Found<Option<Value>> {
     let place = root.join(path(name));
     match look::read(&place, LARGEST)? {
         Some(bytes) => parsed(&place, &bytes).map(Some),
@@ -61,7 +61,7 @@ fn saved(root: &Path, name: &str) -> Found<Option<Value>> {
 }
 
 /// `here` or `saved`.
-pub(crate) type Read = fn(&Path, &str) -> Found<Option<Value>>;
+pub type Read = fn(&Path, &str) -> Found<Option<Value>>;
 
 /// What a feature has now, and whether the record of its work could be read.
 fn now(root: &Path, entry: &Value, from: Read) -> (State, Found<()>) {
@@ -88,7 +88,7 @@ fn valid(root: &Path, now: &State) -> Found<Option<String>> {
 }
 
 /// What the features of a folder have; and why it is not known whole, when the record of a work cannot be read.
-pub(crate) fn seen(root: &Path, from: Read) -> Found<Option<(States, Found<()>)>> {
+pub fn seen(root: &Path, from: Read) -> Found<Option<(States, Found<()>)>> {
     let list = root.join(LIST);
     let Some(said) = from(root, LIST)? else { return Ok(None) };
     let Some(features) = of(&said, "features").list() else {
@@ -267,6 +267,8 @@ pub fn left(common: &Path, folder: &Path, entry: &Value) -> Found<Option<Left>> 
     };
     let mut moved =
         waits && (ledger.lost && (mark.is_some() || state.needs) || ledger.left.get(id).is_some_and(|left| left.contains(&mark)));
+    // One whose record is gone or broken does not run: its note is compared as it is.
+    let works = |order: &str| orders.find(order).map_or(Ok(false), |(_, record)| record.runs());
     let name = from_os(folder.as_os_str());
     for (order, item) in &ledger.open {
         let mut of = item.folders.get(&name);
@@ -276,18 +278,13 @@ pub fn left(common: &Path, folder: &Path, entry: &Value) -> Found<Option<Left>> 
             }
         }
         let Some(was) = of else { continue };
-        if item.new && runs(&orders, order)? {
+        if item.new && works(order)? {
             return Ok(Some(Left::Order));
         }
         let (marks, begun) = state.news(was.as_ref().and_then(|was| was.get(id)), item.new, person);
         moved |= mark.as_ref().map_or(begun, |mark| marks.contains(mark));
     }
     Ok(moved.then_some(Left::Moved))
-}
-
-/// One whose record is gone or broken does not run: its note is compared as it is.
-fn runs(orders: &Orders, order: &str) -> Found<bool> {
-    orders.find(order).map_or(Ok(false), |(_, record)| record.runs())
 }
 
 /// The approval that a feature has now is of the person, who gave it in the panel. For one of a terminal, see `Approvals`.

@@ -16,7 +16,7 @@ pub fn resolved(place: &Path) -> PathBuf {
 }
 
 /// What is there, through links. Only what is missing is None.
-pub(crate) fn there(place: &Path) -> Found<Option<Metadata>> {
+pub fn there(place: &Path) -> Found<Option<Metadata>> {
     match place.metadata() {
         Ok(found) => Ok(Some(found)),
         Err(error) if matches!(error.kind(), ErrorKind::NotFound | ErrorKind::NotADirectory) => Ok(None),
@@ -70,7 +70,7 @@ pub fn copies(folder: &Path) -> Found<Vec<PathBuf>> {
 }
 
 /// Whether a folder is of this repository.
-pub(crate) fn ours(folder: &Path, common: &Path) -> Found<bool> {
+pub fn ours(folder: &Path, common: &Path) -> Found<bool> {
     Ok(git_state::common_folder(folder)?.is_some_and(|theirs| resolved(&theirs) == resolved(common)))
 }
 

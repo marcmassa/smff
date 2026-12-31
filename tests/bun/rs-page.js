@@ -9,12 +9,38 @@ export const chrome = [process.env.CHROME, '/Applications/Google Chrome.app/Cont
   .find((path) => path && existsSync(path))
 if (!chrome) console.warn('SKIPPED: there is no Chrome on this machine (CHROME=<its program>), and nothing here looks at the page')
 
-let browser, place, socket, front, last = 0
-const waiting = new Map(), heard = new Map()
-const call = (method, params = {}, sessionId) => new Promise((done, failed) => {
-  waiting.set(++last, [done, failed])
-  socket.send(JSON.stringify({ id: last, method, params, sessionId }))
-})
+let browser, place, socket, front, call
+const heard = new Map()
+
+/** One connection per suite. After Bun ends a test it can also kill its Chrome. */
+export function devtools(wire, timeout = 30_000) {
+  const waiting = new Map()
+  let last = 0, closed
+  const stop = (why) => {
+    closed ??= why
+    for (const finish of waiting.values()) finish(closed)
+    waiting.clear()
+  }
+  wire.onclose = () => stop('connection closed')
+  wire.onerror = () => stop('connection failed')
+  wire.onmessage = ({ data }) => {
+    const { id, result, error, method, params, sessionId } = JSON.parse(data)
+    if (!id) return heard.get(sessionId)?.(method, params)
+    waiting.get(id)?.(error?.message, result)
+  }
+  return (method, params = {}, sessionId) => new Promise((done, failed) => {
+    if (closed || wire.readyState !== 1) return failed(new Error(`Chrome ${method}: ${closed || 'not connected'}`))
+    const id = ++last
+    const timer = setTimeout(() => stop(`${method} timed out after ${timeout} ms`), timeout)
+    waiting.set(id, (why, result) => {
+      clearTimeout(timer)
+      waiting.delete(id)
+      if (why) failed(new Error(`Chrome ${method}: ${why}`))
+      else done(result)
+    })
+    try { wire.send(JSON.stringify({ id, method, params, sessionId })) } catch (error) { stop(error.message) }
+  })
+}
 
 export async function begin() {
   place = realpathSync(mkdtempSync(join(tmpdir(), 'page-')))
@@ -25,13 +51,9 @@ export async function begin() {
   const [number, path] = await until(() => { const said = existsSync(port) ? readFileSync(port, 'utf8').trim().split('\n') : []; return said.length === 2 && said }, 30)
   socket = new WebSocket(`ws://127.0.0.1:${number}${path}`)
   await new Promise((done, failed) => { socket.onopen = done; socket.onerror = failed })
-  socket.onmessage = ({ data }) => {
-    const { id, result, error, method, params, sessionId } = JSON.parse(data)
-    if (!id) return heard.get(sessionId)?.(method, params)
-    const [done, failed] = waiting.get(id)
-    waiting.delete(id)
-    return error ? failed(new Error(error.message)) : done(result)
-  }
+  call = devtools(socket)
+  front = null
+  heard.clear()
 }
 
 export async function end() {
@@ -100,3 +122,12 @@ export async function visit(address) {
   const sent = () => posts.filter((one) => one.codes)
   return { ask, asked, posts, faults, see, text, shows, press, write, escape, yes, sent }
 }
+
+/** The texts with less contrast than 4.5 with what is behind them. */
+export const faint = (page) => page.see(`(() => {
+  const numbers = (said) => said.match(/[\\d.]+/g).map(Number)
+  const light = (said) => { const [r, g, b] = numbers(said).map((one) => (one /= 255) <= 0.04045 ? one / 12.92 : ((one + 0.055) / 1.055) ** 2.4); return 0.2126 * r + 0.7152 * g + 0.0722 * b }
+  const behind = (one) => { for (let up = one; up; up = up.parentElement) { const said = getComputedStyle(up).backgroundColor; if ((numbers(said)[3] ?? 1) === 1) return said } return 'rgb(255, 255, 255)' }
+  const texts = [...document.querySelectorAll('#view *')].filter((one) => one.checkVisibility() && [...one.childNodes].some((each) => each.nodeType === 3 && each.data.trim()) && !one.closest('svg, :disabled'))
+  return texts.map((one) => { const [a, b] = [light(getComputedStyle(one).color), light(behind(one))]; return [one.innerText, (Math.max(a, b) + 0.05) / (Math.min(a, b) + 0.05)] }).filter(([, ratio]) => ratio < 4.5)
+})()`)

@@ -50,6 +50,23 @@ async function begun(name) {
   return { who, page }
 }
 
+test('what comes to the bar with the first data moves no tab: a press never falls on the one beside', async () => {
+  const panel = await open(person('still'))
+  for (const width of [780, 1000, 1280]) {
+    const page = await visit('about:blank')
+    await page.ask('Emulation.setDeviceMetricsOverride', { width, height: 780, deviceScaleFactor: 1, mobile: false })
+    await page.ask('Page.addScriptToEvaluateOnNewDocument', { source: `window.places = new Set(); window.bars = new Set(); (function each() {
+      const tabs = document.querySelector('#bar nav')
+      if (tabs) { places.add(tabs.getBoundingClientRect().x); bars.add(document.querySelector('#bar').children.length) }
+      requestAnimationFrame(each)
+    })()` })
+    await page.ask('Page.navigate', { url: `${panel.address}/#${panel.key}` })
+    await page.shows('shop', '#view .project')
+    await until(() => page.see('bars.size > 1'))
+    expect(await page.see('places.size')).toBe(1)
+  }
+})
+
 test('a view comes from its side in at most 450 ms, with the mark of the bar, and then nothing moves', async () => {
   const { page } = await begun('slides')
   expect(await marked(page)).toBe(true)

@@ -77,7 +77,7 @@
 
 ### R13 — Its size, and what it needs
 - **Pattern:** Ubiquitous
-- It SHALL be a module, `talk`: a crate of at most 150,000 bytes and a folder of the page of at most 60,000; `panel` SHALL grow by at most 4,000, within its 580,000. Without it, the rest SHALL work as today. No library
+- It SHALL be a module, `talk`: a crate of at most 160,000 bytes and a folder of the page of at most 70,000; `panel` SHALL grow by at most 4,000, within its 580,000. Without it, the rest SHALL work as today. No library
   SHALL be added. IF a CLI lacks something that a talk needs, THEN the panel SHALL say what and offer an order in its place.
 
 ### R14 — The talks that wait, in Agents

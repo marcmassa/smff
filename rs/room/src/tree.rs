@@ -6,6 +6,7 @@ use std::time::SystemTime;
 
 use crate::git::{Git, State, unknown};
 use base::error::Found;
+use kernel::safe_fs::{Name, read};
 
 pub type Id = (u64, u64);
 #[derive(Debug, PartialEq, Eq, Clone)]
@@ -54,7 +55,7 @@ fn profile(tail: &str) -> &str {
     tail.split_once('/').filter(|(p, _)| p.matches('-').count() >= 2).map_or(tail, |(_, s)| s)
 }
 
-fn artifact(path: &Path, file: &Path, items: &BTreeMap<PathBuf, Stamp>) -> bool {
+fn artifact(root: &Path, path: &Path, file: &Path, items: &BTreeMap<PathBuf, Stamp>) -> bool {
     let Some(tail) = path.to_str().map(profile) else { return false };
     if matches!(tail, "CACHEDIR.TAG" | ".rustc_info.json" | ".rustdoc_fingerprint.json") {
         return true;
@@ -79,11 +80,19 @@ fn artifact(path: &Path, file: &Path, items: &BTreeMap<PathBuf, Stamp>) -> bool 
                 .iter()
                 .any(|prefix| file.starts_with(prefix))
     };
+    let pages = || {
+        let expected = crate::PAGES.get().filter(|_| items[file].links == 1 && items[file].mode & 0o111 == 0)?;
+        let name = Name::new(file.to_str()?).ok()?;
+        let bytes = read(root, &name, Some(65536)).ok()??;
+        Some(&crate::sha256(&bytes) == expected)
+    };
     match (first, names.as_slice()) {
         (".cargo-lock" | ".cargo-artifact-lock" | ".cargo-build-lock", []) => true,
         ("deps" | "examples", [name]) => product(name, None),
         (".fingerprint", [folder, file]) => hashed(folder) && fingerprint(file),
         ("build", [_, id, "fingerprint", file]) => hash(id) && fingerprint(file),
+        ("build", ["panel", id, "out", "pages.rs"]) => hash(id) && pages() == Some(true),
+        ("build", [unit, "out", "pages.rs"]) => unit.strip_prefix("panel-").is_some_and(hash) && pages() == Some(true),
         ("build", [_, id, "run", "invoked.timestamp" | "root-output" | "stdout" | "stderr"])
         | ("build", [_, id, "out", "build_script_build" | "build_script_build.d"]) => hash(id),
         ("build", [_, id, "out", name]) if hash(id) => {
@@ -93,9 +102,11 @@ fn artifact(path: &Path, file: &Path, items: &BTreeMap<PathBuf, Stamp>) -> bool 
                     && items.contains_key(&file.ancestors().nth(2).unwrap().join(format!("fingerprint/bin-{bin}")))
         }
         ("incremental", [_, name]) => name.starts_with("s-") && name.ends_with(".lock"),
-        ("incremental", [_, folder, file]) => {
+        ("incremental", [unit, folder, file]) => {
             folder.starts_with("s-")
                 && (matches!(*file, "dep-graph.bin" | "query-cache.bin" | "work-products.bin")
+                    || *file == "metadata.rmeta"
+                        && unit.rsplit_once('-').is_some_and(|(name, id)| !name.is_empty() && !id.is_empty())
                     || file.ends_with(".o")
                     || file.ends_with(".pre-lto.bc"))
         }
@@ -202,10 +213,13 @@ impl Tree {
             let mut finals = vec![];
             for (file, item) in inside() {
                 let tail = file.strip_prefix(dir).map_err(|_| unknown())?;
-                if item.dir() || !state.ignored.contains(file.to_str().ok_or_else(unknown)?) {
+                if item.dir()
+                    || cargo && item.mode & 0o170000 != 0o100000
+                    || !state.ignored.contains(file.to_str().ok_or_else(unknown)?)
+                {
                     continue;
                 }
-                if !cargo || item.mode & 0o170000 == 0o100000 && artifact(tail, file, &self.items) {
+                if !cargo || artifact(root, tail, file, &self.items) {
                     self.builds.insert(file.clone());
                     if cargo && item.links > 1 {
                         outputs.insert(item.id);
@@ -222,11 +236,9 @@ impl Tree {
                             }
                         }
                     }
-                } else if cargo
-                    && item.mode & 0o170000 == 0o100000
-                    && profile(tail.to_str().unwrap())
-                        .split_once('/')
-                        .is_some_and(|(p, n)| matches!(p, "debug" | "release") && !n.contains('/'))
+                } else if profile(tail.to_str().unwrap())
+                    .split_once('/')
+                    .is_some_and(|(p, n)| matches!(p, "debug" | "release") && !n.contains('/'))
                 {
                     finals.push((file, item.id));
                 }
